@@ -1,0 +1,13 @@
+node_modules/
+dist/
+build/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+nextcloud/projecthub/js/chunks/
+nextcloud/projecthub/css/chunks/
+nextcloud/talk-patches/dist/
+.staging-input/

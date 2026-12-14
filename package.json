@@ -1,0 +1,17 @@
+{
+  "name": "plinth",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "description": "Self-hosted member-network platform: portal, federated SSO, plugin integrations, and ProjectHub for Nextcloud.",
+  "workspaces": [
+    "packages/*",
+    "plugins/*/sso-bridge"
+  ],
+  "scripts": {
+    "scrub:check": "node tools/scrub-gate/scan.mjs .",
+    "test:scrub": "node --test tools/scrub-gate/scan.test.mjs",
+    "test:core": "node --test packages/core/test/*.test.mjs",
+    "test:bridges": "node --test plugins/*/sso-bridge/*.test.mjs"
+  }
+}
