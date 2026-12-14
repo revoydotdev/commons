@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# Nginx forward-auth vhost for the Plinth portal.
+# Render with:
+#   ORG_DOMAIN=example.org envsubst '${ORG_DOMAIN}' \
+#     < deploy/bare-metal/nginx-vhost.conf.tmpl \
+#     > /etc/nginx/conf.d/plinth.conf
+#
+# Only ${ORG_DOMAIN} is substituted. The TLS certificate is expected at
+# /etc/ssl/${ORG_DOMAIN}/fullchain.pem and its key at
+# /etc/ssl/${ORG_DOMAIN}/privkey.pem. Authelia is expected at
+# https://auth.${ORG_DOMAIN} and the Plinth API on loopback port 5000.
+
+map $http_upgrade $plinth_connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name ${ORG_DOMAIN};
+
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name ${ORG_DOMAIN};
+
+    ssl_certificate     /etc/ssl/${ORG_DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/ssl/${ORG_DOMAIN}/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache   shared:PlinthTLS:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    client_max_body_size 10m;
+
+    # The metrics endpoint is scraped directly from the API on the private
+    # network/loopback, never through the public vhost.
+    location = /api/metrics {
+        access_log off;
+        return 403;
+    }
+
+    # Internal forward-auth subrequest to Authelia.
+    location = /_plinth_authz {
+        internal;
+        proxy_pass https://auth.${ORG_DOMAIN}/api/authz/auth-request;
+        proxy_http_version 1.1;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header X-Original-URL $scheme://$http_host$request_uri;
+        proxy_set_header X-Original-Method $request_method;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_ssl_server_name on;
+        proxy_ssl_name auth.${ORG_DOMAIN};
+    }
+
+    location / {
+        auth_request /_plinth_authz;
+
+        auth_request_set $plinth_user   $upstream_http_remote_user;
+        auth_request_set $plinth_email  $upstream_http_remote_email;
+        auth_request_set $plinth_name   $upstream_http_remote_name;
+        auth_request_set $plinth_groups $upstream_http_remote_groups;
+        auth_request_set $plinth_cookie $upstream_http_set_cookie;
+
+        add_header Set-Cookie $plinth_cookie always;
+
+        error_page 401 = @plinth_login;
+
+        proxy_pass http://127.0.0.1:5000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $plinth_connection_upgrade;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP $remote_addr;
+
+        # Identity headers are always overwritten from the verified Authelia
+        # response; client-supplied values are never trusted.
+        proxy_set_header Remote-User    $plinth_user;
+        proxy_set_header Remote-Email   $plinth_email;
+        proxy_set_header Remote-Name    $plinth_name;
+        proxy_set_header Remote-Groups  $plinth_groups;
+        proxy_set_header X-Forwarded-User    $plinth_user;
+        proxy_set_header X-Forwarded-Email   $plinth_email;
+        proxy_set_header X-Forwarded-Name    $plinth_name;
+        proxy_set_header X-Forwarded-Groups  $plinth_groups;
+
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 60s;
+        proxy_send_timeout 60s;
+    }
+
+    location @plinth_login {
+        return 302 https://auth.${ORG_DOMAIN}/?rd=$scheme://$http_host$request_uri;
+    }
+}

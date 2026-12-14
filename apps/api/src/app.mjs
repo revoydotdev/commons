@@ -1,0 +1,639 @@
+/**
+ * Composition-only Plinth API application.
+ * Wires @plinth/core, the four Plinth modules, and the allowlisted plugins.
+ * @license AGPL-3.0-or-later
+ */
+
+import { createServer } from 'node:http';
+import { Buffer } from 'node:buffer';
+
+import {
+  aggregateHealth,
+  normalizeHealthStatus,
+  resolvePolicyConfig,
+} from '../../../packages/core/src/index.mjs';
+import { createJobQueue } from '../../../packages/core/src/jobs.mjs';
+import { createCommandBus } from '../../../packages/core/src/commands.mjs';
+import { createInMemoryIdentityAdapter } from '../../../packages/core/src/identity.mjs';
+
+import { createMembershipModule } from '../../../modules/membership/server.mjs';
+import { createDirectoryModule } from '../../../modules/directory/server.mjs';
+import { createCmsModule } from '../../../modules/cms/server.mjs';
+import { createOpsModule } from '../../../modules/ops/server.mjs';
+
+import { createNocodbPlugin } from '../../../plugins/nocodb/plugin.mjs';
+import { createNextcloudPlugin } from '../../../plugins/nextcloud/plugin.mjs';
+import { createMailPlugin } from '../../../plugins/mail/plugin.mjs';
+
+const MAX_BODY_BYTES = 1024 * 1024;
+
+const PLUGIN_FACTORIES = Object.freeze({
+  nocodb: createNocodbPlugin,
+  nextcloud: createNextcloudPlugin,
+  mail: createMailPlugin,
+});
+
+const PUBLIC_ORG_KEYS = Object.freeze([
+  'name',
+  'shortName',
+  'slug',
+  'domain',
+  'portalUrl',
+  'cloudUrl',
+]);
+
+function firstNonEmpty(...values) {
+  for (const value of values) {
+    if (typeof value === 'string' && value.trim().length > 0) return value.trim();
+  }
+  return '';
+}
+
+/**
+ * Accept both `{ org: { ... }, policy }` (contract config) and flat configs
+ * supplied from environment variables or legacy examples. Extra keys are
+ * preserved for dependency modules/plugins.
+ */
+export function normalizeConfig(config = {}) {
+  const input = config && typeof config === 'object' ? config : {};
+  const source = input.org && typeof input.org === 'object' ? input.org : input;
+
+  const name = firstNonEmpty(source.name, source.orgName, 'Plinth Organization');
+  const slug = firstNonEmpty(source.slug, source.orgSlug, 'example');
+  const domain = firstNonEmpty(source.domain, source.orgDomain, 'example.org');
+  const shortName = firstNonEmpty(source.shortName, source.orgShortName, name);
+  const portalUrl = firstNonEmpty(
+    source.portalUrl,
+    source.portal_url,
+    `https://portal.${domain}`,
+  );
+  const cloudUrl = firstNonEmpty(
+    source.cloudUrl,
+    source.cloud_url,
+    `https://cloud.${domain}`,
+  );
+
+  const org = { name, shortName, slug, domain, portalUrl, cloudUrl };
+  const policy = resolvePolicyConfig(input.policy);
+
+  return {
+    ...input,
+    org,
+    policy,
+    // Keep flat aliases for modules that read flat config fields.
+    name,
+    shortName,
+    slug,
+    domain,
+    portalUrl,
+    cloudUrl,
+  };
+}
+
+function pluginConfigFor(config, id) {
+  const nested = config?.plugins;
+  if (nested && typeof nested === 'object' && nested[id] && typeof nested[id] === 'object') {
+    return nested[id];
+  }
+  const direct = config?.[id];
+  if (direct && typeof direct === 'object') return direct;
+  return config ?? {};
+}
+
+function buildPluginContext(config, pluginId, pluginConfig) {
+  return Object.freeze({
+    orgSlug: config.org.slug,
+    pluginId,
+    config: Object.freeze({ ...pluginConfig }),
+  });
+}
+
+function selectEnabledPlugins(config, enabledPlugins, providedPlugins) {
+  const requested = Array.isArray(enabledPlugins) ? enabledPlugins : [];
+  const enabledIds = [];
+  const seen = new Set();
+  for (const raw of requested) {
+    if (typeof raw !== 'string') continue;
+    const id = raw.trim();
+    if (!id || seen.has(id)) continue;
+    if (!Object.prototype.hasOwnProperty.call(PLUGIN_FACTORIES, id)) continue;
+    seen.add(id);
+    enabledIds.push(id);
+  }
+
+  const provided = new Map();
+  if (Array.isArray(providedPlugins)) {
+    for (const plugin of providedPlugins) {
+      if (plugin && typeof plugin.id === 'string') provided.set(plugin.id, plugin);
+    }
+  } else if (providedPlugins && typeof providedPlugins === 'object') {
+    for (const [id, plugin] of Object.entries(providedPlugins)) {
+      if (plugin && typeof plugin === 'object') {
+        provided.set(typeof plugin.id === 'string' ? plugin.id : id, plugin);
+      }
+    }
+  }
+
+  const pluginConfigs = new Map();
+  const pluginList = [];
+  const pluginMap = new Map();
+  for (const id of enabledIds) {
+    const pconfig = pluginConfigFor(config, id);
+    const plugin = provided.get(id) ?? PLUGIN_FACTORIES[id](pconfig);
+    pluginConfigs.set(id, pconfig);
+    pluginList.push(plugin);
+    pluginMap.set(id, plugin);
+  }
+  return { enabledIds, pluginConfigs, pluginList, pluginMap };
+}
+
+function normalizeReportToProbes(report, name) {
+  if (typeof report === 'string') {
+    return [{ name, status: normalizeHealthStatus(report) }];
+  }
+  if (!report || typeof report !== 'object') {
+    return [{ name, status: 'unknown' }];
+  }
+  if (Array.isArray(report.probes) && report.probes.length > 0) {
+    return report.probes.map((probe, index) => {
+      const probeName = typeof probe?.name === 'string' && probe.name ? probe.name : `probe-${index}`;
+      return {
+        ...(typeof probe === 'object' && probe ? probe : {}),
+        name: `${name}:${probeName}`,
+        status: normalizeHealthStatus(probe?.status),
+      };
+    });
+  }
+  return [{ name, status: normalizeHealthStatus(report.status) }];
+}
+
+function publicConfig(config, enabledIds) {
+  const org = {};
+  for (const key of PUBLIC_ORG_KEYS) {
+    org[key] = config.org[key];
+  }
+  return {
+    org,
+    plugins: [...enabledIds],
+    enabledPlugins: [...enabledIds],
+  };
+}
+
+function httpError(status, code, message) {
+  const error = new Error(message);
+  error.status = status;
+  error.code = code;
+  return error;
+}
+
+function errorStatus(error) {
+  if (error && Number.isInteger(error.status) && error.status >= 400 && error.status < 600) {
+    return error.status;
+  }
+  if (error && Number.isInteger(error.statusCode) && error.statusCode >= 400 && error.statusCode < 600) {
+    return error.statusCode;
+  }
+  if (error && (error.name === 'ValidationError' || error.name === 'BadRequestError')) {
+    return 400;
+  }
+  if (error && (error.name === 'NotFoundError' || error.code === 'NOT_FOUND')) {
+    return 404;
+  }
+  if (error && (error.name === 'ConflictError' || error.code === 'CONFLICT')) {
+    return 409;
+  }
+  return 500;
+}
+
+function sendJson(res, status, body, extraHeaders = {}) {
+  const payload = JSON.stringify(body === undefined ? null : body);
+  const headers = {
+    'content-type': 'application/json; charset=utf-8',
+    'content-length': Buffer.byteLength(payload),
+    'cache-control': 'no-store',
+    ...extraHeaders,
+  };
+  if (res.headersSent) {
+    res.end();
+    return;
+  }
+  res.writeHead(status, headers);
+  res.end(payload);
+}
+
+function sendText(res, status, text, contentType = 'text/plain; charset=utf-8') {
+  const payload = typeof text === 'string' ? text : String(text ?? '');
+  res.writeHead(status, {
+    'content-type': contentType,
+    'content-length': Buffer.byteLength(payload),
+    'cache-control': 'no-store',
+  });
+  res.end(payload);
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    let settled = false;
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      fn(value);
+    };
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        finish(reject, httpError(413, 'PAYLOAD_TOO_LARGE', 'request body too large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (size === 0) {
+        finish(resolve, {});
+        return;
+      }
+      try {
+        const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          finish(
+            reject,
+            httpError(400, 'INVALID_BODY', 'request body must be a JSON object'),
+          );
+          return;
+        }
+        finish(resolve, parsed);
+      } catch {
+        finish(reject, httpError(400, 'INVALID_JSON', 'request body is not valid JSON'));
+      }
+    });
+    req.on('error', (error) => {
+      finish(reject, error);
+    });
+  });
+}
+
+function methodNotAllowed(res, allowed) {
+  sendJson(
+    res,
+    405,
+    { error: 'method_not_allowed', allowed },
+    { allow: allowed.join(', ') },
+  );
+}
+
+/**
+ * Create a Plinth API application.
+ * @param {{
+ *   config: object,
+ *   enabledPlugins?: string[],
+ *   identity?: object,
+ *   plugins?: object[] | Record<string, object>,
+ *   jobs?: object,
+ *   commands?: object,
+ * }} options
+ */
+export function createPlinthApp({
+  config,
+  enabledPlugins = ['nocodb', 'nextcloud', 'mail'],
+  identity,
+  plugins,
+  jobs: injectedJobs,
+  commands: injectedCommands,
+} = {}) {
+  const resolvedConfig = normalizeConfig(config);
+  const identityAdapter = identity ?? createInMemoryIdentityAdapter();
+  const jobs = injectedJobs ?? createJobQueue();
+  const commands = injectedCommands ?? createCommandBus();
+
+  const { enabledIds, pluginConfigs, pluginList, pluginMap } = selectEnabledPlugins(
+    resolvedConfig,
+    enabledPlugins,
+    plugins,
+  );
+
+  const membership = createMembershipModule({
+    identity: identityAdapter,
+    jobs,
+    commands,
+  });
+  const directory = createDirectoryModule({
+    config: resolvedConfig,
+    identity: identityAdapter,
+  });
+  const cms = createCmsModule({ commands });
+  const ops = createOpsModule({
+    jobs,
+    commands,
+    plugins: pluginList,
+    identity: identityAdapter,
+  });
+
+  const contexts = new Map();
+  for (const id of enabledIds) {
+    contexts.set(id, buildPluginContext(resolvedConfig, id, pluginConfigs.get(id)));
+  }
+
+  async function collectHealth() {
+    const probes = [];
+
+    try {
+      const identityHealth =
+        typeof identityAdapter.health === 'function' ? await identityAdapter.health() : 'unknown';
+      probes.push(...normalizeReportToProbes(identityHealth, 'identity'));
+    } catch {
+      probes.push({ name: 'identity', status: 'down' });
+    }
+
+    for (const id of enabledIds) {
+      const plugin = pluginMap.get(id);
+      try {
+        const report =
+          plugin && typeof plugin.health === 'function'
+            ? await plugin.health(contexts.get(id))
+            : 'unknown';
+        probes.push(...normalizeReportToProbes(report, `plugin:${id}`));
+      } catch {
+        probes.push({ name: `plugin:${id}`, status: 'down' });
+      }
+    }
+
+    try {
+      const report = typeof ops.health === 'function' ? await ops.health() : 'unknown';
+      probes.push(...normalizeReportToProbes(report, 'ops'));
+    } catch {
+      probes.push({ name: 'ops', status: 'down' });
+    }
+
+    if (probes.length === 0) {
+      probes.push({ name: 'ops', status: 'unknown' });
+    }
+
+    const aggregate = aggregateHealth(probes);
+    return {
+      ...aggregate,
+      checkedAt: new Date().toISOString(),
+    };
+  }
+
+  async function pluginStatus(id) {
+    if (!pluginMap.has(id)) return null;
+    const plugin = pluginMap.get(id);
+    let report;
+    try {
+      report =
+        plugin && typeof plugin.health === 'function'
+          ? await plugin.health(contexts.get(id))
+          : { status: 'unknown', probes: [] };
+    } catch {
+      report = { status: 'down', probes: [{ name: id, status: 'down' }] };
+    }
+
+    if (typeof report === 'string') {
+      return {
+        id,
+        enabled: true,
+        status: normalizeHealthStatus(report),
+        probes: [],
+      };
+    }
+    if (!report || typeof report !== 'object') {
+      return {
+        id,
+        enabled: true,
+        status: 'unknown',
+        probes: [],
+      };
+    }
+    const probes = Array.isArray(report.probes)
+      ? report.probes.map((probe) => ({
+          ...probe,
+          status: normalizeHealthStatus(probe?.status),
+        }))
+      : [];
+    return {
+      ...report,
+      id,
+      enabled: true,
+      status: normalizeHealthStatus(report.status),
+      probes,
+    };
+  }
+
+  async function metricsText() {
+    let text;
+    try {
+      text = typeof ops.metricsPrometheus === 'function' ? await ops.metricsPrometheus() : '';
+    } catch {
+      text = '';
+    }
+    if (typeof text !== 'string' || text.trim().length === 0) {
+      text = [
+        '# HELP plinth_up API process is running.',
+        '# TYPE plinth_up gauge',
+        'plinth_up 1',
+        '',
+      ].join('\n');
+    }
+    return text.endsWith('\n') ? text : `${text}\n`;
+  }
+
+  async function route(req, res) {
+    const method = (req.method ?? 'GET').toUpperCase();
+    let url;
+    try {
+      url = new URL(req.url ?? '/', 'http://localhost');
+    } catch {
+      throw httpError(400, 'INVALID_URL', 'invalid request URL');
+    }
+    const pathname = url.pathname.replace(/\/+$/, '') || '/';
+
+    if (pathname === '/api/healthz') {
+      if (method !== 'GET') return methodNotAllowed(res, ['GET']);
+      const report = await collectHealth();
+      return sendJson(res, report.status === 'ok' ? 200 : 503, report);
+    }
+
+    if (pathname === '/api/metrics') {
+      if (method !== 'GET') return methodNotAllowed(res, ['GET']);
+      const text = await metricsText();
+      return sendText(res, 200, text, 'text/plain; version=0.0.4; charset=utf-8');
+    }
+
+    if (pathname === '/api/config/public') {
+      if (method !== 'GET') return methodNotAllowed(res, ['GET']);
+      return sendJson(res, 200, publicConfig(resolvedConfig, enabledIds));
+    }
+
+    if (pathname === '/api/members') {
+      if (method !== 'GET') return methodNotAllowed(res, ['GET']);
+      const members =
+        typeof membership.listMembers === 'function'
+          ? await membership.listMembers()
+          : await identityAdapter.listMembers();
+      return sendJson(res, 200, members);
+    }
+
+    if (pathname === '/api/membership/apply') {
+      if (method !== 'POST') return methodNotAllowed(res, ['POST']);
+      const body = await readJsonBody(req);
+      const result = await membership.apply(body);
+      return sendJson(res, 201, result);
+    }
+
+    if (pathname === '/api/membership/approve') {
+      if (method !== 'POST') return methodNotAllowed(res, ['POST']);
+      const body = await readJsonBody(req);
+      const id = body.id ?? body.applicationId;
+      if (!id) throw httpError(400, 'VALIDATION_ERROR', 'id is required');
+      const actor = body.actor ?? { role: 'admin' };
+      const result = await membership.approve(id, actor);
+      return sendJson(res, 200, result);
+    }
+
+    if (pathname === '/api/cms/blocks') {
+      if (method !== 'GET') return methodNotAllowed(res, ['GET']);
+      const page = url.searchParams.get('page') ?? undefined;
+      const blocks = await cms.listBlocks(page);
+      return sendJson(res, 200, blocks);
+    }
+
+    const cmsBlockMatch = pathname.match(/^\/api\/cms\/blocks\/([^/]+)\/(draft|publish)$/);
+    if (cmsBlockMatch) {
+      let key;
+      try {
+        key = decodeURIComponent(cmsBlockMatch[1]);
+      } catch {
+        throw httpError(400, 'INVALID_KEY', 'invalid block key');
+      }
+      if (!key) throw httpError(400, 'INVALID_KEY', 'block key is required');
+      const action = cmsBlockMatch[2];
+      if (action === 'draft') {
+        if (method !== 'PUT') return methodNotAllowed(res, ['PUT']);
+        const body = await readJsonBody(req);
+        if (typeof body.html !== 'string') {
+          throw httpError(400, 'VALIDATION_ERROR', 'html is required');
+        }
+        const actor = body.actor ?? { role: 'admin' };
+        const result = await cms.saveDraft(key, body.html, actor);
+        return sendJson(res, 200, result);
+      }
+      if (method !== 'POST') return methodNotAllowed(res, ['POST']);
+      const body = await readJsonBody(req);
+      const actor = body.actor ?? { role: 'admin' };
+      const result = await cms.publish(key, actor);
+      return sendJson(res, 200, result);
+    }
+
+    if (pathname === '/api/ops/summary') {
+      if (method !== 'GET') return methodNotAllowed(res, ['GET']);
+      const summary = await ops.summary();
+      return sendJson(res, 200, summary);
+    }
+
+    if (pathname === '/api/ops/reconcile') {
+      if (method !== 'GET') return methodNotAllowed(res, ['GET']);
+      const result = await ops.reconcileAll();
+      return sendJson(res, 200, result);
+    }
+
+    const pluginStatusMatch = pathname.match(/^\/api\/plugins\/([^/]+)\/status$/);
+    if (pluginStatusMatch) {
+      if (method !== 'GET') return methodNotAllowed(res, ['GET']);
+      let id;
+      try {
+        id = decodeURIComponent(pluginStatusMatch[1]);
+      } catch {
+        throw httpError(400, 'INVALID_PLUGIN_ID', 'invalid plugin id');
+      }
+      const status = await pluginStatus(id);
+      if (!status) {
+        return sendJson(res, 404, { error: 'plugin_not_enabled', plugin: id });
+      }
+      return sendJson(res, 200, status);
+    }
+
+    return sendJson(res, 404, { error: 'not_found' });
+  }
+
+  async function handler(req, res) {
+    try {
+      await route(req, res);
+    } catch (error) {
+      const status = errorStatus(error);
+      if (res.headersSent) {
+        res.end();
+        return;
+      }
+      if (status >= 500) {
+        sendJson(res, 500, { error: 'internal_error' });
+        return;
+      }
+      sendJson(res, status, {
+        error: error?.code && typeof error.code === 'string' ? error.code.toLowerCase() : 'request_error',
+        message: typeof error?.message === 'string' ? error.message : 'request failed',
+      });
+    }
+  }
+
+  let server = null;
+
+  async function start(port = 0, host = '127.0.0.1') {
+    if (server) return server;
+    server = createServer((req, res) => {
+      handler(req, res).catch(() => {
+        if (!res.headersSent) sendJson(res, 500, { error: 'internal_error' });
+        else res.end();
+      });
+    });
+    await new Promise((resolve, reject) => {
+      const onError = (error) => {
+        server.off('listening', onListening);
+        reject(error);
+      };
+      const onListening = () => {
+        server.off('error', onError);
+        resolve();
+      };
+      server.once('error', onError);
+      server.once('listening', onListening);
+      server.listen(port, host);
+    });
+    return server;
+  }
+
+  async function close() {
+    if (!server) return;
+    const current = server;
+    server = null;
+    await new Promise((resolve, reject) => {
+      current.close((error) => (error ? reject(error) : resolve()));
+      if (typeof current.closeAllConnections === 'function') {
+        current.closeAllConnections();
+      }
+    });
+  }
+
+  const ctx = {
+    config: resolvedConfig,
+    enabledPlugins: [...enabledIds],
+    plugins: pluginList,
+    pluginMap,
+    contexts,
+    identity: identityAdapter,
+    jobs,
+    commands,
+    membership,
+    directory,
+    cms,
+    ops,
+    modules: { membership, directory, cms, ops },
+    policy: resolvedConfig.policy,
+  };
+
+  return { handler, start, close, ctx };
+}
+
+export default createPlinthApp;

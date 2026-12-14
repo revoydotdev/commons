@@ -21,3 +21,8 @@ export {
   normalizeHealthStatus,
   aggregateHealth,
 } from './health.mjs';
+
+export { createJobQueue } from './jobs.mjs';
+export { createCommandBus } from './commands.mjs';
+export { createInMemoryIdentityAdapter } from './identity.mjs';
+export { createLldapAutheliaAdapter } from './lldap-adapter.mjs';

@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# Prometheus alert rules for the Plinth platform.
+# Metrics are exposed by the Plinth API at /api/metrics.
+# Runbooks: docs/RUNBOOKS.md
+
+groups:
+  - name: plinth-platform
+    interval: 30s
+    rules:
+      - alert: PlinthDeadLetterJobs
+        expr: sum(plinth_jobs_dead_letters) > 0
+        for: 5m
+        labels:
+          severity: critical
+          component: jobs
+          service: plinth-api
+        annotations:
+          summary: "Plinth has dead-letter jobs"
+          description: >-
+            One or more Plinth jobs exhausted their retries and are sitting in
+            the dead-letter set (retryable background work is not progressing).
+            Inspect the job type, error and redacted payload, resolve the
+            underlying condition, then replay through the supported operator
+            path. See docs/RUNBOOKS.md#dead-letter-jobs.
+          runbook_url: "docs/RUNBOOKS.md#dead-letter-jobs"
+
+      - alert: PlinthPluginDriftDetected
+        expr: sum by (plugin) (plinth_plugin_drift_items) > 0
+        for: 10m
+        labels:
+          severity: warning
+          component: plugins
+          service: plinth-api
+        annotations:
+          summary: "Plinth plugin drift detected ({{ $labels.plugin }})"
+          description: >-
+            Reconciliation reports {{ $value }} drifted item(s) for plugin
+            {{ $labels.plugin }}. Drift means the upstream state no longer
+            matches Plinth's desired membership or configuration. Review the
+            drift report, apply repair for repairable items only, and verify
+            the next reconcile is clean. See
+            docs/RUNBOOKS.md#collective-parity-drift.
+          runbook_url: "docs/RUNBOOKS.md#collective-parity-drift"
+
+      - alert: PlinthHealthDownOrUnknown
+        expr: max by (status) (plinth_health_status{status=~"down|unknown"}) == 1
+        for: 5m
+        labels:
+          severity: critical
+          component: health
+          service: plinth-api
+        annotations:
+          summary: "Plinth health is {{ $labels.status }}"
+          description: >-
+            Aggregate Plinth health has reported "{{ $labels.status }}" for
+            five minutes. "down" means an active probe failed; "unknown" means
+            a required probe could not report (missing data is never treated
+            as healthy). Check /api/ops summary and plugin health reports
+            before assuming the platform is available. See
+            docs/RUNBOOKS.md#collective-parity-drift.
+          runbook_url: "docs/RUNBOOKS.md#collective-parity-drift"
+
+      - alert: PlinthJobWorkerStale
+        expr: time() - max by (worker) (plinth_job_worker_last_seen_timestamp_seconds) > 300
+        for: 2m
+        labels:
+          severity: critical
+          component: jobs
+          service: plinth-worker
+        annotations:
+          summary: "Plinth job worker {{ $labels.worker }} is stale"
+          description: >-
+            The last heartbeat from job worker {{ $labels.worker }} is older
+            than five minutes. Its leases expire and queued work is not being
+            processed until a worker resumes heartbeating. Check the
+            plinth-worker service, its environment file and queue
+            connectivity. See docs/RUNBOOKS.md#dead-letter-jobs.
+          runbook_url: "docs/RUNBOOKS.md#dead-letter-jobs"

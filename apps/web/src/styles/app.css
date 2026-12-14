@@ -1,0 +1,56 @@
+/* Plinth Portal Layout Styles — built exclusively on neutral --ph-* design tokens */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ph-surface-bg);
+  color: var(--ph-ink-primary);
+  font-family: var(--ph-font-sans, system-ui, -apple-system, sans-serif);
+  line-height: 1.5;
+}
+
+.ph-shell {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: var(--ph-space-6, 1.5rem);
+}
+
+.ph-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ph-space-4, 1rem);
+  padding-bottom: var(--ph-space-4, 1rem);
+  border-bottom: 1px solid var(--ph-border-subtle);
+  margin-bottom: var(--ph-space-6, 1.5rem);
+}
+
+.ph-card {
+  background: var(--ph-surface-card);
+  border: 1px solid var(--ph-border-subtle);
+  border-radius: var(--ph-radius-md, 0.5rem);
+  padding: var(--ph-space-4, 1rem);
+}
+
+.ph-badge-ok {
+  background: var(--ph-badge-ok-bg);
+  color: var(--ph-badge-ok-ink);
+}
+
+.ph-badge-degraded {
+  background: var(--ph-badge-degraded-bg);
+  color: var(--ph-badge-degraded-ink);
+}
+
+.ph-badge-down {
+  background: var(--ph-badge-down-bg);
+  color: var(--ph-badge-down-ink);
+}
+
+.ph-badge-unknown {
+  background: var(--ph-badge-unknown-bg);
+  color: var(--ph-badge-unknown-ink);
+}

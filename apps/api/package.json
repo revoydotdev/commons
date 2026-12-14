@@ -1,0 +1,27 @@
+{
+  "name": "@plinth/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Composition-only Plinth HTTP API and job worker entrypoints.",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "main": "./src/app.mjs",
+  "exports": {
+    ".": "./src/app.mjs",
+    "./app": "./src/app.mjs",
+    "./server": "./src/server.mjs",
+    "./worker": "./src/worker.mjs"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "worker": "node src/worker.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "src"
+  ],
+  "sideEffects": false
+}

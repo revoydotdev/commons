@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# Prometheus configuration for Plinth.
+# Scrapes the Plinth API's Prometheus text endpoint and loads the Plinth
+# alert rules. Adjust targets and the alertmanager address for your topology.
+
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+  evaluation_interval: 15s
+  external_labels:
+    platform: plinth
+
+rule_files:
+  - /etc/prometheus/rules/plinth-alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - alertmanager:9093
+
+scrape_configs:
+  - job_name: plinth-api
+    scheme: http
+    metrics_path: /api/metrics
+    honor_labels: false
+    static_configs:
+      - targets:
+          - plinth-api:5000
+        labels:
+          service: plinth-api
+          component: plinth

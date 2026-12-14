@@ -10,8 +10,12 @@
   ],
   "scripts": {
     "scrub:check": "node tools/scrub-gate/scan.mjs .",
+    "test": "node --test tools/scrub-gate/scan.test.mjs packages/core/test/*.test.mjs modules/test/*.test.mjs plugins/*/sso-bridge/*.test.mjs plugins/test/*.test.mjs apps/api/test/*.test.mjs apps/web/test/*.test.mjs",
     "test:scrub": "node --test tools/scrub-gate/scan.test.mjs",
     "test:core": "node --test packages/core/test/*.test.mjs",
-    "test:bridges": "node --test plugins/*/sso-bridge/*.test.mjs"
+    "test:modules": "node --test modules/test/*.test.mjs",
+    "test:plugins": "node --test plugins/*/sso-bridge/*.test.mjs plugins/test/*.test.mjs",
+    "test:api": "node --test apps/api/test/*.test.mjs",
+    "test:web": "node --test apps/web/test/*.test.mjs"
   }
 }

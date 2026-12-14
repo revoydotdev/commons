@@ -1,0 +1,75 @@
+/*
+ * Plinth design tokens.
+ * License: AGPL-3.0-or-later
+ * Copyright SL Revoy / Plinth contributors
+ *
+ * Neutral, brand-agnostic tokens. Status tones are intentionally distinct:
+ * ok = positive, degraded = amber, down = red, unknown = warm neutral.
+ */
+:root {
+  color-scheme: light;
+
+  --ph-font-sans: "Nunito", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ph-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Surfaces */
+  --ph-surface: #f6f7f9;
+  --ph-surface-raised: #ffffff;
+  --ph-surface-sunken: #eceff3;
+  --ph-surface-inverse: #1d2733;
+
+  /* Ink */
+  --ph-ink: #1d2733;
+  --ph-ink-muted: #536171;
+  --ph-ink-subtle: #7b8794;
+  --ph-ink-inverse: #f8fafc;
+
+  /* Borders and lines */
+  --ph-border: #d5dde6;
+  --ph-border-strong: #aebbc9;
+
+  /* Accent */
+  --ph-accent: #2b5f9e;
+  --ph-accent-hover: #234e83;
+  --ph-accent-ink: #ffffff;
+  --ph-accent-soft: #e7eff9;
+  --ph-focus-ring: #2b5f9e;
+
+  /* Feedback */
+  --ph-danger: #b42318;
+  --ph-danger-soft: #feeceb;
+
+  /* Status badges */
+  --ph-badge-ok-bg: #e6f4ea;
+  --ph-badge-ok-ink: #1f6b3a;
+  --ph-badge-ok-border: #8cc79f;
+
+  --ph-badge-degraded-bg: #fff4d6;
+  --ph-badge-degraded-ink: #8a5a00;
+  --ph-badge-degraded-border: #e2b93b;
+
+  --ph-badge-down-bg: #fde8e7;
+  --ph-badge-down-ink: #a41d13;
+  --ph-badge-down-border: #e58f88;
+
+  /* Unknown means no trustworthy signal: neutral warm gray, distinct from ok. */
+  --ph-badge-unknown-bg: #ebe9e4;
+  --ph-badge-unknown-ink: #4b4640;
+  --ph-badge-unknown-border: #a9a39a;
+
+  /* Shape and spacing */
+  --ph-radius-sm: 0.375rem;
+  --ph-radius-md: 0.625rem;
+  --ph-radius-lg: 0.875rem;
+
+  --ph-space-1: 0.25rem;
+  --ph-space-2: 0.5rem;
+  --ph-space-3: 0.75rem;
+  --ph-space-4: 1rem;
+  --ph-space-5: 1.25rem;
+  --ph-space-6: 1.5rem;
+  --ph-space-8: 2rem;
+
+  --ph-shadow-sm: 0 1px 2px rgba(29, 39, 51, 0.06);
+  --ph-content-max: 70rem;
+}
