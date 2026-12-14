@@ -1,0 +1,142 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# Scrubbed Authelia v4 configuration for the single-organization reference
+# stack. It authenticates against the bundled lldap service and uses
+# example.org hostnames. Replace every CHANGE_ME value before starting;
+# generate the OIDC JWKS key and storage/session secrets with:
+#   authelia crypto ...   (see https://www.authelia.com/configuration/)
+#
+# The compose bundle injects AUTHELIA_SESSION_REDIS_PASSWORD and
+# AUTHELIA_AUTHENTICATION_BACKEND_LDAP_PASSWORD from the environment; keep
+# the remaining CHANGE_ME placeholders in sync with your .env values.
+
+theme: 'auto'
+
+server:
+  address: 'tcp://0.0.0.0:9091'
+  buffers:
+    read: 4096
+    write: 4096
+  endpoints:
+    authz:
+      auth-request:
+        implementation: 'AuthRequest'
+
+log:
+  level: 'info'
+  format: 'text'
+
+totp:
+  issuer: 'example.org'
+  algorithm: 'sha1'
+  digits: 6
+  period: 30
+
+identity_validation:
+  reset_password:
+    jwt_secret: 'CHANGE_ME'
+
+authentication_backend:
+  password_reset:
+    disable: true
+  refresh_interval: '5m'
+  ldap:
+    implementation: 'custom'
+    address: 'ldap://lldap:3890'
+    timeout: '5s'
+    start_tls: false
+    base_dn: 'dc=example,dc=org'
+    additional_users_dn: 'ou=people'
+    users_filter: '(&({username_attribute}={input})(objectClass=person))'
+    additional_groups_dn: 'ou=groups'
+    groups_filter: '(&(member={dn})(objectClass=groupOfNames))'
+    group_name_attribute: 'cn'
+    mail_attribute: 'mail'
+    display_name_attribute: 'displayName'
+    user: 'uid=admin,ou=system'
+    password: 'CHANGE_ME'
+
+access_control:
+  default_policy: 'deny'
+  rules:
+    - domain:
+        - 'example.org'
+        - 'www.example.org'
+        - 'portal.example.org'
+      policy: 'one_factor'
+    - domain:
+        - 'auth.example.org'
+      policy: 'bypass'
+    - domain:
+        - 'cloud.example.org'
+      policy: 'one_factor'
+      subject:
+        - 'group:cap-nextcloud'
+    - domain:
+        - 'nocodb.example.org'
+      policy: 'one_factor'
+    - domain:
+        - 'mail.example.org'
+      policy: 'one_factor'
+
+session:
+  expiration: '12h'
+  inactivity: '30m'
+  remember_me: '7d'
+  cookies:
+    - domain: 'example.org'
+      authelia_url: 'https://auth.example.org'
+      default_redirection_url: 'https://portal.example.org'
+      name: 'authelia_session'
+      same_site: 'lax'
+      secure: true
+      http_only: true
+  redis:
+    host: 'authelia-redis'
+    port: 6379
+    database_index: 0
+    password: 'CHANGE_ME'
+
+regulation:
+  max_retries: 5
+  find_time: '2m'
+  ban_time: '5m'
+
+storage:
+  encryption_key: 'CHANGE_ME'
+  local:
+    path: '/var/lib/authelia/db.sqlite3'
+
+notifier:
+  disable_startup_check: true
+  filesystem:
+    filename: '/var/lib/authelia/notifications.txt'
+
+identity_providers:
+  oidc:
+    hmac_secret: 'CHANGE_ME'
+    jwks:
+      - key: 'CHANGE_ME'
+        algorithm: 'RS256'
+        use: 'sig'
+    clients:
+      - client_id: 'nextcloud'
+        client_name: 'Example Cloud'
+        client_secret: 'CHANGE_ME'
+        redirect_uris:
+          - 'https://cloud.example.org/apps/user_oidc/code'
+        scopes:
+          - 'openid'
+          - 'profile'
+          - 'email'
+          - 'groups'
+        grant_types:
+          - 'authorization_code'
+          - 'refresh_token'
+        response_types:
+          - 'code'
+        token_endpoint_auth_method: 'client_secret_basic'
+        authorization_policy: 'one_factor'
+
+default_redirection_url: 'https://portal.example.org'

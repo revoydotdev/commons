@@ -10,7 +10,7 @@
   ],
   "scripts": {
     "scrub:check": "node tools/scrub-gate/scan.mjs .",
-    "test": "node --test tools/scrub-gate/scan.test.mjs packages/core/test/*.test.mjs modules/test/*.test.mjs plugins/*/sso-bridge/*.test.mjs plugins/test/*.test.mjs apps/api/test/*.test.mjs apps/web/test/*.test.mjs",
+    "test": "node --test tools/scrub-gate/scan.test.mjs packages/core/test/*.test.mjs modules/test/*.test.mjs modules/auth/test/*.test.mjs modules/webmail/test/*.test.mjs plugins/*/sso-bridge/*.test.mjs plugins/test/*.test.mjs apps/api/test/*.test.mjs apps/web/test/*.test.mjs apps/web/src/components/cms/*.test.mjs apps/web/src/components/webmail/*.test.mjs deploy/compose/acceptance.test.mjs",
     "test:scrub": "node --test tools/scrub-gate/scan.test.mjs",
     "test:core": "node --test packages/core/test/*.test.mjs",
     "test:modules": "node --test modules/test/*.test.mjs",
