@@ -1,0 +1,334 @@
+diff --git a/src/components/CalendarEventsDialog.vue b/src/components/CalendarEventsDialog.vue
+index 8eca07b..00656d4 100644
+--- a/src/components/CalendarEventsDialog.vue
++++ b/src/components/CalendarEventsDialog.vue
+@@ -13,7 +13,8 @@ import { generateUrl } from '@nextcloud/router'
+ import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
+ import { usernameToColor } from '@nextcloud/vue/functions/usernameToColor'
+ import debounce from 'debounce'
+-import { computed, onBeforeMount, provide, ref, watch } from 'vue'
++import { subscribe, unsubscribe } from '@nextcloud/event-bus'
++import { computed, onBeforeMount, onBeforeUnmount, provide, ref, watch } from 'vue'
+ import { useStore } from 'vuex'
+ import NcButton from '@nextcloud/vue/components/NcButton'
+ import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
+@@ -33,6 +34,7 @@ import SelectableParticipant from './BreakoutRoomsEditor/SelectableParticipant.v
+ import CalendarEventSmall from './UIShared/CalendarEventSmall.vue'
+ import SearchBox from './UIShared/SearchBox.vue'
+ import { ATTENDEE, CONVERSATION } from '../constants.ts'
++import { MEETING_ACTION_EVENT } from '../utils/plinthMeetingButtons.js'
+ import { rruleFor } from '../utils/calendarLinks.ts'
+ import type { CalendarEvent } from '../utils/calendarLinks.ts'
+ import { pickMeetingCalendar } from '../utils/pickMeetingCalendar.ts'
+@@ -45,6 +47,9 @@ import { getDisplayNameWithFallback } from '../utils/getDisplayName.ts'
+ const props = defineProps<{
+ 	token: string
+ 	container?: string
++	// Plinth 0065: the top bar is too narrow for both buttons beside the call controls; the buttons are
++	// hidden and the conversation menu opens the same actions through the event bus.
++	collapsed?: boolean
+ }>()
+ 
+ const isCalendarEnabled = localCapabilities.calendar?.webui ?? false
+@@ -63,6 +68,8 @@ const nextMeetingTitle = computed(() => upcomingEvents.value[0] ? t('spreed', 'U
+ provide('bulkParticipantsSelection', true)
+ 
+ const isFormOpen = ref(false)
++// Plinth 0065: the Next Meeting popover, opened from the conversation menu when the buttons are collapsed.
++const nextMeetingShown = ref(false)
+ const loading = ref(Object.keys(groupwareStore.calendars).length === 0)
+ const submitting = ref(false)
+ // Plinth: what was just scheduled; shows the confirmation (MeetingScheduled) instead of closing silently.
+@@ -301,8 +308,26 @@ const debounceAdjustCurrentTimeRange = debounce(adjustCurrentTimeRange, 500)
+ 
+ onBeforeMount(() => {
+ 	getCalendars()
++	subscribe(MEETING_ACTION_EVENT, onMeetingAction)
+ })
+ 
++onBeforeUnmount(() => {
++	unsubscribe(MEETING_ACTION_EVENT, onMeetingAction)
++})
++
++// Plinth 0065: actions from the conversation menu while the buttons are collapsed. Set Up re-checks
++// the permission here, so a stale menu cannot open the form for someone who cannot schedule.
++function onMeetingAction({ token, action }: { token: string, action: string }) {
++	if (token !== props.token) {
++		return
++	}
++	if (action === 'set-up' && canScheduleMeeting.value) {
++		isFormOpen.value = true
++	} else if (action === 'next') {
++		nextMeetingShown.value = true
++	}
++}
++
+ watch(isFormOpen, async (value) => {
+ 	if (!value) {
+ 		return
+@@ -557,6 +582,7 @@ async function submitNewMeeting() {
+ 		<NcButton
+ 			v-if="canScheduleMeeting"
+ 			class="upcoming-meeting"
++			:class="{ 'upcoming-meeting--collapsed': collapsed }"
+ 			variant="primary"
+ 			:title="t('spreed', 'Set Up a Meeting')"
+ 			:aria-label="t('spreed', 'Set Up a Meeting')"
+@@ -569,6 +595,7 @@ async function submitNewMeeting() {
+ 			</template>
+ 		</NcButton>
+ 		<NcPopover
++			v-model:shown="nextMeetingShown"
+ 			:container="container"
+ 			:popperHideTriggers="hideTriggers"
+ 			:noFocusTrap="upcomingEvents.length === 0"
+@@ -577,6 +604,7 @@ async function submitNewMeeting() {
+ 				<!-- Plinth 0055/0063: the Next Meeting button; primary like Start Call and Public Link. -->
+ 				<NcButton
+ 					class="upcoming-meeting"
++					:class="{ 'upcoming-meeting--collapsed': collapsed }"
+ 					variant="primary"
+ 					:title="nextMeetingTitle"
+ 					:aria-label="nextMeetingTitle">
+@@ -1068,6 +1096,19 @@ h5.calendar-meeting__section,
+ 	}
+ }
+ 
++// Plinth 0065: collapsed in a narrow call bar. The buttons keep their place in the flow at zero size, so the
++// Next Meeting popover still anchors where it belongs; the conversation menu opens them.
++.upcoming-meeting--collapsed {
++	width: 0 !important;
++	min-width: 0 !important;
++	padding: 0 !important;
++	margin: 0 !important;
++	border: 0 !important;
++	overflow: hidden;
++	opacity: 0;
++	pointer-events: none;
++}
++
+ .upcoming-meeting {
+ 	&__time {
+ 		font-weight: 400;
+diff --git a/src/components/TopBar/TopBar.vue b/src/components/TopBar/TopBar.vue
+index 52cceb7..9ac690c 100644
+--- a/src/components/TopBar/TopBar.vue
++++ b/src/components/TopBar/TopBar.vue
+@@ -128,7 +128,8 @@
+ 				:token="token" />
+ 
+ 			<!-- Upcoming meetings -->
+-			<CalendarEventsDialog v-if="showCalendarEvents" :token="token" />
++			<!-- Plinth 0065: in a call the buttons collapse into the conversation menu when the bar is narrow -->
++			<CalendarEventsDialog v-if="showCalendarEvents" :token="token" :collapsed="collapseMeetings" />
+ 
+ 			<!-- Plinth 0053: Public Link sits beside Set Up a Meeting (global admins only; renders nothing otherwise) -->
+ 			<PublicLinkButton v-if="!isSidebar && projectChat && !isInCall" :token="token" />
+@@ -162,6 +163,7 @@
+ 				<TopBarMenu
+ 					:token="token"
+ 					projectChat
++					:collapsedMeetings="collapseMeetings"
+ 					@openBreakoutRoomsEditor="showBreakoutRoomsEditor = true"
+ 					@openPlinthScreening="showPlinthScreening = true" />
+ 			</div>
+@@ -170,6 +172,7 @@
+ 			<TopBarMenu
+ 				v-else-if="!isSidebar"
+ 				:token="token"
++				:collapsedMeetings="collapseMeetings"
+ 				@openBreakoutRoomsEditor="showBreakoutRoomsEditor = true"
+ 				@openPlinthScreening="showPlinthScreening = true" />
+ 
+@@ -226,6 +229,8 @@ import { useChatExtrasStore } from '../../stores/chatExtras.ts'
+ import { useGroupwareStore } from '../../stores/groupware.ts'
+ import { useSidebarStore } from '../../stores/sidebar.ts'
+ import { getStatusMessage } from '../../utils/userStatus.ts'
++// Plinth 0065
++import { collapseMeetingButtons } from '../../utils/plinthMeetingButtons.js'
+ 
+ const canStartConversations = getTalkConfig('local', 'conversations', 'can-create')
+ const supportConversationCreationAll = hasTalkFeature('local', 'conversation-creation-all')
+@@ -307,6 +312,9 @@ export default {
+ 			showBreakoutRoomsEditor: false,
+ 			showPlinthScreening: false,
+ 			boundaryElement: document.querySelector('.main-view'),
++			// Plinth 0065: measured width of this bar, for collapsing the meeting buttons during a call
++			topBarWidth: 0,
++			topBarResizeObserver: null,
+ 		}
+ 	},
+ 
+@@ -386,12 +394,17 @@ export default {
+ 			return n('spreed', '%n participant in call', '%n participants in call', this.$store.getters.participantsInCall(this.token))
+ 		},
+ 
++		// Plinth 0065: the meeting buttons are also offered during a call (the sidebar keeps none).
+ 		showCalendarEvents() {
+-			return this.getUserId && !this.isInCall && !this.isSidebar
++			return this.getUserId && !this.isSidebar
+ 				&& this.conversation.type !== CONVERSATION.TYPE.NOTE_TO_SELF
+ 				&& this.conversation.type !== CONVERSATION.TYPE.CHANGELOG
+ 		},
+ 
++		collapseMeetings() {
++			return collapseMeetingButtons(this.isInCall, this.topBarWidth)
++		},
++
+ 		getUserId() {
+ 			return this.actorStore.userId
+ 		},
+@@ -412,10 +425,19 @@ export default {
+ 
+ 	mounted() {
+ 		document.body.classList.add('has-topbar')
++		// Plinth 0065: a ResizeObserver, not the viewport, because the call bar also narrows when the sidebar opens.
++		if (typeof ResizeObserver !== 'undefined') {
++			this.topBarResizeObserver = new ResizeObserver((entries) => {
++				this.topBarWidth = entries[0]?.contentRect.width ?? 0
++			})
++			this.topBarResizeObserver.observe(this.$el)
++		}
+ 	},
+ 
+ 	beforeUnmount() {
+ 		document.body.classList.remove('has-topbar')
++		this.topBarResizeObserver?.disconnect()
++		this.topBarResizeObserver = null
+ 	},
+ 
+ 	methods: {
+@@ -583,6 +605,21 @@ export default {
+ 	font-variant-numeric: tabular-nums;
+ }
+ 
++// Plinth 0065: Set Up a Meeting and Next Meeting also sit in the call's top bar. The root of
++// CalendarEventsDialog takes this component's scope attribute, so it is styled here directly; the buttons
++// inside belong to that component and need :deep. The bar keeps its own dark theme (data-theme-dark).
++.top-bar--in-call .calendar-events-triggers {
++	display: flex;
++	align-items: center;
++	flex-shrink: 0;
++	gap: 3px;
++
++	:deep(.upcoming-meeting) {
++		flex-shrink: 0;
++		white-space: nowrap;
++	}
++}
++
+ .conversation-header {
+ 	position: relative;
+ 	display: flex;
+diff --git a/src/components/TopBar/TopBarMenu.vue b/src/components/TopBar/TopBarMenu.vue
+index be2073e..96c624b 100644
+--- a/src/components/TopBar/TopBarMenu.vue
++++ b/src/components/TopBar/TopBarMenu.vue
+@@ -70,6 +70,26 @@
+ 			{{ t('spreed', 'Set up breakout rooms') }}
+ 		</NcActionButton>
+ 
++		<!-- Plinth 0065: the meeting buttons, when the call top bar is too narrow for them -->
++		<NcActionButton
++			v-if="collapsedMeetings && canSetUpMeeting"
++			closeAfterClick
++			@click="openMeetingAction('set-up')">
++			<template #icon>
++				<IconPlus :size="20" />
++			</template>
++			{{ t('spreed', 'Set Up a Meeting') }}
++		</NcActionButton>
++		<NcActionButton
++			v-if="collapsedMeetings"
++			closeAfterClick
++			@click="openMeetingAction('next')">
++			<template #icon>
++				<IconCalendarBlankOutline :size="20" />
++			</template>
++			{{ t('spreed', 'Next Meeting') }}
++		</NcActionButton>
++
+ 		<!-- Plinth 0064: play a film from Files into this call (moderators and global admins). -->
+ 		<NcActionButton
+ 			v-if="canScreenFilm"
+@@ -124,9 +144,11 @@ import NcActionLink from '@nextcloud/vue/components/NcActionLink'
+ import NcActions from '@nextcloud/vue/components/NcActions'
+ import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
+ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
++import IconCalendarBlankOutline from 'vue-material-design-icons/CalendarBlankOutline.vue'
+ import IconCogOutline from 'vue-material-design-icons/CogOutline.vue'
+ import IconDotsCircle from 'vue-material-design-icons/DotsCircle.vue'
+ import IconDotsHorizontal from 'vue-material-design-icons/DotsHorizontal.vue'
++import IconPlus from 'vue-material-design-icons/Plus.vue'
+ import IconFileOutline from 'vue-material-design-icons/FileOutline.vue'
+ import IconFullscreen from 'vue-material-design-icons/Fullscreen.vue'
+ import IconFullscreenExit from 'vue-material-design-icons/FullscreenExit.vue'
+@@ -148,6 +170,9 @@ import {
+ } from '../../services/CapabilitiesManager.ts'
+ import { generateAbsoluteUrl } from '../../utils/handleUrl.ts'
+ import { callParticipantCollection } from '../../utils/webrtc/index.js'
++// Plinth 0065
++import { useGroupwareStore } from '../../stores/groupware.ts'
++import { MEETING_ACTION_EVENT } from '../../utils/plinthMeetingButtons.js'
+ 
+ export default {
+ 	name: 'TopBarMenu',
+@@ -159,9 +184,11 @@ export default {
+ 		NcActions,
+ 		NcIconSvgWrapper,
+ 		// Icons
++		IconCalendarBlankOutline,
+ 		IconCogOutline,
+ 		IconDotsCircle,
+ 		IconDotsHorizontal,
++		IconPlus,
+ 		IconFileOutline,
+ 		IconFullscreen,
+ 		IconFullscreenExit,
+@@ -186,6 +213,13 @@ export default {
+ 			type: Boolean,
+ 			default: false,
+ 		},
++		/**
++		 * Plinth 0065: the call top bar is too narrow for the meeting buttons, so they are offered here.
++		 */
++		collapsedMeetings: {
++			type: Boolean,
++			default: false,
++		},
+ 	},
+ 
+ 	emits: ['openBreakoutRoomsEditor', 'openPlinthScreening'],
+@@ -197,6 +231,7 @@ export default {
+ 			IconScreenRecordOutline,
+ 			isFullscreen: useDocumentFullscreen(),
+ 			isInCall: useIsInCall(),
++			groupwareStore: useGroupwareStore(),
+ 			toggleFullscreen,
+ 		}
+ 	},
+@@ -216,6 +251,12 @@ export default {
+ 		canScreenFilm() {
+ 			return this.isInCall && this.conversation.plinthScreeningBackend?.canStart === true
+ 		},
++		// Plinth 0065: same rule as the meeting buttons in CalendarEventsDialog (which re-checks on click).
++		canSetUpMeeting() {
++			return hasTalkFeature(this.token, 'schedule-meeting') && this.$store.getters.isModerator
++				&& this.groupwareStore.writeableCalendars.length !== 0
++				&& this.conversation.type !== CONVERSATION.TYPE.ONE_TO_ONE_FORMER
++		},
+ 
+ 		labelFullscreen() {
+ 			return this.isFullscreen
+@@ -291,6 +332,11 @@ export default {
+ 	},
+ 
+ 	methods: {
++		// Plinth 0065: the call top bar's meeting buttons are hidden; CalendarEventsDialog opens the same action.
++		openMeetingAction(action) {
++			emit(MEETING_ACTION_EVENT, { token: this.token, action })
++		},
++
+ 		t,
+ 		forceMuteOthers() {
+ 			callParticipantCollection.callParticipantModels.forEach((callParticipantModel) => {

@@ -1,0 +1,53 @@
+diff --git a/src/components/RightSidebar/Participants/ParticipantsTab.vue b/src/components/RightSidebar/Participants/ParticipantsTab.vue
+index eff5bb6..176f33b 100644
+--- a/src/components/RightSidebar/Participants/ParticipantsTab.vue
++++ b/src/components/RightSidebar/Participants/ParticipantsTab.vue
+@@ -122,6 +122,8 @@ import { addParticipant } from '../../../services/participantsService.js'
+ import { useSidebarStore } from '../../../stores/sidebar.ts'
+ import CancelableRequest from '../../../utils/CancelableRequest.ts'
+ import { filterSidebarParticipants } from '../../../utils/projectTierVisibility.js'
++import { isDepartedPublicMember } from '../../../utils/departedParticipants.js'
++import { useActorStore } from '../../../stores/actor.ts'
+ 
+ const isFederationEnabled = getTalkConfig('local', 'federation', 'enabled')
+ 
+@@ -158,6 +160,7 @@ export default {
+ 		const { sortParticipants } = useSortParticipants()
+ 		const isInCall = useIsInCall()
+ 		const { cancelableGetParticipants } = useGetParticipants()
++		const actorStore = useActorStore()
+ 
+ 		const { initializeNavigation, resetNavigation } = useArrowNavigation(wrapper, searchBox)
+ 
+@@ -165,6 +168,7 @@ export default {
+ 		const searchBoxDescription = t('spreed', 'You can search or add participants via name, email, or Federated Cloud ID')
+ 
+ 		return {
++			actorStore,
+ 			searchBoxDescriptionId,
+ 			searchBoxDescription,
+ 			initializeNavigation,
+@@ -203,6 +207,8 @@ export default {
+ 				// Plinth 0038: like Zoom, a guest is listed only while connected. Talk keeps a guest's entry after
+ 				// they leave (so their messages keep a name), and each visit through the link is a new guest.
+ 				.filter((participant) => !(participant.actorType === ATTENDEE.ACTOR_TYPE.GUESTS && !participant.sessionIds?.length && !participant.inCall))
++				// Plinth 0048: in a public room a member is listed only while connected or in the call (not in group rooms)
++				.filter((participant) => !isDepartedPublicMember(this.$store.getters.conversation(this.token), participant, this.actorStore))
+ 			return filterSidebarParticipants(this.$store.getters.conversation(this.token), list)
+ 		},
+ 
+diff --git a/src/composables/useGetParticipants.ts b/src/composables/useGetParticipants.ts
+index 1d912b0..c202a52 100644
+--- a/src/composables/useGetParticipants.ts
++++ b/src/composables/useGetParticipants.ts
+@@ -116,7 +116,9 @@ function useGetParticipantsComposable(activeTab = ref('participants')) {
+ 	 */
+ 	function handleUsersLeft([sessionIds]: [StandaloneSignalingLeaveSession[]]) {
+ 		sessionStore.updateSessionsLeft(token.value, sessionIds)
+-		throttleLongUpdate()
++		// Plinth 0048: refetch in 3 s, not 60 s. The Participants filter reads sessionIds, which only a refetch
++		// refreshes for sessions the session store did not already know about.
++		throttleFastUpdate()
+ 	}
+ 
+ 	/**

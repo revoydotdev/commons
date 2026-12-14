@@ -1,0 +1,196 @@
+/**
+ * Project bar (src/bar/bar.js, and src/shell/ProjectTabs.vue on the hub's own pages).
+ * Loaded by LoadAssetsListener for ProjectHub, Collectives, Talk and Files.
+ * Everything is scoped to #projecthub-bar or body.ph-has-bar / body.ph-in-project,
+ * and the bar only exists on pages that belong to a project, so stock pages
+ * are untouched.
+ *
+ * Layout: the bar sits INSIDE Nextcloud's header (#header .header-start, after the
+ * logo), so a project page has one top row: logo, back to all groups, the group's
+ * name and tabs, then search, notifications and the user menu. Nothing is pushed
+ * down. The header is drawn on the themed frame, so text uses the header's own
+ * colour (--color-background-plain-text), not the page's.
+ */
+#projecthub-bar {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  color: var(--color-background-plain-text, var(--color-main-text));
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+  font-size: 14px;
+  /* The bar scrolls sideways when the tabs do not fit (narrow widths, long group names).
+     Fade the clipped edges so a half-cut tab reads as "more this way", never as broken
+     text. The fade is driven by the bar's own scroll position, so a bar that fits has
+     none and nothing is dimmed. Browsers without scroll timelines just show the hard edge. */
+  --ph-fade-l: 0px;
+  --ph-fade-r: 0px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--ph-fade-l), #000 calc(100% - var(--ph-fade-r)), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 var(--ph-fade-l), #000 calc(100% - var(--ph-fade-r)), transparent);
+  animation: ph-bar-fade linear both;
+  animation-timeline: scroll(self inline);
+}
+
+@property --ph-fade-l { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --ph-fade-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes ph-bar-fade {
+  0% { --ph-fade-l: 0px; --ph-fade-r: 28px; }
+  6% { --ph-fade-l: 28px; --ph-fade-r: 28px; }
+  94% { --ph-fade-l: 28px; --ph-fade-r: 28px; }
+  100% { --ph-fade-l: 28px; --ph-fade-r: 0px; }
+}
+
+#projecthub-bar a {
+  color: inherit;
+  text-decoration: none;
+}
+
+#projecthub-bar .ph-bar__back {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px 0 8px;
+  border-radius: var(--border-radius-element, 8px);
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  font-weight: 600;
+}
+
+#projecthub-bar .ph-bar__name {
+  /* Shrinks with an ellipsis rather than shoving the tabs out of the bar: a long group
+     name keeps its start, the tabs keep their place. */
+  flex: 0 1 auto;
+  min-width: 6ch;
+  max-width: clamp(8ch, 26vw, 34ch);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* The project's name, not a tab: larger and heavier than the 14px tabs (the current tab is 700 too). */
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+#projecthub-bar .ph-bar__tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#projecthub-bar .ph-bar__tab {
+  display: block;
+  padding: 6px 12px;
+  border-radius: var(--border-radius-element, 8px);
+  opacity: 0.8;
+}
+
+#projecthub-bar .ph-bar__back:hover,
+#projecthub-bar .ph-bar__back:focus-visible,
+#projecthub-bar .ph-bar__tab:hover,
+#projecthub-bar .ph-bar__tab:focus-visible {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  opacity: 1;
+}
+
+#projecthub-bar .ph-bar__tab--current {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  font-weight: 700;
+  opacity: 1;
+}
+
+#projecthub-bar a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+/* The header-start column holds the logo and the bar; it must be allowed to shrink so
+   search, notifications and the user menu keep their place on the right. */
+body.ph-in-project #header .header-start {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Mid widths: the "All Groups" label and roomy tab padding go before the tabs have to scroll. */
+@media (max-width: 1180px) {
+  #projecthub-bar .ph-bar__back-label {
+    display: none;
+  }
+  #projecthub-bar .ph-bar__back {
+    padding: 0 8px;
+  }
+  #projecthub-bar .ph-bar__tab {
+    padding: 6px 9px;
+  }
+}
+
+/* Narrow: the name stays (on stock pages it is the only cue to which group you are in), but
+   smaller and capped, with an ellipsis; the tabs scroll behind it. */
+@media (max-width: 900px) {
+  #projecthub-bar .ph-bar__name {
+    font-size: 15px;
+    max-width: 16ch;
+  }
+}
+
+@media (max-width: 640px) {
+  #projecthub-bar .ph-bar__name {
+    font-size: 14px;
+    max-width: 8ch;
+  }
+  /* Arrow only; the aria-label still says where it goes. */
+  #projecthub-bar .ph-bar__back-label {
+    display: none;
+  }
+  #projecthub-bar .ph-bar__back {
+    padding: 0 8px;
+  }
+}
+
+/* Siloing: inside a project the app's own cross-project navigation is removed.
+   Collectives: the collectives list. Talk: the conversation list. Both live in
+   the app navigation, and the project's own page tree / chat stay in the content area. */
+body.ph-has-bar.ph-app-collectives .app-navigation,
+body.ph-has-bar.ph-app-collectives .app-navigation-toggle-wrapper,
+body.ph-has-bar.ph-app-spreed .app-navigation,
+body.ph-has-bar.ph-app-spreed .app-navigation-toggle-wrapper {
+	display: none !important;
+}
+
+/* Hidden section pages (see bar.js): superseded by the hub tabs, never deleted. */
+body.ph-in-project .ph-hidden-page {
+	display: none !important;
+}
+
+/* Header chrome in project context (bar pages and the hub's own pages): the app launcher
+   leads out of the project, so it goes. The Plinth logo stays on every project page,
+   Talk rooms included, and links to the public website (system config `logo_url`).
+   Search, notifications and the user menu stay. */
+body.ph-in-project #header .app-menu,
+body.ph-in-project #header #header-start__appmenu {
+	display: none !important;
+}
+
+/* Talk project rooms: the sidebar's own title (a repeat of the conversation name) goes. Its
+   collapse arrow (Talk 0075) stays, in the sidebar's top-right corner under the user menu; the
+   folded sidebar reopens from Talk's "Expand Chat" button (Talk 0083, ProjectHub 1.48.2). */
+@media (min-width: 601px) {
+	body.ph-in-project.ph-app-spreed #app-sidebar-vue .app-sidebar-header__mainname-container,
+	body.ph-in-project.ph-app-spreed #app-sidebar-vue .app-sidebar-header .content__name {
+		display: none !important;
+	}
+}
+
+/* Talk project rooms: chat is the right sidebar, so give it more of the screen. */
+@media (min-width: 1025px) {
+	body.ph-app-spreed #app-sidebar-vue {
+		--app-sidebar-width: clamp(380px, 38vw, 560px);
+	}
+}

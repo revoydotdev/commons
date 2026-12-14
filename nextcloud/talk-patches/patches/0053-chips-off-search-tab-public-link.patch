@@ -1,0 +1,225 @@
+diff --git a/src/components/CalendarEventsDialog.vue b/src/components/CalendarEventsDialog.vue
+index 404d466..edc9cfb 100644
+--- a/src/components/CalendarEventsDialog.vue
++++ b/src/components/CalendarEventsDialog.vue
+@@ -31,9 +31,7 @@ import IconPlus from 'vue-material-design-icons/Plus.vue'
+ import MeetingScheduled from './MeetingScheduled.vue'
+ import SelectableParticipant from './BreakoutRoomsEditor/SelectableParticipant.vue'
+ import CalendarEventSmall from './UIShared/CalendarEventSmall.vue'
+-import ContactSelectionBubble from './UIShared/ContactSelectionBubble.vue'
+ import SearchBox from './UIShared/SearchBox.vue'
+-import TransitionWrapper from './UIShared/TransitionWrapper.vue'
+ import { ATTENDEE, CONVERSATION } from '../constants.ts'
+ import { useProjectRoom } from '../composables/useProjectRoom.js'
+ import { rruleFor } from '../utils/calendarLinks.ts'
+@@ -417,17 +415,6 @@ function toggleAll(value: boolean) {
+ 	selectedAttendeeIds.value = value ? participants.value.map((participant: Participant) => participant.attendeeId) : []
+ }
+ 
+-/**
+- * Remove selected attendee from contact bubble
+- *
+- * @param value switch value
+- */
+-function removeSelectedParticipant(value: Participant) {
+-	selectedAttendeeIds.value = selectedAttendeeIds.value.filter((id) => value.attendeeId !== id)
+-	// Plinth: removing someone must also clear "invite all", or the meeting still goes to everyone.
+-	checkSelection(selectedAttendeeIds.value)
+-}
+-
+ /**
+  * Check selected attendees
+  *
+@@ -702,18 +689,7 @@ async function submitNewMeeting() {
+ 							class="calendar-meeting__searchbox"
+ 							:placeholderText="t('spreed', 'Search participants')"
+ 							@abortSearch="searchText = ''" />
+-						<TransitionWrapper
+-							v-if="selectedAttendeeIds.length"
+-							class="calendar-meeting__attendees-selected"
+-							name="zoom"
+-							tag="div"
+-							group>
+-							<ContactSelectionBubble
+-								v-for="participant in selectedParticipants"
+-								:key="participant.actorType + participant.actorId"
+-								:participant="participant"
+-								@update="removeSelectedParticipant" />
+-						</TransitionWrapper>
++						<!-- Plinth 0053: no chips; the list itself shows who is selected (highlighted, with a check). -->
+ 						<ul v-if="filteredParticipants.length" class="calendar-meeting__attendees">
+ 							<SelectableParticipant
+ 								v-for="participant in filteredParticipants"
+diff --git a/src/components/RightSidebar/RightSidebar.vue b/src/components/RightSidebar/RightSidebar.vue
+index 2436531..769c183 100644
+--- a/src/components/RightSidebar/RightSidebar.vue
++++ b/src/components/RightSidebar/RightSidebar.vue
+@@ -130,6 +130,19 @@
+ 					:active="activeTab === 'shared-items'"
+ 					@showThreadsTab="handleUpdateState('threads')" />
+ 			</NcAppSidebarTab>
++			<!-- Plinth 0053: message search as a tab beside Shared items (was the magnifier in the header). -->
++			<NcAppSidebarTab
++				id="search-chat"
++				key="search-chat"
++				:order="6"
++				:name="t('spreed', 'Search chat')">
++				<template #icon>
++					<IconMagnify :size="20" />
++				</template>
++				<SearchMessagesTab
++					:isActive="activeTab === 'search-chat'"
++					@close="activeTab = 'participants'" />
++			</NcAppSidebarTab>
+ 		</template>
+ 	</NcAppSidebar>
+ </template>
+@@ -149,6 +162,7 @@ import IconAccountMultipleOutline from 'vue-material-design-icons/AccountMultipl
+ import IconCogOutline from 'vue-material-design-icons/CogOutline.vue'
+ import IconDotsCircle from 'vue-material-design-icons/DotsCircle.vue'
+ import IconInformationOutline from 'vue-material-design-icons/InformationOutline.vue'
++import IconMagnify from 'vue-material-design-icons/Magnify.vue'
+ import IconMessageOutline from 'vue-material-design-icons/MessageOutline.vue'
+ import IconMessageTextOutline from 'vue-material-design-icons/MessageTextOutline.vue'
+ import ChatView from '../ChatView.vue'
+@@ -179,6 +193,7 @@ const CONTENT_MODES = ['compact', 'preview', 'full']
+ export default {
+ 	name: 'RightSidebar',
+ 	components: {
++		IconMagnify,
+ 		BreakoutRoomsTab,
+ 		ChatView,
+ 		InternalSignalingHint,
+@@ -622,6 +637,29 @@ export default {
+ :deep(.app-sidebar-tabs__nav) {
+ 	padding: 0 10px;
+ 
++	// Plinth 0053: every tab shares the sidebar's width (Participants … Search chat), so none
++	// scrolls out of view; a caption that still does not fit is cut with an ellipsis.
++	display: flex;
++	padding-inline: 4px;
++
++	.checkbox-radio-switch {
++		flex: 1 1 0;
++		min-width: 0;
++	}
++
++	.checkbox-radio-switch__content,
++	.checkbox-radio-switch__label {
++		min-width: 0;
++		padding-inline: 2px;
++	}
++
++	.checkbox-radio-switch__text {
++		overflow: hidden;
++		text-overflow: ellipsis;
++		white-space: nowrap;
++		font-size: var(--font-size-small, 13px);
++	}
++
+ 	.checkbox-radio-switch__label {
+ 		text-align: center;
+ 		justify-content: flex-start;
+diff --git a/src/components/RightSidebar/RightSidebarContent.vue b/src/components/RightSidebar/RightSidebarContent.vue
+index 943c552..50f4b41 100644
+--- a/src/components/RightSidebar/RightSidebarContent.vue
++++ b/src/components/RightSidebar/RightSidebarContent.vue
+@@ -24,7 +24,6 @@ import IconAccountOutline from 'vue-material-design-icons/AccountOutline.vue'
+ import IconArrowLeft from 'vue-material-design-icons/ArrowLeft.vue'
+ import IconClockOutline from 'vue-material-design-icons/ClockOutline.vue'
+ import IconDeleteClockOutline from 'vue-material-design-icons/DeleteClockOutline.vue'
+-import IconMagnify from 'vue-material-design-icons/Magnify.vue'
+ import IconOfficeBuildingOutline from 'vue-material-design-icons/OfficeBuildingOutline.vue'
+ import CalendarEventSmall from '../UIShared/CalendarEventSmall.vue'
+ import LocalTime from '../UIShared/LocalTime.vue'
+@@ -242,15 +241,7 @@ function handleHeaderClick() {
+ 						{{ action.title }}
+ 					</NcActionLink>
+ 				</NcActions>
+-				<NcButton
+-					variant="tertiary"
+-					:title="t('spreed', 'Search messages')"
+-					:aria-label="t('spreed', 'Search messages')"
+-					@click="emit('update:state', 'search')">
+-					<template #icon>
+-						<IconMagnify :size="20" />
+-					</template>
+-				</NcButton>
++				<!-- Plinth 0053: Search chat is a tab beside Shared items (RightSidebar.vue), not a header icon. -->
+ 			</div>
+ 
+ 			<div class="content__scroller animated">
+diff --git a/src/components/TopBar/CallButton.vue b/src/components/TopBar/CallButton.vue
+index 953a935..a621fca 100644
+--- a/src/components/TopBar/CallButton.vue
++++ b/src/components/TopBar/CallButton.vue
+@@ -310,7 +310,7 @@ export default {
+ 				return t('spreed', 'Connecting …')
+ 			}
+ 
+-			return this.silentCall ? t('spreed', 'Start call silently') : t('spreed', 'Start call')
++			return this.silentCall ? t('spreed', 'Start call silently') : t('spreed', 'Start Call')
+ 		},
+ 
+ 		endCallLabel() {
+diff --git a/src/components/TopBar/PublicLinkButton.vue b/src/components/TopBar/PublicLinkButton.vue
+index 4f0ae3d..0f8c73f 100644
+--- a/src/components/TopBar/PublicLinkButton.vue
++++ b/src/components/TopBar/PublicLinkButton.vue
+@@ -71,21 +71,20 @@ watch(() => props.token, load)
+ 
+ <template>
+ 	<template v-if="canManage">
++		<!-- Plinth 0053: a labelled primary button (purple, white text), like Start Call. -->
+ 		<NcButton
+ 			class="top-bar__public-link"
+-			variant="tertiary"
+-			:title="t('spreed', 'Public link')"
+-			:aria-label="t('spreed', 'Public link')"
++			variant="primary"
+ 			@click="open = true">
+ 			<template #icon>
+ 				<IconLinkVariant :size="20" />
+ 			</template>
+-			{{ t('spreed', 'Public link') }}
++			{{ t('spreed', 'Public Link') }}
+ 		</NcButton>
+ 
+ 		<NcDialog
+ 			v-model:open="open"
+-			:name="t('spreed', 'Public link')"
++			:name="t('spreed', 'Public Link')"
+ 			size="normal"
+ 			closeOnClickOutside>
+ 			<div class="public-link">
+diff --git a/src/components/TopBar/TopBar.vue b/src/components/TopBar/TopBar.vue
+index 9a90324..f5d1ef4 100644
+--- a/src/components/TopBar/TopBar.vue
++++ b/src/components/TopBar/TopBar.vue
+@@ -130,6 +130,9 @@
+ 			<!-- Upcoming meetings -->
+ 			<CalendarEventsDialog v-if="showCalendarEvents" :token="token" />
+ 
++			<!-- Plinth 0053: Public Link sits beside Set Up a Meeting (global admins only; renders nothing otherwise) -->
++			<PublicLinkButton v-if="!isSidebar && projectChat && !isInCall" :token="token" />
++
+ 			<CallButton v-if="!isInCall" class="top-bar__call" shrinkOnMobile />
+ 
+ 			<!-- Plinth: in-call recording on/off (admins only, only where recording is possible) -->
+@@ -141,8 +144,6 @@
+ 
+ 			<!-- Plinth project room: full screen as its own icon, the menu as a labelled Settings button -->
+ 			<div v-if="!isSidebar && projectChat" class="top-bar__menu">
+-				<!-- Plinth: public link for this group (global admins only; renders nothing otherwise) -->
+-				<PublicLinkButton v-if="!isInCall" :token="token" />
+ 				<!-- Plinth: recording preferences (admins and working group chairs only; renders nothing otherwise) -->
+ 				<RecordingButton v-if="!isInCall" :token="token" />
+ 				<NcButton
+@@ -520,6 +521,7 @@ export default {
+ 
+ 	.top-bar__call,
+ 	.top-bar__menu :deep(.button-vue),
++	:deep(.top-bar__public-link),
+ 	:deep(.upcoming-meeting) {
+ 		flex-shrink: 0;
+ 		white-space: nowrap;

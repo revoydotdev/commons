@@ -1,0 +1,68 @@
+diff --git a/src/components/RightSidebar/Participants/ParticipantsTab.vue b/src/components/RightSidebar/Participants/ParticipantsTab.vue
+index 0092272..6096b14 100644
+--- a/src/components/RightSidebar/Participants/ParticipantsTab.vue
++++ b/src/components/RightSidebar/Participants/ParticipantsTab.vue
+@@ -127,6 +127,8 @@ import { filterSidebarParticipants } from '../../../utils/projectTierVisibility.
+ const GLOBAL_ADMIN_GROUPS = ['proj-admin', 'proj-superadmin']
+ import { useActorStore } from '../../../stores/actor.ts'
+ import { isDepartedPublicMember } from '../../../utils/departedParticipants.js'
++// Plinth 0084: a departed participant stays listed for 120 s after we last saw them present
++import { createPresenceTracker } from '../../../utils/departedGrace.js'
+ 
+ const isFederationEnabled = getTalkConfig('local', 'federation', 'enabled')
+ 
+@@ -195,6 +197,8 @@ export default {
+ 			participantPhoneItem: {},
+ 			cancelSearchPossibleConversations: () => {},
+ 			debounceFetchSearchResults: () => {},
++			// Plinth 0084: ticks every 10 s so a grace period that expires drops the participant from the list
++			plinthNow: Date.now(),
+ 		}
+ 	},
+ 
+@@ -204,14 +208,21 @@ export default {
+ 		},
+ 
+ 		participants() {
+-			const list = this.$store.getters.participantsList(this.token).slice().sort(this.sortParticipants)
++			// Plinth 0084: read so the list re-evaluates every 10 s as grace periods expire
++			void this.plinthNow
++			const rawList = this.$store.getters.participantsList(this.token)
++			// Plinth 0084: record who is present now, before any filter below hides anyone
++			this.departedTracker?.observe(rawList)
++			const list = rawList.slice().sort(this.sortParticipants)
+ 				// Plinth 0037: a guest is listed (and can be admitted) only once they have entered a name
+ 				.filter((participant) => !(participant.actorType === ATTENDEE.ACTOR_TYPE.GUESTS && !participant.displayName && !participant.inCall))
+ 				// Plinth 0038: like Zoom, a guest is listed only while connected. Talk keeps a guest's entry after
+ 				// they leave (so their messages keep a name), and each visit through the link is a new guest.
+-				.filter((participant) => !(participant.actorType === ATTENDEE.ACTOR_TYPE.GUESTS && !participant.sessionIds?.length && !participant.inCall))
++				// Plinth 0084: a guest seen present within the last 120 s stays listed (Talk's offline styling)
++				.filter((participant) => !(participant.actorType === ATTENDEE.ACTOR_TYPE.GUESTS && !participant.sessionIds?.length && !participant.inCall && !this.departedTracker?.isWithinGrace(participant)))
+ 				// Plinth 0048: in a public room a member is listed only while connected or in the call (not in group rooms)
+-				.filter((participant) => !isDepartedPublicMember(this.$store.getters.conversation(this.token), participant, this.actorStore))
++				// Plinth 0084: and stays listed for the same 120 s grace after a dropped connection
++				.filter((participant) => !isDepartedPublicMember(this.$store.getters.conversation(this.token), participant, this.actorStore) || this.departedTracker?.isWithinGrace(participant))
+ 				// Plinth 0059: the global-admin groups are attached to every group's chat; they are plumbing, not people
+ 				.filter((participant) => !(participant.actorType === ATTENDEE.ACTOR_TYPE.GROUPS && GLOBAL_ADMIN_GROUPS.includes(participant.actorId)))
+ 			return filterSidebarParticipants(this.$store.getters.conversation(this.token), list)
+@@ -287,6 +298,11 @@ export default {
+ 
+ 	beforeMount() {
+ 		this.debounceFetchSearchResults = debounce(this.fetchSearchResults, 250)
++		// Plinth 0084: one non-reactive tracker per instance, and a 10 s tick for the grace periods
++		this.departedTracker = createPresenceTracker()
++		this.plinthTickTimer = setInterval(() => {
++			this.plinthNow = Date.now()
++		}, 10000)
+ 
+ 		EventBus.on('route-change', this.abortSearch)
+ 		subscribe('user_status:status.updated', this.updateUserStatus)
+@@ -294,6 +310,8 @@ export default {
+ 
+ 	beforeUnmount() {
+ 		this.debounceFetchSearchResults.clear?.()
++		// Plinth 0084
++		clearInterval(this.plinthTickTimer)
+ 
+ 		EventBus.off('route-change', this.abortSearch)
+ 		unsubscribe('user_status:status.updated', this.updateUserStatus)

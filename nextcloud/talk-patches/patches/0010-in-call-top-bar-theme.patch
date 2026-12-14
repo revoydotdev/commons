@@ -1,0 +1,29 @@
+diff --git a/src/components/TopBar/TopBar.vue b/src/components/TopBar/TopBar.vue
+index 3428bbf..15df6b2 100644
+--- a/src/components/TopBar/TopBar.vue
++++ b/src/components/TopBar/TopBar.vue
+@@ -58,7 +58,7 @@
+ 		<div
+ 			v-else
+ 			class="top-bar__wrapper"
+-			:data-theme-dark="isInCall ? true : undefined">
++			:data-theme-dark="isInCall && !projectChat ? true : undefined">
+ 			<!-- conversation header -->
+ 			<a
+ 				v-if="!projectChat"
+@@ -475,6 +475,15 @@
+ 	justify-content: center;
+ 	position: relative;
+ 
++	// Plinth: .top-bar--in-call makes the bar transparent for the full-bleed call stage, but in a
++	// project room the bar stays in the page flow (position: relative above). Forcing the dark theme
++	// there put near-white text (participant count, Settings) on a white page: 1.2:1 in light mode.
++	// Give it the page surface and let the controls use the theme's own text colour.
++	&.top-bar--in-call {
++		background-color: var(--color-main-background);
++		border-bottom: var(--border-width) solid var(--color-border);
++	}
++
+ 	.top-bar__wrapper {
+ 		justify-content: center;
+ 	}

@@ -1,0 +1,113 @@
+diff --git a/lib/Controller/RoomController.php b/lib/Controller/RoomController.php
+index e1e197d..fbeb049 100644
+--- a/lib/Controller/RoomController.php
++++ b/lib/Controller/RoomController.php
+@@ -2303,7 +2303,12 @@ class RoomController extends AEnvironmentAwareOCSController {
+ 			}
+ 		}
+ 
+-		$response = new DataResponse($this->formatRoom($room, $participant, $userStatuses), Http::STATUS_OK, $headers);
++		$data = $this->formatRoom($room, $participant, $userStatuses);
++		if ($this->userId === null && $authenticatedEmailGuest === null && $participant->isGuest()) {
++			// Plinth 0088: the guest's own saved name, so a returning guest is not asked for it again
++			$data['plinthGuestDisplayName'] = $participant->getAttendee()->getDisplayName();
++		}
++		$response = new DataResponse($data, Http::STATUS_OK, $headers);
+ 		if ($this->userId === null && $authenticatedEmailGuest === null) {
+ 			// Plinth 0085: issue or refresh the guest's signed identity cookie for this room
+ 			\OCA\Talk\Plinth\GuestIdentity::attachCookie($response, $room, $participant);
+diff --git a/src/store/participantsStore.js b/src/store/participantsStore.js
+index f0fd1ad..a9b9888 100644
+--- a/src/store/participantsStore.js
++++ b/src/store/participantsStore.js
+@@ -1078,6 +1078,8 @@ const actions = {
+ 
+ 			// Update the participant and actor session after a force join
+ 			actorStore.setCurrentParticipant(response.data.ocs.data)
++			// Plinth 0088: a returning guest keeps their name instead of being asked again
++			useGuestNameStore().plinthRestoreFromJoin(token, response.data.ocs.data)
+ 			context.dispatch('addConversation', response.data.ocs.data)
+ 			context.dispatch('updateSessionId', {
+ 				token,
+diff --git a/src/stores/guestName.ts b/src/stores/guestName.ts
+index 97ce15f..51188c8 100644
+--- a/src/stores/guestName.ts
++++ b/src/stores/guestName.ts
+@@ -9,6 +9,8 @@ import { defineStore } from 'pinia'
+ import { ref } from 'vue'
+ import { setGuestUserName } from '../services/participantsService.js'
+ import { useActorStore } from './actor.ts'
++// Plinth 0088
++import { chooseGuestName } from '../utils/guestNameRestore.js'
+ 
+ type AddGuestNamePayload = { token: string, actorId: string, actorDisplayName: string }
+ 
+@@ -107,8 +109,46 @@ export const useGuestNameStore = defineStore('guestName', () => {
+ 		}
+ 	}
+ 
++	/**
++	 * Plinth 0088: after a join, give a guest without a name in this browser the name the server saved
++	 * for their attendee (or the one this browser remembers, which is then saved on the server), so the
++	 * name prompt does not open again for someone who already entered a name.
++	 *
++	 * @param token the conversation's token
++	 * @param data the join response (plinthGuestDisplayName)
++	 */
++	function plinthRestoreFromJoin(token: string, data: { plinthGuestDisplayName?: string } | undefined) {
++		// Never let this break a join: on any error the guest just gets the name prompt, as upstream
++		try {
++			plinthRestoreFromJoinUnsafe(token, data)
++		} catch (error) {
++			console.warn('[Plinth] 0088: could not restore the guest name', error)
++		}
++	}
++
++	function plinthRestoreFromJoinUnsafe(token: string, data: { plinthGuestDisplayName?: string } | undefined) {
++		const actorStore = useActorStore()
++		if (!actorStore.isActorGuest || actorStore.displayName || !actorStore.actorId) {
++			return
++		}
++		const { name, pushToServer } = chooseGuestName(data?.plinthGuestDisplayName, guestUserName.value)
++		if (!name) {
++			return
++		}
++		actorStore.setDisplayName(name)
++		addGuestName({ token, actorId: actorStore.actorId, actorDisplayName: name }, { noUpdate: false })
++		if (guestUserName.value !== name) {
++			guestUserName.value = name
++			setGuestNickname(name)
++		}
++		if (pushToServer) {
++			setGuestUserName(token, name).catch(() => {})
++		}
++	}
++
+ 	return {
+ 		guestUserName,
++		plinthRestoreFromJoin,
+ 
+ 		getGuestName,
+ 		getGuestNameWithGuestSuffix,
+diff --git a/src/utils/signaling.js b/src/utils/signaling.js
+index 91dc2dd..9e60874 100644
+--- a/src/utils/signaling.js
++++ b/src/utils/signaling.js
+@@ -20,6 +20,8 @@ import { rejoinConversation } from '../services/participantsService.js'
+ import { pullSignalingMessages } from '../services/signalingService.js'
+ import store from '../store/index.js'
+ import { useActorStore } from '../stores/actor.ts'
++// Plinth 0088
++import { useGuestNameStore } from '../stores/guestName.ts'
+ import pinia from '../stores/pinia.ts'
+ import CancelableRequest from './CancelableRequest.ts'
+ import Encryption from './e2ee/encryption.js'
+@@ -923,6 +925,8 @@ Signaling.Standalone.prototype.forceReconnect = function(newSession, flags) {
+ 
+ 				// FIXME use _trigger() -> EventBus to emit payload instead of direct store usage
+ 				actorStore.setCurrentParticipant(response.data.ocs.data)
++				// Plinth 0088
++				useGuestNameStore(pinia).plinthRestoreFromJoin(this.currentRoomToken, response.data.ocs.data)
+ 				// FIXME use _trigger() -> EventBus to emit payload instead of direct store usage
+ 				store.commit('setInCall', {
+ 					token: this.currentRoomToken,

@@ -1,0 +1,61 @@
+--- a/src/components/CalendarEventsDialog.vue
++++ b/src/components/CalendarEventsDialog.vue
+@@ -36,6 +36,7 @@
+ import SearchBox from './UIShared/SearchBox.vue'
+ import TransitionWrapper from './UIShared/TransitionWrapper.vue'
+ import { ATTENDEE, CONVERSATION } from '../constants.ts'
++import { useProjectRoom } from '../composables/useProjectRoom.js'
+ import { hasTalkFeature, localCapabilities } from '../services/CapabilitiesManager.ts'
+ import { useGroupwareStore } from '../stores/groupware.ts'
+ import { isAxiosErrorResponse } from '../types/guards.ts'
+@@ -54,6 +55,10 @@
+ const store = useStore()
+ const groupwareStore = useGroupwareStore()
+ const isMobile = useIsMobile()
++// Plinth: in project rooms the trigger carries a visible "Set Up a Meeting" label
++const projectRoom = useProjectRoom()
++const showScheduleLabel = computed(() => projectRoom.value && !isMobile.value && !upcomingEvents.value[0])
++const triggerLabel = computed(() => showScheduleLabel.value ? t('spreed', 'Set Up a Meeting') : t('spreed', 'Upcoming meetings'))
+ 
+ // Add a visual bulk selection state for SelectableParticipant component
+ provide('bulkParticipantsSelection', true)
+@@ -464,15 +469,18 @@
+ 			<template #trigger>
+ 				<NcButton
+ 					class="upcoming-meeting"
+-					:title="t('spreed', 'Upcoming meetings')"
+-					:aria-label="t('spreed', 'Upcoming meetings')">
++					:title="triggerLabel"
++					:aria-label="triggerLabel">
+ 					<template v-if="upcomingEvents[0] && !isMobile" #default>
+ 						{{ t('spreed', 'Meeting') }}
+ 						<span class="upcoming-meeting__time">
+ 							{{ upcomingEventTime }}
+ 						</span>
+ 					</template>
+-					<template v-else #icon>
++					<template v-else-if="showScheduleLabel" #default>
++						{{ triggerLabel }}
++					</template>
++					<template v-if="!(upcomingEvents[0] && !isMobile)" #icon>
+ 						<IconCalendarBlankOutline :size="20" />
+ 					</template>
+ 				</NcButton>
+@@ -505,7 +513,7 @@
+ 						<template #icon>
+ 							<IconPlus :size="20" />
+ 						</template>
+-						{{ t('spreed', 'Schedule a Meeting') }}
++						{{ t('spreed', 'Set Up a Meeting') }}
+ 					</NcButton>
+ 				</div>
+ 			</template>
+@@ -516,7 +524,7 @@
+ 				id="calendar-meeting"
+ 				v-model:open="isFormOpen"
+ 				class="calendar-meeting"
+-				:name="t('spreed', 'Schedule a Meeting')"
++				:name="t('spreed', 'Set Up a Meeting')"
+ 				size="normal"
+ 				closeOnClickOutside
+ 				:container="container">

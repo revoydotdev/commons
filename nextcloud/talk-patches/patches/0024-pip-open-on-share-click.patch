@@ -1,0 +1,39 @@
+diff --git a/src/components/TopBar/TopBarMediaControls.vue b/src/components/TopBar/TopBarMediaControls.vue
+index daa1abc..89db3d9 100644
+--- a/src/components/TopBar/TopBarMediaControls.vue
++++ b/src/components/TopBar/TopBarMediaControls.vue
+@@ -472,10 +472,18 @@ export default {
+ 		startShareScreen(mode) {
+ 			this.model.shareScreen(mode, (err) => {
+ 				if (!err) {
+-					this.openPipForShare()
++					// Fallback only: the window normally opened below, before the picker showed
++					if (!this.pip.state.window) {
++						this.openPipForShare()
++					}
+ 					return
+ 				}
+ 
++				// Picker cancelled or sharing failed: drop the window opened for this share
++				if (this.pip.state.openedForShare) {
++					this.pip.close()
++				}
++
+ 				switch (err.name) {
+ 					case 'HTTPS_REQUIRED':
+ 						showMessage(t('spreed', 'Screensharing requires the page to be loaded through HTTPS.'))
+@@ -488,6 +496,14 @@ export default {
+ 						break
+ 				}
+ 			})
++
++			// Plinth 0024: open the floating window inside this click. getDisplayMedia() has already
++			// been called synchronously above; once the screen picker closes, Chrome has usually spent the
++			// click's user activation, so opening afterwards was refused and only an in-tab prompt appeared
++			// that the sharer never sees.
++			if (this.pip.supported() && !this.pip.state.window) {
++				this.pip.open({ forShare: true })
++			}
+ 		},
+ 
+ 		executeQualityWarningTooltipAction() {

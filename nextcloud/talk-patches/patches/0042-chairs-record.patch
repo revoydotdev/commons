@@ -1,0 +1,84 @@
+diff --git a/lib/Controller/RecordingController.php b/lib/Controller/RecordingController.php
+index ea29575..d43b47f 100644
+--- a/lib/Controller/RecordingController.php
++++ b/lib/Controller/RecordingController.php
+@@ -15,7 +15,9 @@ use OCA\Talk\Exceptions\ParticipantNotFoundException;
+ use OCA\Talk\Exceptions\RoomNotFoundException;
+ use OCA\Talk\Exceptions\UnauthorizedException;
+ use OCA\Talk\Manager;
++use OCA\Talk\Plinth\ProjectTierResolver;
+ use OCA\Talk\Middleware\Attribute\RequireLoggedInModeratorParticipant;
++use OCA\Talk\Middleware\Attribute\RequireLoggedInParticipant;
+ use OCA\Talk\Middleware\Attribute\RequireModeratorParticipant;
+ use OCA\Talk\Middleware\Attribute\RequireRoom;
+ use OCA\Talk\Recording\RecordingFailedRequest;
+@@ -354,14 +356,16 @@ class RecordingController extends AEnvironmentAwareOCSController {
+ 	 * 400: Starting recording is not possible
+ 	 */
+ 	#[NoAdminRequired]
+-	#[RequireLoggedInModeratorParticipant]
++	// Plinth 0042: chairs are not room moderators, so the may-record check below replaces the moderator gate.
++	#[RequireLoggedInParticipant]
+ 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/recording/{token}', requirements: [
+ 		'apiVersion' => '(v1)',
+ 		'token' => '[a-z0-9]{4,30}',
+ 	])]
+ 	public function start(int $status): DataResponse {
+ 		if ($this->userId === null
+-			|| !\OC::$server->get(\OCP\IGroupManager::class)->isInGroup($this->userId, 'proj-superadmin')
++			// Plinth 0042: global admins and the room's working-group chair(s)
++			|| !ProjectTierResolver::mayRecord($this->room, $this->userId)
+ 			// Plinth 0026: on by default; off only where a global admin turned it off
+ 			|| !RecordingService::plinthRecordingOn(\OC::$server->get(\OCP\IConfig::class), $this->room)
+ 			// Plinth 0025: notice-based (Zoom-style); every participant is told when recording starts or
+@@ -389,15 +393,16 @@ class RecordingController extends AEnvironmentAwareOCSController {
+ 	 * 400: Stopping recording is not possible
+ 	 */
+ 	#[NoAdminRequired]
+-	#[RequireLoggedInModeratorParticipant]
++	// Plinth 0042: see start()
++	#[RequireLoggedInParticipant]
+ 	#[ApiRoute(verb: 'DELETE', url: '/api/{apiVersion}/recording/{token}', requirements: [
+ 		'apiVersion' => '(v1)',
+ 		'token' => '[a-z0-9]{4,30}',
+ 	])]
+ 	public function stop(): DataResponse {
+-		// Plinth 0026: recording is on by default and only global admins may switch it off.
++		// Plinth 0026/0042: only global admins and the room's chair(s) may stop a recording.
+ 		if ($this->userId === null
+-			|| !\OC::$server->get(\OCP\IGroupManager::class)->isInGroup($this->userId, 'proj-superadmin')) {
++			|| !ProjectTierResolver::mayRecord($this->room, $this->userId)) {
+ 			return new DataResponse(['error' => 'admin_only'], Http::STATUS_BAD_REQUEST);
+ 		}
+ 		try {
+diff --git a/src/components/TopBar/CallRecordingToggle.vue b/src/components/TopBar/CallRecordingToggle.vue
+index 2863352..bdccd9a 100644
+--- a/src/components/TopBar/CallRecordingToggle.vue
++++ b/src/components/TopBar/CallRecordingToggle.vue
+@@ -13,7 +13,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
+ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+ import IconRecord from 'vue-material-design-icons/Record.vue'
+ import IconRecordOutline from 'vue-material-design-icons/RecordCircleOutline.vue'
+-import { CALL, PARTICIPANT } from '../../constants.ts'
++import { CALL } from '../../constants.ts'
+ import { getTalkConfig } from '../../services/CapabilitiesManager.ts'
+ 
+ const props = defineProps<{
+@@ -36,14 +36,10 @@ const isRecording = computed(() => conversation.value?.callRecording === CALL.RE
+ 	|| conversation.value?.callRecording === CALL.RECORDING.AUDIO)
+ 
+ /**
+- * The server (RecordingController::start, patch 0015) accepts a start only from proj-superadmin members.
+- * The client cannot read group membership, so use the two signals it has: ProjectHub says the user may
+- * manage recording here, and (patch 0016) a room's only moderator is that admin, while chairs, who may
+- * also manage the setting, are not moderators.
++ * Plinth 0042: the server (RecordingController::start/stop) accepts global admins and the room's
++ * working-group chairs, the same people ProjectHub reports as canManage, so that is the only signal needed.
+  */
+-const mayManage = computed(() => canManage.value
+-	&& (conversation.value?.participantType === PARTICIPANT.TYPE.OWNER
+-		|| conversation.value?.participantType === PARTICIPANT.TYPE.MODERATOR))
++const mayManage = computed(() => canManage.value)
+ 
+ /**
+  * Recording is possible in this room: a recording backend exists and the group's record setting is on

@@ -1,0 +1,925 @@
+/**
+ * Project Hub landing (server-rendered by templates/main.php): what was
+ * section 5 of projecthub.css until the split.
+ *
+ * LOADED BY: HomeController::index only, right after projecthub.css, so the
+ * cascade order is unchanged. Never loaded on Collectives (or Talk, Files):
+ * every rule here is scoped to #projecthub-app, which only the landing renders.
+ *
+ * Same conventions as projecthub.css: no hex literals (every colour, size,
+ * space and radius is a --ph-* token), no important-flag overrides.
+ * Breakpoints: sm 480, md 640, lg 960 (tokens.css).
+ */
+
+/* ============================================
+   5. PROJECT HUB LANDING (server-rendered by templates/main.php)
+   ============================================
+   Basecamp 4 card layout on the portal palette. Cards are flat: surface
+   colour, 1px border, restrained shadow, consistent hierarchy. */
+
+#projecthub-app.ph-app {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 12px var(--ph-space-6) 72px;
+    color: var(--ph-color-text);
+    font-family: var(--ph-font-body);
+}
+
+/* Welcome banner, centred under the Nextcloud top bar, always on one line.
+   It breaks out of the 1180px column so the 2x size fits on wide screens;
+   below that, text and logo shrink together (logo = 2.25 x text size). */
+#projecthub-app .ph-welcome {
+    --ph-welcome-size: min(64px, calc((100vw - 100px) / 26));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--ph-welcome-size) * 0.32);
+    width: calc(100vw - 2 * var(--ph-space-6));
+    margin: 0 0 var(--ph-space-5) calc(50% - 50vw + var(--ph-space-6));
+    text-align: left;
+}
+
+#projecthub-app .ph-welcome-logo {
+    width: calc(var(--ph-welcome-size) * 2.25);
+    height: calc(var(--ph-welcome-size) * 2.25);
+    flex-shrink: 0;
+    object-fit: contain;
+}
+
+#projecthub-app .ph-welcome-title {
+    margin: 0;
+    /* Always Nunito (bundled in global.css), even where Avenir is installed. */
+    font-family: 'Nunito', var(--ph-font-display);
+    font-size: var(--ph-welcome-size);
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1.05;
+    white-space: nowrap;
+    color: var(--ph-color-text);
+}
+
+/* Second line of the welcome: smaller and lighter than the title above it. */
+#projecthub-app .ph-welcome-subtitle {
+    display: block;
+    margin-top: 0.18em;
+    font-size: 0.5em;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+    color: var(--ph-color-text-muted, var(--ph-color-text));
+}
+
+/* Same treatment as the header logo (tokens.css): dark ink on transparent. */
+#projecthub-app .ph-welcome-logo:is(body[data-theme-dark] *, body[data-theme-dark-highcontrast] *) {
+    filter: brightness(0) invert(1);
+}
+
+@media (prefers-color-scheme: dark) {
+    #projecthub-app .ph-welcome-logo:is(body[data-theme-default] *) {
+        filter: brightness(0) invert(1);
+    }
+}
+
+@media (max-width: 640px) {
+    #projecthub-app .ph-welcome {
+        --ph-welcome-size: calc((100vw - 40px) / 26);
+        width: calc(100vw - 2 * var(--ph-space-4));
+        margin-left: calc(50% - 50vw + var(--ph-space-4));
+    }
+}
+
+/* Phones: the one-line banner would shrink the subtitle to ~6px. Stack the logo
+   over the text at a readable size instead. */
+@media (max-width: 480px) {
+    #projecthub-app .ph-welcome {
+        --ph-welcome-size: 28px;
+        flex-direction: column;
+        gap: var(--ph-space-2);
+        text-align: center;
+    }
+
+    #projecthub-app .ph-welcome-logo {
+        width: 56px;
+        height: 56px;
+    }
+
+    #projecthub-app .ph-welcome-title { white-space: normal; }
+}
+
+#projecthub-app .ph-header {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    margin-bottom: 28px;
+    padding-bottom: var(--ph-space-5);
+    border-bottom: 1px solid var(--ph-color-border);
+}
+
+/* The home page already names itself (Join Our Working Groups Below); do not repeat the themed site title. */
+body:has(#projecthub-app) #header .header-title {
+    display: none;
+}
+
+#projecthub-app .ph-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ph-space-4);
+}
+
+#projecthub-app .ph-header-controls {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: var(--ph-space-3);
+}
+
+#projecthub-app .ph-options-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 38px;
+    padding: 0 14px;
+    border: 1px solid var(--ph-color-border);
+    border-radius: var(--ph-radius-md);
+    background: var(--ph-color-surface);
+    color: var(--ph-color-text);
+    font-size: var(--ph-text-sm);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+#projecthub-app .ph-options-link:hover { background: var(--ph-color-primary-soft); }
+
+#projecthub-app .ph-options-link:focus-visible {
+    outline: 2px solid var(--ph-color-link);
+    outline-offset: 1px;
+}
+
+#projecthub-app .ph-layout-toggle {
+    display: inline-flex;
+    flex-shrink: 0;
+    padding: 3px;
+    gap: 2px;
+    border: 1px solid var(--ph-color-border);
+    border-radius: var(--ph-radius-md);
+    background: var(--ph-color-surface);
+}
+
+#projecthub-app .ph-layout-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    margin: 0;
+    padding: 0 12px;
+    border: 0;
+    border-radius: calc(var(--ph-radius-md) - 3px);
+    background: transparent;
+    color: var(--ph-color-text-muted);
+    font: inherit;
+    font-size: var(--ph-text-sm);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+#projecthub-app .ph-layout-btn svg { fill: currentColor; }
+
+#projecthub-app .ph-layout-btn:hover { color: var(--ph-color-text); }
+
+#projecthub-app .ph-layout-btn[aria-pressed="true"] {
+    background: var(--ph-color-primary-soft);
+    color: var(--ph-color-text);
+}
+
+#projecthub-app .ph-layout-btn:focus-visible {
+    outline: 2px solid var(--ph-color-link);
+    outline-offset: 1px;
+}
+
+#projecthub-app .ph-header h1,
+#projecthub-app .ph-cal-label {
+    font-family: var(--ph-font-display);
+    font-size: var(--ph-text-2xl);
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1.2;
+    color: var(--ph-color-text);
+}
+#projecthub-app .ph-header h1 { margin: 0 0 var(--ph-space-1); }
+
+#projecthub-app .ph-pin:focus-visible {
+    outline: 3px solid var(--ph-focus-ring);
+    outline-offset: 2px;
+}
+
+#projecthub-app .ph-section-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    margin: 0 0 var(--ph-space-4);
+}
+
+#projecthub-app .ph-section-heading h2 {
+    margin: 0 0 2px;
+    color: var(--ph-color-text);
+    font-size: var(--ph-text-lg);
+    font-weight: 800;
+}
+
+#projecthub-app .ph-section-heading p {
+    margin: 0;
+    color: var(--ph-color-text-muted);
+    font-size: var(--ph-text-sm);
+}
+
+#projecthub-app .ph-cards {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    align-items: stretch;
+}
+
+#projecthub-app .ph-card {
+    position: relative;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
+
+#projecthub-app .ph-card-link {
+    display: flex;
+    flex-direction: column;
+    min-height: 154px;
+    height: 100%;
+    background: var(--ph-color-surface);
+    border: 1px solid var(--ph-color-border);
+    border-top: 5px solid var(--ph-color, var(--ph-color-primary));
+    border-radius: var(--ph-radius-lg);
+    box-shadow: var(--ph-shadow-card);
+    padding: 17px 18px 14px;
+    text-decoration: none;
+    color: inherit;
+    transition: transform var(--ph-transition), box-shadow var(--ph-transition), border-color var(--ph-transition);
+    box-sizing: border-box;
+}
+
+#projecthub-app .ph-card-link:hover,
+#projecthub-app .ph-card-link:focus-visible {
+    border-color: var(--ph-color, var(--ph-color-primary));
+    box-shadow: var(--ph-shadow-raised);
+    transform: translateY(-2px);
+}
+
+#projecthub-app .ph-card-link:focus-visible {
+    outline: 3px solid var(--ph-focus-ring);
+    outline-offset: 2px;
+}
+
+#projecthub-app .ph-color-1 { --ph-color: var(--ph-accent-1); }
+#projecthub-app .ph-color-2 { --ph-color: var(--ph-accent-2); }
+#projecthub-app .ph-color-3 { --ph-color: var(--ph-accent-3); }
+#projecthub-app .ph-color-4 { --ph-color: var(--ph-accent-4); }
+#projecthub-app .ph-color-5 { --ph-color: var(--ph-accent-5); }
+#projecthub-app .ph-color-6 { --ph-color: var(--ph-accent-6); }
+#projecthub-app .ph-color-7 { --ph-color: var(--ph-accent-7); }
+#projecthub-app .ph-color-8 { --ph-color: var(--ph-accent-8); }
+
+#projecthub-app .ph-pin {
+    position: absolute;
+    z-index: 2;
+    top: 13px;
+    right: var(--ph-space-3);
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--ph-color-surface) 88%, transparent);
+    color: var(--ph-color-text-muted);
+    font-size: 0;
+    opacity: 0.7;
+    cursor: pointer;
+    transition: opacity var(--ph-transition), background var(--ph-transition), transform var(--ph-transition);
+}
+
+#projecthub-app .ph-card:hover .ph-pin,
+#projecthub-app .ph-pin:focus-visible,
+#projecthub-app .ph-pin.is-pinned {
+    opacity: 1;
+}
+
+#projecthub-app .ph-pin:hover {
+    background: var(--ph-color-surface);
+    transform: scale(1.08);
+}
+
+#projecthub-app .ph-pin::before {
+    content: '';
+    display: block;
+    width: 20px;
+    height: 20px;
+    margin: auto;
+    background-color: currentColor;
+    -webkit-mask: var(--ph-icon-pin) center / contain no-repeat;
+    mask: var(--ph-icon-pin) center / contain no-repeat;
+}
+
+#projecthub-app .ph-pin.is-pinned {
+    color: var(--ph-color-link);
+}
+
+#projecthub-app .ph-pin.is-pinned::before {
+    -webkit-mask-image: var(--ph-icon-pinned);
+    mask-image: var(--ph-icon-pinned);
+}
+
+#projecthub-app .ph-pin:disabled {
+    cursor: wait;
+    opacity: 0.45;
+}
+
+#projecthub-app .ph-card-head {
+    display: flex;
+    flex: 1;
+    align-items: flex-start;
+    gap: 11px;
+    /* Clear of the 34px pin (12px from the card edge) with a few px to spare. */
+    padding-right: 36px;
+}
+
+#projecthub-app .ph-emoji {
+    font-size: var(--ph-text-xl);
+    line-height: 1;
+    flex-shrink: 0;
+    margin-top: var(--ph-space-4);
+}
+
+/* Type, name, description and CTA share this column, so they always start at
+   the same x whatever the emoji's width. */
+#projecthub-app .ph-card-title {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    min-width: 0;
+    flex: 1;
+}
+
+/* The old kind label's type treatment, now only under private groups' names. */
+#projecthub-app .ph-private {
+    display: block;
+    margin-top: 2px;
+    color: var(--ph-color-private);
+    font-size: var(--ph-text-xs);
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+}
+
+/* Viewer's role in the group (Chair / Active), shown under the name next to Private. */
+#projecthub-app .ph-role {
+    display: inline-block;
+    align-self: flex-start;
+    margin-top: 4px;
+    padding: 2px 10px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    font-size: var(--ph-text-xs);
+    font-weight: 800;
+    line-height: 1.6;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+}
+
+/* Chair: solid primary (white on #8A2BE2 5.9:1 light, on #9B4DEB 4.5:1 dark). */
+#projecthub-app .ph-role--chair {
+    background: var(--ph-color-primary);
+    border-color: var(--ph-color-primary);
+    color: var(--ph-color-primary-contrast);
+}
+
+/* Active: outlined success green (#2E7D32 5.1:1 light, #66BB6A ~7:1 dark on surface). */
+#projecthub-app .ph-role--active {
+    background: transparent;
+    border-color: var(--ph-color-success);
+    color: var(--ph-color-success);
+}
+
+#projecthub-app .ph-name {
+    font-size: var(--ph-text-lg);
+    font-weight: 800;
+    margin: 0;
+    line-height: 1.22;
+    letter-spacing: -0.01em;
+    color: var(--ph-color-text);
+    word-break: break-word;
+    flex: 0 0 auto;
+    min-width: 0;
+}
+
+/* Description collapses cleanly when empty (Basecamp shows title-only cards). */
+#projecthub-app .ph-description {
+    margin: 9px 0 0;
+    padding: 0;
+    font-size: var(--ph-text-sm);
+    line-height: 1.35;
+    color: var(--ph-color-text-muted);
+    white-space: pre-line;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+#projecthub-app .ph-description:empty {
+    display: none;
+}
+
+#projecthub-app .ph-card-cta {
+    margin: auto 0 0;
+    padding-top: var(--ph-space-3);
+    color: var(--ph-color, var(--ph-color-link));
+    font-size: var(--ph-text-xs);
+    font-weight: 800;
+}
+
+#projecthub-app .ph-directory {
+    margin-top: var(--ph-space-7);
+}
+
+#projecthub-app .ph-category + .ph-category {
+    margin-top: var(--ph-space-7);
+}
+
+#projecthub-app .ph-dock[hidden],
+#projecthub-app .ph-cards[hidden] { display: none; }
+
+#projecthub-app .ph-archived {
+    margin-top: var(--ph-space-7);
+    padding-top: var(--ph-space-5);
+    border-top: 1px solid var(--ph-color-border);
+}
+
+#projecthub-app .ph-archived-summary {
+    display: flex;
+    align-items: baseline;
+    gap: var(--ph-space-3);
+    cursor: pointer;
+    list-style: none;
+    padding: var(--ph-space-2) 0;
+    margin-bottom: var(--ph-space-2);
+    color: var(--ph-color-text);
+}
+
+#projecthub-app .ph-archived-summary::-webkit-details-marker { display: none; }
+
+#projecthub-app .ph-archived-summary::before {
+    content: '';
+    width: 0.5em;
+    height: 0.5em;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform 0.15s ease;
+    align-self: center;
+}
+
+#projecthub-app .ph-archived[open] > .ph-archived-summary::before { transform: rotate(45deg); }
+
+#projecthub-app .ph-archived-summary:focus-visible {
+    outline: 2px solid var(--ph-color-link);
+    outline-offset: 2px;
+    border-radius: var(--ph-radius-sm, 4px);
+}
+
+#projecthub-app .ph-archived-title {
+    font-size: var(--ph-text-lg);
+    font-weight: 800;
+}
+
+#projecthub-app .ph-archived-count,
+#projecthub-app .ph-archived-note {
+    color: var(--ph-color-text-muted);
+    font-size: var(--ph-text-sm);
+}
+
+#projecthub-app .ph-cards-archived .ph-card { opacity: 0.8; }
+
+/* Featured groups (app config featured_projects): one centred row above everything else, each card the
+   width of a directory card. */
+#projecthub-app .ph-featured { margin: 0 0 var(--ph-space-5, 24px); }
+#projecthub-app .ph-cards-featured { display: flex; flex-wrap: wrap; justify-content: center; }
+#projecthub-app .ph-cards-featured > .ph-card { flex: 0 1 calc((100% - 28px) / 3); }
+@media (max-width: 960px) {
+    #projecthub-app .ph-cards-featured > .ph-card { flex-basis: calc((100% - 14px) / 2); }
+}
+@media (max-width: 640px) {
+    #projecthub-app .ph-cards-featured > .ph-card { flex-basis: 100%; }
+}
+#projecthub-app.ph-layout-list .ph-cards-featured > .ph-card { flex-basis: 100%; }
+
+/* List layout (toggle in the header, remembered per browser): one row per group. */
+#projecthub-app.ph-layout-list .ph-cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+}
+
+#projecthub-app.ph-layout-list .ph-card-link {
+    flex-direction: row;
+    align-items: center;
+    min-height: 0;
+    padding: 10px 56px 10px 14px;
+    border-top-width: 1px;
+    border-left: 5px solid var(--ph-color, var(--ph-color-primary));
+    border-radius: var(--ph-radius-md);
+    box-shadow: none;
+}
+
+#projecthub-app.ph-layout-list .ph-card-head {
+    align-items: center;
+    padding-right: 0;
+}
+
+#projecthub-app.ph-layout-list .ph-emoji { margin-top: 0; font-size: var(--ph-text-lg); }
+
+#projecthub-app.ph-layout-list .ph-card-title {
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--ph-space-3);
+}
+
+#projecthub-app.ph-layout-list .ph-name { order: -1; font-size: var(--ph-text-md); }
+
+#projecthub-app.ph-layout-list .ph-private { margin: 0; flex-shrink: 0; }
+
+#projecthub-app.ph-layout-list .ph-role { margin: 0; flex-shrink: 0; }
+
+#projecthub-app.ph-layout-list .ph-description {
+    margin: 0;
+    -webkit-line-clamp: 1;
+    min-width: 0;
+}
+
+#projecthub-app.ph-layout-list .ph-card-cta { display: none; }
+
+#projecthub-app.ph-layout-list .ph-pin {
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+@media (max-width: 640px) {
+    #projecthub-app .ph-layout-btn span { display: none; }
+    #projecthub-app.ph-layout-list .ph-description { display: none; }
+}
+
+#projecthub-app .ph-card[hidden] {
+    display: none;
+}
+
+#projecthub-app .ph-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+#projecthub-app .ph-empty {
+    text-align: center;
+    padding: 60px var(--ph-space-5);
+    background: var(--ph-color-surface);
+    border: 1px dashed var(--ph-color-border);
+    border-radius: var(--ph-radius-md);
+}
+
+#projecthub-app .ph-empty-icon {
+    font-size: 56px;
+    line-height: 1;
+    margin-bottom: var(--ph-space-4);
+}
+
+#projecthub-app .ph-empty h2 {
+    font-size: var(--ph-text-xl);
+    font-weight: 700;
+    margin: 0 0 var(--ph-space-2);
+    color: var(--ph-color-text);
+}
+
+#projecthub-app .ph-empty p {
+    font-size: var(--ph-text-sm);
+    color: var(--ph-color-text-muted);
+    margin: 0 auto;
+    max-width: 480px;
+}
+
+@media (max-width: 960px) {
+    #projecthub-app .ph-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+    #projecthub-app.ph-app { padding: 20px var(--ph-space-4) 52px; }
+    #projecthub-app .ph-header { align-items: stretch; gap: var(--ph-space-4); margin-bottom: 26px; }
+    #projecthub-app .ph-header h1,
+    #projecthub-app .ph-cal-label { font-size: var(--ph-text-xl); }
+    /* Title above, controls below: side by side they squeeze the title to one word per line. */
+    #projecthub-app .ph-header-row { flex-wrap: wrap; }
+    #projecthub-app .ph-header-row > :first-child { flex: 1 1 100%; min-width: 0; }
+    #projecthub-app .ph-header-controls { flex-wrap: wrap; }
+    #projecthub-app .ph-section-heading { align-items: flex-start; flex-direction: column; gap: 11px; }
+    #projecthub-app .ph-cards { grid-template-columns: 1fr; gap: var(--ph-space-3); }
+    #projecthub-app .ph-card-link { min-height: 142px; padding: 15px var(--ph-space-4) 13px; }
+    #projecthub-app .ph-pin { opacity: 1; top: 11px; right: 10px; }
+    #projecthub-app .ph-directory { margin-top: 34px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #projecthub-app .ph-card-link,
+    #projecthub-app .ph-pin {
+        transition: none;
+    }
+    #projecthub-app .ph-card-link:hover {
+        transform: none;
+    }
+}
+
+/* Cards with no emoji get the LT project mark instead of a stock glyph. */
+#projecthub-app .ph-emoji--icon {
+    display: inline-block;
+    width: 26px;
+    height: 26px;
+    background-color: var(--ph-color, var(--ph-color-primary));
+    -webkit-mask: var(--ph-icon-project) center / contain no-repeat;
+    mask: var(--ph-icon-project) center / contain no-repeat;
+}
+
+/* First-visit prompt pointing at Group options → Notifications (HomeController::NOTIFY_INTRO_KEY). */
+#projecthub-app .ph-intro {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ph-space-4);
+    margin-bottom: 28px;
+    padding: var(--ph-space-5);
+    border: 1px solid var(--ph-color-border);
+    border-left: 5px solid var(--ph-color-primary);
+    border-radius: var(--ph-radius-md);
+    background: var(--ph-color-primary-soft);
+    color: var(--ph-color-text);
+}
+
+#projecthub-app .ph-intro[hidden] { display: none; }
+
+#projecthub-app .ph-intro-text { flex: 1 1 320px; }
+
+#projecthub-app .ph-intro h2 {
+    margin: 0 0 var(--ph-space-2);
+    font-size: var(--ph-text-lg);
+    font-weight: 800;
+}
+
+#projecthub-app .ph-intro p { margin: 0; }
+
+#projecthub-app .ph-intro-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--ph-space-3);
+}
+
+#projecthub-app .ph-intro-primary,
+#projecthub-app .ph-intro-dismiss {
+    display: inline-flex;
+    align-items: center;
+    min-height: 38px;
+    padding: 0 14px;
+    border-radius: var(--ph-radius-md);
+    font-size: var(--ph-text-sm);
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+#projecthub-app .ph-intro-primary {
+    border: 1px solid var(--ph-color-primary);
+    background: var(--ph-color-primary);
+    color: var(--color-primary-element-text);
+}
+
+#projecthub-app .ph-intro-dismiss {
+    border: 1px solid var(--ph-color-border);
+    background: var(--ph-color-surface);
+    color: var(--ph-color-text);
+}
+
+#projecthub-app .ph-intro-primary:focus-visible,
+#projecthub-app .ph-intro-dismiss:focus-visible {
+    outline: 2px solid var(--ph-color-link);
+    outline-offset: 1px;
+}
+
+/* Calendar, above the group list: a port of the member portal's meeting calendar
+ * (month grid on the left, "Upcoming Meetings" on the right). Built by projecthub-widgets.js. */
+#projecthub-app .ph-calendar-section { margin-bottom: 28px; }
+#projecthub-app .ph-calendar {
+    padding: var(--ph-space-5);
+    border: 1px solid var(--ph-color-border);
+    border-radius: var(--ph-radius-md);
+    background: var(--ph-color-surface);
+    color: var(--ph-color-text);
+    box-shadow: var(--ph-shadow-card);
+}
+#projecthub-app .ph-calendar-section[hidden] { display: none; }
+#projecthub-app .ph-cal-label { margin: 0 0 var(--ph-space-3); }
+#projecthub-app .ph-calendar-layout {
+    display: grid; grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
+    gap: var(--ph-space-5); align-items: start;
+}
+#projecthub-app .ph-calendar--solo .ph-calendar-layout { grid-template-columns: minmax(0, 1fr); }
+#projecthub-app .ph-cal-month[hidden] { display: none; }
+#projecthub-app .ph-cal-upcoming-title { margin: 0 0 var(--ph-space-3); font-size: 1.1rem; font-weight: 800; }
+#projecthub-app .ph-cal-grow { flex: 1; }
+#projecthub-app .ph-cal-icon { flex-shrink: 0; }
+
+/* Control row: "Scroll by Month" group, Submit an Event, refresh. */
+#projecthub-app .ph-cal-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ph-space-2); margin-bottom: var(--ph-space-3); }
+#projecthub-app .ph-cal-group { display: inline-flex; height: 36px; }
+#projecthub-app .ph-cal-group > * {
+    display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+    height: 36px; padding: 0 var(--ph-space-3); margin: 0 0 0 -1px;
+    border: 1px solid var(--ph-color-border); background: var(--ph-color-surface);
+    color: var(--ph-color-text); font: inherit; font-size: var(--ph-text-sm); font-weight: 600; white-space: nowrap;
+}
+#projecthub-app .ph-cal-group > :first-child { margin-left: 0; border-radius: var(--ph-radius-sm) 0 0 var(--ph-radius-sm); }
+#projecthub-app .ph-cal-group > :last-child { border-radius: 0 var(--ph-radius-sm) var(--ph-radius-sm) 0; }
+#projecthub-app .ph-cal-group-label { color: var(--ph-color-text-muted); background: color-mix(in srgb, var(--ph-color-text) 8%, transparent); }
+#projecthub-app .ph-cal-group-month { min-width: 140px; }
+#projecthub-app .ph-cal-group-btn { padding: 0 var(--ph-space-2); min-width: 0; cursor: pointer; }
+#projecthub-app .ph-cal-group-btn:hover { border-color: var(--ph-color-primary); background: var(--ph-color-primary-soft); position: relative; }
+#projecthub-app .ph-cal-submit {
+    display: inline-flex; align-items: center; gap: var(--ph-space-2); box-sizing: border-box; height: 36px;
+    padding: 0 var(--ph-space-3); border: 1px solid var(--ph-color-border); border-radius: var(--ph-radius-sm);
+    background: color-mix(in srgb, var(--ph-color-primary) 14%, transparent);
+    color: var(--ph-color-text); font-size: var(--ph-text-sm); font-weight: 600; text-decoration: none; white-space: nowrap;
+}
+#projecthub-app .ph-cal-submit:hover { border-color: var(--ph-color-primary); background: color-mix(in srgb, var(--ph-color-primary) 24%, transparent); }
+#projecthub-app .ph-cal-icon-btn {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; padding: 0;
+    border: 0; border-radius: var(--ph-radius-pill); background: transparent; color: var(--ph-color-text-muted); cursor: pointer;
+}
+#projecthub-app .ph-cal-icon-btn:hover:not(:disabled) { background: var(--ph-color-primary-soft); }
+#projecthub-app .ph-cal-icon-btn:disabled { opacity: .5; cursor: default; }
+#projecthub-app .ph-cal-group-btn:focus-visible, #projecthub-app .ph-cal-submit:focus-visible,
+#projecthub-app .ph-cal-icon-btn:focus-visible, #projecthub-app .ph-cal-chip:focus-visible,
+#projecthub-app .ph-cal-more:focus-visible, #projecthub-app .ph-cal-title:focus-visible {
+    outline: 2px solid var(--ph-color-link); outline-offset: 1px;
+}
+
+/* Month grid. */
+#projecthub-app .ph-cal-grid { border: 1px solid var(--ph-color-border); border-radius: var(--ph-radius-md); overflow: hidden; }
+#projecthub-app .ph-cal-grid-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+#projecthub-app .ph-cal-grid-head { background: var(--ph-color-primary-soft); }
+#projecthub-app .ph-cal-wd {
+    padding: 4px; text-align: center; font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .5px; color: var(--ph-color-link);
+}
+#projecthub-app .ph-cal-cell {
+    height: 82px; overflow: hidden; padding: 4px; box-sizing: border-box;
+    border-top: 1px solid var(--ph-color-border); border-left: 1px solid var(--ph-color-border);
+    background: var(--ph-color-surface);
+}
+#projecthub-app .ph-cal-grid-row > .ph-cal-cell:first-child { border-left: 0; }
+#projecthub-app .ph-cal-cell.is-out { background: var(--ph-color-bg); }
+#projecthub-app .ph-cal-cell.is-today { background: var(--ph-cal-today-bg); box-shadow: inset 0 0 0 1px var(--ph-cal-today-ring); }
+#projecthub-app .ph-cal-daynum { padding-right: 2px; text-align: right; font-size: 11px; line-height: 1.2; font-weight: 500; color: var(--ph-color-text-muted); }
+#projecthub-app .ph-cal-cell.is-today .ph-cal-daynum { font-weight: 700; color: var(--ph-color-text); }
+#projecthub-app .ph-cal-stack { display: grid; gap: 2px; margin-top: 2px; }
+#projecthub-app .ph-cal-chip {
+    display: block; width: 100%; box-sizing: border-box; text-align: left; font: inherit; font-size: 10.5px; font-weight: 600;
+    cursor: pointer; border: 0; border-left: 3px solid var(--ph-color-primary); background: var(--ph-color-primary-soft);
+    border-radius: 3px; padding: 1px 4px; color: var(--ph-color-text);
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+#projecthub-app .ph-cal-chip:hover { filter: brightness(.94); }
+#projecthub-app .ph-cal-chip-time { color: var(--ph-color-text-muted); }
+#projecthub-app .ph-cal-more {
+    border: 0; background: transparent; font: inherit; font-size: 10.5px; font-weight: 700;
+    cursor: pointer; text-align: left; padding: 0 4px; color: var(--ph-color-link);
+}
+#projecthub-app .ph-cal-more:hover { text-decoration: underline; }
+#projecthub-app .ph-cal-alert {
+    margin-bottom: var(--ph-space-3); padding: var(--ph-space-3); border-radius: var(--ph-radius-sm);
+    border: 1px solid var(--color-error, var(--ph-color-border)); color: var(--ph-color-text);
+}
+#projecthub-app .ph-cal-loading { display: flex; flex-direction: column; align-items: center; gap: var(--ph-space-3); padding: var(--ph-space-5) 0; color: var(--ph-color-text-muted); font-size: var(--ph-text-sm); }
+#projecthub-app .ph-cal-loading p { margin: 0; }
+#projecthub-app .ph-cal-spinner {
+    width: 40px; height: 40px; border-radius: 50%; box-sizing: border-box;
+    border: 4px solid var(--ph-color-primary-soft); border-top-color: var(--ph-color-primary); animation: ph-cal-spin .9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) { #projecthub-app .ph-cal-spinner { animation: none; } }
+
+/* Upcoming Meetings list. */
+#projecthub-app .ph-cal-day + .ph-cal-day { margin-top: var(--ph-space-2); }
+#projecthub-app .ph-cal-date { margin: 0 0 var(--ph-space-1); font-size: var(--ph-text-sm); font-weight: 800; color: var(--ph-color-text-muted); }
+#projecthub-app .ph-cal-events { list-style: none; margin: 0; padding: 0; }
+#projecthub-app .ph-cal-event {
+    display: grid; grid-template-columns: 10px 1fr; align-items: baseline; column-gap: var(--ph-space-3);
+    padding: 3px 0; border-top: 1px solid var(--ph-color-border);
+}
+#projecthub-app .ph-cal-event:first-child { border-top: 0; }
+#projecthub-app .ph-cal-dot { grid-row: 1 / span 2; width: 10px; height: 10px; border-radius: var(--ph-radius-pill); background: var(--ph-color-primary); }
+#projecthub-app .ph-cal-time { font-size: var(--ph-text-sm); color: var(--ph-color-text-muted); }
+#projecthub-app .ph-cal-main { display: flex; flex-direction: column; min-width: 0; }
+#projecthub-app .ph-cal-title { border: 0; background: transparent; padding: 0; font: inherit; font-weight: 700; text-align: left; color: var(--ph-color-link); cursor: pointer; }
+#projecthub-app .ph-cal-title:hover { text-decoration: underline; }
+#projecthub-app .ph-cal-meta { font-size: var(--ph-text-xs); color: var(--ph-color-text-muted); }
+#projecthub-app .ph-cal-empty { margin: 0; color: var(--ph-color-text-muted); }
+#projecthub-app .ph-cal-signin { font-weight: 700; color: var(--ph-color-link); }
+#projecthub-app .ph-cal-skeleton { display: grid; gap: var(--ph-space-2); }
+#projecthub-app .ph-cal-skeleton span {
+    display: block; height: 18px; border-radius: var(--ph-radius-sm);
+    background: var(--ph-color-border); opacity: .55; animation: ph-cal-pulse 1.4s ease-in-out infinite;
+}
+#projecthub-app .ph-cal-skeleton span:nth-child(2) { width: 85%; }
+#projecthub-app .ph-cal-skeleton span:nth-child(3) { width: 70%; }
+@media (prefers-reduced-motion: reduce) { #projecthub-app .ph-cal-skeleton span { animation: none; } }
+
+/* Day and event dialogs (portal: MUI Dialog maxWidth xs). */
+#projecthub-app .ph-cal-dialog {
+    width: min(444px, calc(100vw - 32px)); max-height: calc(100vh - 64px); padding: 0;
+    border: 0; border-radius: var(--ph-radius-md); background: var(--ph-color-surface); color: var(--ph-color-text);
+    box-shadow: 0 11px 15px -7px rgba(0, 0, 0, .2), 0 24px 38px 3px rgba(0, 0, 0, .14), 0 9px 46px 8px rgba(0, 0, 0, .12);
+}
+#projecthub-app .ph-cal-dialog::backdrop { background: rgba(0, 0, 0, .5); }
+#projecthub-app .ph-cal-dlg-head { display: flex; align-items: flex-start; gap: var(--ph-space-2); padding: 16px 24px 8px; }
+#projecthub-app .ph-cal-dlg-titlebox { flex: 1; min-width: 0; }
+#projecthub-app .ph-cal-dlg-title { font-weight: 700; font-size: 18px; line-height: 1.3; }
+#projecthub-app .ph-cal-dlg-daytitle { padding: 16px 24px; font-size: 1.25rem; }
+#projecthub-app .ph-cal-dlg-chip {
+    display: inline-block; margin-top: 6px; padding: 2px 10px; border-radius: var(--ph-radius-pill);
+    background: var(--ph-color-primary-soft); font-size: 13px; font-weight: 600; color: var(--ph-color-text);
+}
+#projecthub-app .ph-cal-dlg-body { padding: 16px 24px; border-top: 1px solid var(--ph-color-border); border-bottom: 1px solid var(--ph-color-border); overflow: auto; }
+#projecthub-app .ph-cal-dlg-body p { margin: 0 0 var(--ph-space-3); }
+#projecthub-app .ph-cal-dlg-body p:last-child { margin-bottom: 0; }
+#projecthub-app .ph-cal-dlg-date { font-size: 14px; font-weight: 600; }
+#projecthub-app .ph-cal-dlg-text { font-size: 14px; color: var(--ph-color-text-muted); }
+#projecthub-app .ph-cal-dlg-pre { white-space: pre-wrap; }
+#projecthub-app .ph-cal-dlg-overline { font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--ph-color-link); }
+#projecthub-app .ph-cal-dlg-list { border-top: 1px solid var(--ph-color-border); border-bottom: 1px solid var(--ph-color-border); overflow: auto; }
+#projecthub-app .ph-cal-dlg-row {
+    display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; padding: 12px 24px;
+    border: 0; border-top: 1px solid var(--ph-color-border); background: transparent; font: inherit; text-align: left; color: inherit; cursor: pointer;
+}
+#projecthub-app .ph-cal-dlg-row:first-child { border-top: 0; }
+#projecthub-app .ph-cal-dlg-row:hover { background: color-mix(in srgb, var(--ph-color-primary) 10%, transparent); }
+#projecthub-app .ph-cal-dlg-bar { align-self: stretch; width: 4px; flex-shrink: 0; border-radius: 2px; background: var(--ph-color-primary); }
+#projecthub-app .ph-cal-dlg-rowtext { display: flex; flex-direction: column; min-width: 0; }
+#projecthub-app .ph-cal-dlg-rowtitle { font-size: 14px; font-weight: 600; }
+#projecthub-app .ph-cal-dlg-rowmeta { font-size: 13px; color: var(--ph-color-text-muted); }
+#projecthub-app .ph-cal-dlg-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 24px 16px; }
+#projecthub-app .ph-cal-dlg-link, #projecthub-app .ph-cal-dlg-close {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px; border: 0; border-radius: var(--ph-radius-sm);
+    background: transparent; font: inherit; font-size: 14px; font-weight: 600; color: var(--ph-color-text-muted); text-decoration: none; cursor: pointer;
+}
+#projecthub-app .ph-cal-dlg-link--primary { color: var(--ph-color-link); }
+#projecthub-app .ph-cal-dlg-link:hover, #projecthub-app .ph-cal-dlg-close:hover { background: var(--ph-color-primary-soft); }
+#projecthub-app .ph-cal-dlg-link .ph-cal-icon { width: 16px; height: 16px; }
+
+@media (max-width: 960px) {
+    #projecthub-app .ph-calendar-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+    #projecthub-app .ph-cal-cell { height: 64px; padding: 2px; }
+    #projecthub-app .ph-cal-chip-time { display: none; }
+}
+
+/* "Join the live event" button (app config `live_event`), in place of the featured row. */
+#projecthub-app .ph-live { display: flex; justify-content: center; margin: 0 0 var(--ph-space-5, 24px); }
+#projecthub-app .ph-live-btn {
+    display: inline-flex; align-items: center; gap: 16px;
+    min-width: min(560px, 100%); padding: 18px 28px;
+    border-radius: 14px; text-decoration: none;
+    background: var(--ph-color-private); color: white;
+    box-shadow: 0 4px 14px rgba(183, 28, 28, 0.35);
+    transition: background-color 0.15s ease, transform 0.15s ease;
+}
+#projecthub-app .ph-live-btn:hover,
+#projecthub-app .ph-live-btn:focus-visible { filter: brightness(0.9); transform: translateY(-1px); color: white; }
+#projecthub-app .ph-live-btn:focus-visible { outline: 3px solid var(--color-main-text); outline-offset: 3px; }
+#projecthub-app .ph-live-dot {
+    flex: 0 0 auto; width: 14px; height: 14px; border-radius: 50%;
+    background: white; animation: phfb-pulse 1.4s ease-in-out infinite;
+}
+#projecthub-app .ph-live-text { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+#projecthub-app .ph-live-label { font-size: 1.25rem; font-weight: 700; line-height: 1.25; }
+#projecthub-app .ph-live-name { font-size: 0.95rem; opacity: 0.9; }
+#projecthub-app .ph-live-arrow { font-size: 1.5rem; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { #projecthub-app .ph-live-dot { animation: none; } }

@@ -1,0 +1,192 @@
+diff --git a/src/components/CalendarEventsDialog.vue b/src/components/CalendarEventsDialog.vue
+index a4b1402..d33db64 100644
+--- a/src/components/CalendarEventsDialog.vue
++++ b/src/components/CalendarEventsDialog.vue
+@@ -158,6 +158,8 @@ function normalizeCustomInterval(event: Event) {
+ 	;(event.target as HTMLInputElement).value = String(customInterval.value)
+ }
+ const recurrenceUntil = ref<Date | null>(null)
++// Plinth: single-day by default; Multi-Day shows an end date (starts on the next day).
++const multiDay = ref(false)
+ const canScheduleMeeting = computed(() => {
+ 	return hasTalkFeature(props.token, 'schedule-meeting') && store.getters.isModerator && groupwareStore.writeableCalendars.length !== 0
+ 		&& conversation.value?.type !== CONVERSATION.TYPE.ONE_TO_ONE_FORMER
+@@ -288,6 +290,7 @@ watch(isFormOpen, async (value) => {
+ 	customInterval.value = 1
+ 	customUnit.value = 'days'
+ 	recurrenceUntil.value = null
++	multiDay.value = false
+ 	selectedDateTimeStart.value = getCurrentDateInStartOfNthHour(1)
+ 	selectedDateTimeEnd.value = getCurrentDateInStartOfNthHour(2)
+ 	newMeetingTitle.value = ''
+@@ -312,12 +315,36 @@ watch(participants, (value) => {
+ watch(selectedDateTimeStart, () => debounceAdjustCurrentTimeRange('end'))
+ watch(selectedDateTimeEnd, () => debounceAdjustCurrentTimeRange('start'))
+ 
++// Plinth: single-day, the end is on the start's day; turning Multi-Day on proposes the next day.
++watch(multiDay, (on) => {
++	const next = new Date(selectedDateTimeEnd.value)
++	const day = new Date(selectedDateTimeStart.value)
++	if (on) {
++		day.setDate(day.getDate() + 1)
++	}
++	next.setFullYear(day.getFullYear(), day.getMonth(), day.getDate())
++	selectedDateTimeEnd.value = next
++})
++watch(() => selectedDateTimeStart.value.toDateString(), () => {
++	if (multiDay.value) {
++		return
++	}
++	const next = new Date(selectedDateTimeEnd.value)
++	const day = selectedDateTimeStart.value
++	next.setFullYear(day.getFullYear(), day.getMonth(), day.getDate())
++	selectedDateTimeEnd.value = next
++})
++
+ /**
+  * Autocorrect end date, if start date is after end date (or vice versa)
+  *
+  * @param direction counterpart to be adjusted
+  */
+ function adjustCurrentTimeRange(direction: 'start' | 'end') {
++	if (!multiDay.value) {
++		// Single day: an end before the start is reported on Save, not silently moved to another day.
++		return
++	}
+ 	if (selectedDateTimeStart.value < selectedDateTimeEnd.value) {
+ 		// All good, no adjustment needed
+ 		return
+@@ -568,40 +595,42 @@ async function submitNewMeeting() {
+ 					v-model="newMeetingDescription"
+ 					resize="vertical"
+ 					labelOutside />
+-				<!-- Plinth: separate date and time fields, and a Repeat option. -->
+-				<!-- Plinth: 2x2 grid. Row 1 the dates, row 2 the times; From / To label the columns. -->
+-				<div class="calendar-meeting__grid">
+-					<h5 class="calendar-meeting__grid-head calendar-meeting__label">
+-						{{ t('spreed', 'From') }}
+-					</h5>
+-					<h5 class="calendar-meeting__grid-head calendar-meeting__label">
+-						{{ t('spreed', 'To') }}
+-					</h5>
++				<!-- Plinth: one Date line (a second date appears for Multi-Day) and one Time line (start to finish). -->
++				<span id="calendar-meeting-date-label" class="calendar-meeting__label">{{ t('spreed', 'Date') }}</span>
++				<div class="calendar-meeting__line" role="group" aria-labelledby="calendar-meeting-date-label">
+ 					<NcDateTimePickerNative
+ 						id="schedule_meeting_start_date"
+ 						v-model="startDate"
+ 						:class="{ 'invalid-time': invalid === 'start' }"
+-						:label="t('spreed', 'From date')"
++						:label="multiDay ? t('spreed', 'Start date') : t('spreed', 'Date')"
+ 						type="date" />
+ 					<NcDateTimePickerNative
++						v-if="multiDay"
+ 						id="schedule_meeting_end_date"
+ 						v-model="endDate"
+ 						:class="{ 'invalid-time': invalid === 'end' }"
+-						:label="t('spreed', 'To date')"
++						:label="t('spreed', 'End date')"
+ 						type="date" />
++				</div>
++				<NcCheckboxRadioSwitch v-model="multiDay">
++					{{ t('spreed', 'Multi-Day') }}
++				</NcCheckboxRadioSwitch>
++				<span id="calendar-meeting-time-label" class="calendar-meeting__label">{{ t('spreed', 'Time') }}</span>
++				<div class="calendar-meeting__line" role="group" aria-labelledby="calendar-meeting-time-label">
+ 					<NcDateTimePickerNative
+ 						id="schedule_meeting_start_time"
+ 						v-model="startTime"
+ 						:class="{ 'invalid-time': invalid === 'start' }"
+ 						:step="300"
+-						:label="t('spreed', 'From time')"
++						:label="t('spreed', 'Start time')"
+ 						type="time" />
++					<span class="calendar-meeting__to" aria-hidden="true">{{ t('spreed', 'to') }}</span>
+ 					<NcDateTimePickerNative
+ 						id="schedule_meeting_end_time"
+ 						v-model="endTime"
+ 						:class="{ 'invalid-time': invalid === 'end' }"
+ 						:step="300"
+-						:label="t('spreed', 'To time')"
++						:label="t('spreed', 'End time')"
+ 						type="time" />
+ 				</div>
+ 				<div class="calendar-meeting__flex-wrapper">
+@@ -849,33 +878,23 @@ h5.calendar-meeting__label {
+ 		gap: calc(var(--default-grid-baseline) * 2);
+ 	}
+ 
+-	&__grid {
+-		display: grid;
+-		grid-template-columns: repeat(2, minmax(0, 1fr));
+-		column-gap: calc(var(--default-grid-baseline) * 2);
+-		align-items: start;
++	// Date and Time: one line each, the fields share the width.
++	&__line {
++		display: flex;
++		align-items: center;
++		gap: calc(var(--default-grid-baseline) * 2);
+ 
+-		// The picker rule below sizes for a flex row; here each fills its grid cell.
+ 		:deep(.native-datetime-picker) {
+-			width: 100%;
+-		}
+-
+-		@media (max-width: 600px) {
+-			grid-template-columns: minmax(0, 1fr);
+-
+-			// One column: From (date, time), then To (date, time). Every cell gets an explicit
+-			// order: the unlisted ones default to 0 and would jump ahead of their siblings.
+-			& > :nth-child(1) { order: 1; }
+-			& > :nth-child(3) { order: 2; }
+-			& > :nth-child(5) { order: 3; }
+-			& > :nth-child(2) { order: 4; }
+-			& > :nth-child(4) { order: 5; }
+-			& > :nth-child(6) { order: 6; }
++			flex: 1 1 0;
++			min-width: 0;
++			width: auto;
++			margin-bottom: 0;
+ 		}
+ 	}
+ 
+-	&__grid-head {
+-		margin-block: calc(var(--default-grid-baseline) * 2) 0;
++	&__to {
++		flex: none;
++		color: var(--color-text-maxcontrast);
+ 	}
+ 
+ 	&__custom-repeat {
+diff --git a/src/components/TopBar/TopBar.vue b/src/components/TopBar/TopBar.vue
+index 15df6b2..cb0d760 100644
+--- a/src/components/TopBar/TopBar.vue
++++ b/src/components/TopBar/TopBar.vue
+@@ -493,16 +493,22 @@ export default {
+ 		order: -1;
+ 	}
+ 
+-	// Full screen and Settings sit together at the trailing edge, out of the centred group
++	// Full screen, Public link and Settings sit together at the trailing edge. In the flow (not
++	// absolute) so a wider group wraps to its own row instead of overlapping the centred buttons.
+ 	.top-bar__menu {
+-		position: absolute;
+-		inset-inline-end: calc(var(--default-clickable-area) + 3 * var(--default-grid-baseline));
+-		top: 50%;
+-		transform: translateY(-50%);
++		margin-inline: auto calc(var(--default-clickable-area) + 3 * var(--default-grid-baseline));
+ 		display: flex;
++		flex: 0 0 auto;
+ 		align-items: center;
+ 		gap: calc(2 * var(--default-grid-baseline));
+ 	}
++
++	.top-bar__call,
++	.top-bar__menu :deep(.button-vue),
++	:deep(.upcoming-meeting) {
++		flex-shrink: 0;
++		white-space: nowrap;
++	}
+ }
+ 
+ .top-bar__wrapper {

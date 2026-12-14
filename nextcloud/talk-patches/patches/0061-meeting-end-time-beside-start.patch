@@ -1,0 +1,38 @@
+diff --git a/src/components/CalendarEventsDialog.vue b/src/components/CalendarEventsDialog.vue
+index 4da98b8..861a330 100644
+--- a/src/components/CalendarEventsDialog.vue
++++ b/src/components/CalendarEventsDialog.vue
+@@ -669,7 +669,7 @@ async function submitNewMeeting() {
+ 							hideLabel
+ 							type="time" />
+ 					</div>
+-					<div class="calendar-meeting__time-field calendar-meeting__time-field--end">
++					<div class="calendar-meeting__time-field">
+ 						<span class="calendar-meeting__label" aria-hidden="true">{{ t('spreed', 'End Time') }}</span>
+ 						<NcDateTimePickerNative
+ 							id="schedule_meeting_end_time"
+@@ -965,9 +965,11 @@ h5.calendar-meeting__section,
+ 	}
+ 
+ 	// Plinth 0056: Start Time at the leading edge, End Time at the trailing edge (label right-aligned).
++	// Plinth 0061: Start Time and End Time sit next to each other at the leading edge.
+ 	&__line--times {
+ 		align-items: flex-start;
+-		justify-content: space-between;
++		justify-content: flex-start;
++		gap: calc(var(--default-grid-baseline) * 3);
+ 	}
+ 
+ 	&__time-field {
+@@ -986,11 +988,6 @@ h5.calendar-meeting__section,
+ 		max-width: 100%;
+ 	}
+ 
+-	&__time-field--end {
+-		align-items: flex-end;
+-		text-align: end;
+-	}
+-
+ 	&__custom-repeat {
+ 		gap: calc(var(--default-grid-baseline) * 2);
+ 	}

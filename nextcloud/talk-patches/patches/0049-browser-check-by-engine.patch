@@ -1,0 +1,51 @@
+diff --git a/src/utils/browserCheck.ts b/src/utils/browserCheck.ts
+index 069f95b..3638693 100644
+--- a/src/utils/browserCheck.ts
++++ b/src/utils/browserCheck.ts
+@@ -46,6 +46,29 @@
+ 	|| isBrave
+ 	|| isYandex
+ 
++/**
++ * Are calls should be blocked due to browser incompatibility
++ */
++export const blockCalls = (isFirefox && majorVersion < 52)
++	|| (isChrome && majorVersion < 49)
++	|| (isOpera && majorVersion < 72)
++	|| (isSafari && majorVersion < 12)
++	|| isIE
++
++/**
++ * Plinth 0049: judge support by engine and WebRTC, not by brand name.
++ * Upstream only trusted a fixed list of names, so modern browsers built on
++ * Blink, WebKit or Gecko (Ecosia and other iOS browsers, Samsung Internet,
++ * Vivaldi, Arc, DuckDuckGo, in-app browsers) got a permanent "not fully
++ * supported" error although calls work in them.
++ */
++const engineName = parser.getEngine().name
++const hasWebRtc = typeof window !== 'undefined'
++	&& typeof window.RTCPeerConnection === 'function'
++	&& typeof navigator !== 'undefined'
++	&& typeof navigator.mediaDevices?.getUserMedia === 'function'
++export const isModernEngineWithWebRtc = ['Blink', 'WebKit', 'Gecko'].includes(engineName ?? '') && hasWebRtc
++
+ /**
+  * Is the browser fully supported by Talk
+  */
+@@ -56,15 +79,7 @@
+ 	|| isEdge
+ 	|| isBrave
+ 	|| isYandex
+-
+-/**
+- * Are calls should be blocked due to browser incompatibility
+- */
+-export const blockCalls = (isFirefox && majorVersion < 52)
+-	|| (isChrome && majorVersion < 49)
+-	|| (isOpera && majorVersion < 72)
+-	|| (isSafari && majorVersion < 12)
+-	|| isIE
++	|| (!blockCalls && isModernEngineWithWebRtc)
+ 
+ /**
+  * Reusable error message for unsupported browsers

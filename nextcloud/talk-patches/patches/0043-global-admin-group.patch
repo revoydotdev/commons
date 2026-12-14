@@ -1,0 +1,39 @@
+diff --git a/lib/Controller/RecordingController.php b/lib/Controller/RecordingController.php
+index d43b47f..2d6a257 100644
+--- a/lib/Controller/RecordingController.php
++++ b/lib/Controller/RecordingController.php
+@@ -590,7 +590,7 @@ class RecordingController extends AEnvironmentAwareOCSController {
+ 		// The archive is global, so only global admins may put a file from it into a chat.
+ 		$groupManager = \OC::$server->get(\OCP\IGroupManager::class);
+ 		if ($this->userId === null
+-			|| !($groupManager->isAdmin($this->userId) || $groupManager->isInGroup($this->userId, 'proj-superadmin'))) {
++			|| !($groupManager->isAdmin($this->userId) || ProjectTierResolver::isGlobalAdmin($this->userId))) {
+ 			return new DataResponse(['error' => 'admin_only'], Http::STATUS_FORBIDDEN);
+ 		}
+ 		try {
+diff --git a/lib/Service/RecordingService.php b/lib/Service/RecordingService.php
+index 91294a8..c7bbb83 100644
+--- a/lib/Service/RecordingService.php
++++ b/lib/Service/RecordingService.php
+@@ -761,7 +761,7 @@ class RecordingService {
+ 
+ 	/**
+ 	 * Only global admins can open the archive, so a recording started by anyone else (a project
+-	 * chair via automatic recording) is announced to the proj-superadmin members instead; the
++	 * chair via automatic recording) is announced to the proj-admin members instead; the
+ 	 * Notifier would silently drop it for the chair.
+ 	 *
+ 	 * @return list<string>
+@@ -769,10 +769,10 @@ class RecordingService {
+ 	private function archiveNotificationRecipients(Participant $participant): array {
+ 		$initiator = $participant->getAttendee()->getActorId();
+ 		$groupManager = \OCP\Server::get(\OCP\IGroupManager::class);
+-		if ($groupManager->isAdmin($initiator) || $groupManager->isInGroup($initiator, 'proj-superadmin')) {
++		if ($groupManager->isAdmin($initiator) || \OCA\Talk\Plinth\ProjectTierResolver::isGlobalAdmin($initiator)) {
+ 			return [$initiator];
+ 		}
+-		$group = $groupManager->get('proj-superadmin');
++		$group = $groupManager->get('proj-admin');
+ 		$recipients = [];
+ 		foreach ($group === null ? [] : $group->getUsers() as $user) {
+ 			if ($user->isEnabled()) {

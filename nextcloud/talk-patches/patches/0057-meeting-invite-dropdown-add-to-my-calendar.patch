@@ -1,0 +1,213 @@
+diff --git a/src/components/CalendarEventsDialog.vue b/src/components/CalendarEventsDialog.vue
+index 2a20277..d89f961 100644
+--- a/src/components/CalendarEventsDialog.vue
++++ b/src/components/CalendarEventsDialog.vue
+@@ -7,7 +7,7 @@
+ import type { Conversation, Participant } from '../types/index.ts'
+ 
+ import axios from '@nextcloud/axios'
+-import { showSuccess } from '@nextcloud/dialogs'
++import { showError, showSuccess } from '@nextcloud/dialogs'
+ import { n, t } from '@nextcloud/l10n'
+ import { generateUrl } from '@nextcloud/router'
+ import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
+@@ -112,15 +112,19 @@ const upcomingEventTime = computed(() => {
+ // (ProjectHub `talk-calendars` -> `project`); without one, or if the lookup fails, to upstream's
+ // default (the user's default calendar, else the first writable one). See pickMeetingCalendar.
+ const projectCalendarUri = ref<string | null>(null)
++// Plinth 0057: the group's chairs and active members (uids) from the same lookup; null outside a project room.
++const activeUids = ref<string[] | null>(null)
+ const selectedCalendar = computed(() => pickMeetingCalendar(groupwareStore.writeableCalendars, projectCalendarUri.value, groupwareStore.defaultCalendarUri))
+ /**
+  * Ask ProjectHub which calendar belongs to this room's group.
+  */
+ async function loadProjectCalendars() {
+ 	projectCalendarUri.value = null
++	activeUids.value = null
+ 	try {
+ 		const { data } = await axios.get(generateUrl('/apps/projecthub/api/talk-calendars'), { params: { token: props.token } })
+ 		projectCalendarUri.value = typeof data?.project === 'string' ? data.project : null
++		activeUids.value = Array.isArray(data?.active) ? data.active.map(String) : null
+ 	} catch {
+ 		// ProjectHub missing or the request failed: fall back to the default calendar, silently.
+ 	}
+@@ -184,8 +188,59 @@ const invalidHint = computed(() => {
+ 
+ const selectAll = ref(true)
+ const selectedAttendeeIds = ref<number[]>([])
++
++// Plinth 0057: who gets an invitation, as a dropdown (one-to-one rooms keep upstream's checkbox).
++type InviteMode = 'active' | 'none' | 'select'
++const inviteMode = ref<InviteMode>('active')
++const inviteOptions = computed(() => [
++	{ value: 'active', label: activeUids.value === null ? t('spreed', 'Everyone in this conversation') : t('spreed', 'All Active Members') },
++	{ value: 'none', label: t('spreed', 'No one') },
++	{ value: 'select', label: t('spreed', 'Only the People I Select Below') },
++])
++// Room participants who are chairs or active members of the group (everyone outside a project room).
++const activeParticipants = computed(() => activeUids.value === null
++	? participants.value
++	: participants.value.filter((p: Participant) => p.actorType === ATTENDEE.ACTOR_TYPE.USERS && activeUids.value!.includes(p.actorId)))
++// The attendee ids that will be invited, whatever control chose them.
++const invitedIds = computed<number[]>(() => {
++	if (isOneToOneConversation.value) {
++		return selectedAttendeeIds.value
++	}
++	switch (inviteMode.value) {
++		case 'active': return activeParticipants.value.map((p: Participant) => p.attendeeId)
++		case 'none': return []
++		default: return selectedAttendeeIds.value
++	}
++})
++/**
++ * Switch the invite dropdown; choosing people starts from an empty selection.
++ *
++ * @param mode the new mode
++ */
++function setInviteMode(mode: InviteMode) {
++	inviteMode.value = mode
++	if (mode === 'select') {
++		selectedAttendeeIds.value = []
++		searchText.value = ''
++	}
++}
++
++// Plinth 0057: also save the meeting (no attendees, so no second invitation) to my own calendar.
++const addToMyCalendar = ref(true)
++const personalCalendar = computed(() => {
++	const writeable = groupwareStore.writeableCalendars
++	const own = writeable.filter((c) => !c.uri.includes('_shared_by_'))
++	return own.find((c) => c.uri === groupwareStore.defaultCalendarUri)
++		?? own.find((c) => c.uri === 'personal')
++		?? own[0]
++		?? null
++})
++
+ const attendeeHint = computed(() => {
+-	if (!selectedAttendeeIds.value?.length) {
++	if (!isOneToOneConversation.value && inviteMode.value === 'active' && activeUids.value !== null && invitedIds.value.length === 0) {
++		return t('spreed', 'No one in this group is an active member yet, so no invitations will be sent.')
++	}
++	if (!invitedIds.value?.length) {
+ 		return t('spreed', 'Sending no invitations')
+ 	}
+ 
+@@ -246,7 +301,7 @@ const filteredParticipants = computed(() => participants.value.filter((participa
+ 		|| (participant.actorType === ATTENDEE.ACTOR_TYPE.EMAILS && participant.invitedActorId && isMatch(participant.invitedActorId))
+ }))
+ const selectedParticipants = computed(() => participants.value
+-	.filter((participant: Participant) => selectedAttendeeIds.value.includes(participant.attendeeId))
++	.filter((participant: Participant) => invitedIds.value.includes(participant.attendeeId))
+ 	.sort((a: Participant, b: Participant) => {
+ 		if (a.actorType === ATTENDEE.ACTOR_TYPE.USERS && b.actorType === ATTENDEE.ACTOR_TYPE.EMAILS) {
+ 			return -1
+@@ -294,6 +349,8 @@ watch(isFormOpen, async (value) => {
+ 	selectedAttendeeIds.value = participants.value.map((participant: Participant) => participant.attendeeId)
+ 	searchText.value = ''
+ 	selectAll.value = true
++	inviteMode.value = 'active'
++	addToMyCalendar.value = true
+ 	invalid.value = null
+ 	await loadProjectCalendars()
+ })
+@@ -462,12 +519,35 @@ async function submitNewMeeting() {
+ 			end: convertToUnix(selectedDateTimeEnd.value),
+ 			title: newMeetingTitle.value || null,
+ 			description: newMeetingDescription.value || null,
+-			attendeeIds: selectAll.value ? null : selectedAttendeeIds.value,
++			attendeeIds: isOneToOneConversation.value
++				? (selectAll.value ? null : selectedAttendeeIds.value)
++				: (inviteMode.value === 'active' && activeUids.value === null ? null : invitedIds.value),
+ 			recurrence: recurrence.value || null,
+ 			recurrenceInterval: recurrence.value === 'custom' ? customInterval.value : null,
+ 			recurrenceUnit: recurrence.value === 'custom' ? customUnit.value : null,
+ 			recurrenceUntil: until ? convertToUnix(until) : null,
+ 		})
++		// Plinth 0057: "Add to my Calendar" saves a copy in my own calendar with no attendees,
++		// so nobody is invited twice. Skipped when the meeting already went to that calendar.
++		const mine = personalCalendar.value
++		if (addToMyCalendar.value && mine && mine.uri !== selectedCalendar.value.uri) {
++			try {
++				await groupwareStore.scheduleMeeting(props.token, {
++					calendarUri: mine.uri,
++					start: convertToUnix(selectedDateTimeStart.value),
++					end: convertToUnix(selectedDateTimeEnd.value),
++					title: newMeetingTitle.value || null,
++					description: newMeetingDescription.value || null,
++					attendeeIds: [],
++					recurrence: recurrence.value || null,
++					recurrenceInterval: recurrence.value === 'custom' ? customInterval.value : null,
++					recurrenceUnit: recurrence.value === 'custom' ? customUnit.value : null,
++					recurrenceUntil: until ? convertToUnix(until) : null,
++				})
++			} catch {
++				showError(t('spreed', 'The meeting was created, but it could not be added to your calendar'))
++			}
++		}
+ 		showSuccess(t('spreed', 'Meeting created'))
+ 		isFormOpen.value = false
+ 		// Same title / description / link the server put in the event.
+@@ -681,11 +761,24 @@ async function submitNewMeeting() {
+ 					{{ t('spreed', 'No other participants to send invitations to.') }}
+ 				</p>
+ 				<template v-else>
+-					<NcCheckboxRadioSwitch v-model="selectAll" @update:modelValue="toggleAll">
++					<NcCheckboxRadioSwitch v-if="isOneToOneConversation" v-model="selectAll" @update:modelValue="toggleAll">
+ 						{{ inviteLabel }}
+ 					</NcCheckboxRadioSwitch>
+-					<!-- Plinth 0051: the attendee picker sits in this dialog, everyone checked by default. -->
+-					<template v-if="!isOneToOneConversation">
++					<!-- Plinth 0057: who to invite is a dropdown; the list appears only to pick people. -->
++					<div v-else class="calendar-meeting__invite">
++						<label for="schedule_meeting_invite" class="calendar-meeting__label">{{ t('spreed', 'Invite') }}</label>
++						<select
++							id="schedule_meeting_invite"
++							:value="inviteMode"
++							class="calendar-meeting__repeat-select"
++							@change="setInviteMode(($event.target as HTMLSelectElement).value as InviteMode)">
++							<option v-for="o in inviteOptions" :key="o.value" :value="o.value">
++								{{ o.label }}
++							</option>
++						</select>
++					</div>
++					<!-- Plinth 0051: the attendee picker sits in this dialog (0057: only for "Only the People I Select Below"). -->
++					<template v-if="!isOneToOneConversation && inviteMode === 'select'">
+ 						<SearchBox
+ 							v-model:value="searchText"
+ 							class="calendar-meeting__searchbox"
+@@ -711,6 +804,10 @@ async function submitNewMeeting() {
+ 					</template>
+ 					<p>{{ attendeeHint }}</p>
+ 				</template>
++				<!-- Plinth 0057: a copy in my own calendar, saved with the meeting. -->
++				<NcCheckboxRadioSwitch v-if="personalCalendar" v-model="addToMyCalendar">
++					{{ t('spreed', 'Add to my Calendar') }}
++				</NcCheckboxRadioSwitch>
+ 
+ 				<template #actions>
+ 					<p v-if="invalidHint" class="calendar-meeting__invalid-hint">
+@@ -765,6 +862,12 @@ async function submitNewMeeting() {
+ 	align-items: flex-start;
+ }
+ 
++.calendar-meeting__invite {
++	display: flex;
++	flex-direction: column;
++	margin-block-end: var(--default-grid-baseline);
++}
++
+ .calendar-meeting__repeat-select {
+ 	// border-box: the native select's 2px border otherwise made it 36px tall beside 34px date and
+ 	// number inputs, so the Repeat / Repeat until and Every rows sat 2px off each other.
+@@ -865,8 +968,10 @@ h5.calendar-meeting__label {
+ 		flex-direction: column;
+ 		min-width: 0;
+ 
++		// Plinth 0057: a fixed width; at auto the native time input collapsed to show only "0".
+ 		:deep(.native-datetime-picker) {
+-			width: auto;
++			width: 9.5em;
++			max-width: 100%;
+ 		}
+ 	}
+ 

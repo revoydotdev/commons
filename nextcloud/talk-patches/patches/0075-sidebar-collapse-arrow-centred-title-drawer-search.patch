@@ -1,0 +1,79 @@
+diff --git a/src/components/RightSidebar/RightSidebar.vue b/src/components/RightSidebar/RightSidebar.vue
+index d824e63..9a16625 100644
+--- a/src/components/RightSidebar/RightSidebar.vue
++++ b/src/components/RightSidebar/RightSidebar.vue
+@@ -4,7 +4,8 @@
+ -->
+ 
+ <template>
+-	<NcAppSidebar
++	<!-- Plinth 0075: NcAppSidebar with a right-facing collapse arrow instead of the X (PlinthAppSidebar.js). -->
++	<PlinthAppSidebar
+ 		v-if="isSidebarAvailable"
+ 		ref="sidebar"
+ 		v-model:active="activeTab"
+@@ -115,7 +116,7 @@
+ 					@showThreadsTab="handleUpdateState('threads')" />
+ 			</NcAppSidebarTab>
+ 		</template>
+-	</NcAppSidebar>
++	</PlinthAppSidebar>
+ </template>
+ 
+ <script>
+@@ -125,7 +126,6 @@ import { t } from '@nextcloud/l10n'
+ import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
+ import { useEventListener } from '@vueuse/core'
+ import { computed, ref } from 'vue'
+-import NcAppSidebar from '@nextcloud/vue/components/NcAppSidebar'
+ import NcAppSidebarTab from '@nextcloud/vue/components/NcAppSidebarTab'
+ import NcButton from '@nextcloud/vue/components/NcButton'
+ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+@@ -141,6 +141,7 @@ import SidebarResizeHandle from '../SidebarResizeHandle.vue'
+ import BreakoutRoomsTab from './BreakoutRooms/BreakoutRoomsTab.vue'
+ import InternalSignalingHint from './InternalSignalingHint.vue'
+ import LobbyStatus from './LobbyStatus.vue'
++import PlinthAppSidebar from './PlinthAppSidebar.js'
+ import RightSidebarContent from './RightSidebarContent.vue'
+ import SharedItemsTab from './SharedItems/SharedItemsTab.vue'
+ import SipSettings from './SipSettings.vue'
+@@ -168,7 +169,7 @@ export default {
+ 		BreakoutRoomsTab,
+ 		ChatView,
+ 		InternalSignalingHint,
+-		NcAppSidebar,
++		PlinthAppSidebar,
+ 		NcAppSidebarTab,
+ 		NcButton,
+ 		NcIconSvgWrapper,
+diff --git a/src/components/RightSidebar/RightSidebarContent.vue b/src/components/RightSidebar/RightSidebarContent.vue
+index 50f4b41..b4176c2 100644
+--- a/src/components/RightSidebar/RightSidebarContent.vue
++++ b/src/components/RightSidebar/RightSidebarContent.vue
+@@ -262,7 +262,7 @@ function handleHeaderClick() {
+ 				<!-- User / conversation profile information -->
+ 				<div class="content__header animated">
+ 					<NcAppSidebarHeader
+-						class="content__name content__name--has-actions"
++						class="content__name content__name--has-actions content__name--centered"
+ 						:class="{ 'content__name--has-profile-actions': profileActions.length }"
+ 						:name="sidebarTitle"
+ 						:title="sidebarTitle"
+@@ -500,6 +500,17 @@ function handleHeaderClick() {
+ 			&--has-profile-actions {
+ 				padding-inline-end: calc(2 * var(--actions-offset) + var(--app-sidebar-close-button-offset));
+ 			}
++
++			// Plinth 0075: the room name is centred over the whole sidebar width. The start padding mirrors the
++			// end padding (which keeps clear of the collapse arrow), less the header's own start padding.
++			&--centered {
++				text-align: center;
++				padding-inline-start: calc(var(--actions-offset) + var(--app-sidebar-close-button-offset) - 2 * var(--default-grid-baseline));
++			}
++
++			&--centered.content__name--has-profile-actions {
++				padding-inline-start: calc(2 * var(--actions-offset) + var(--app-sidebar-close-button-offset) - 2 * var(--default-grid-baseline));
++			}
+ 		}
+ 
+ 		.content__info {

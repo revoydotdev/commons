@@ -1,0 +1,43 @@
+diff --git a/src/components/CallView/useWakeLock.ts b/src/components/CallView/useWakeLock.ts
+index cbaf1cc..8d751f4 100644
+--- a/src/components/CallView/useWakeLock.ts
++++ b/src/components/CallView/useWakeLock.ts
+@@ -4,26 +4,22 @@
+  */
+ 
+ import { onUnmounted } from 'vue'
++// Plinth 0086: hold the lock for the whole call, not only until the page is first hidden
++import { createCallWakeLock } from '../../utils/callWakeLock.js'
+ 
+ /**
+- * Request a wake lock to prevent the screen from turning off
++ * Prevent the screen from turning off while the component is mounted.
++ *
++ * Plinth 0086: upstream requested the lock once. Browsers release a wake lock whenever the page is
++ * hidden, so after a phone's first app switch nothing kept the screen on, the phone auto-locked, the
++ * page was suspended and the participant dropped out of the call. The helper requests it again each
++ * time the page becomes visible, and swallows every failure (unsupported, battery saver, denied).
+  */
+ export function useWakeLock() {
+-	if (!('wakeLock' in navigator)) {
+-		return
+-	}
++	const wakeLock = createCallWakeLock()
++	wakeLock.start()
+ 
+-	const wakeLockRequest = navigator.wakeLock
+-		.request('screen')
+-		.catch(() => {
+-			// Web Lock is not available, e.g. battery saving mode is enabled
+-			// Ignoring
+-		})
+-
+-	onUnmounted(async () => {
+-		// Component unmount could happen before the WakeLock request is resolved
+-		// Wait for the WakeLock request before releasing it
+-		const wakeLock = await wakeLockRequest
+-		wakeLock?.release()
++	onUnmounted(() => {
++		wakeLock.stop()
+ 	})
+ }

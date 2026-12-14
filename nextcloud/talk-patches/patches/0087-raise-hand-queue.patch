@@ -1,0 +1,133 @@
+diff --git a/src/components/CallView/CallView.vue b/src/components/CallView/CallView.vue
+index f2d9113..bdd98dc 100644
+--- a/src/components/CallView/CallView.vue
++++ b/src/components/CallView/CallView.vue
+@@ -224,6 +224,9 @@ import { cameraLayersDuringScreening, isScreeningConversation, micDuplicationRis
+ // Plinth 0069: the viewer's own drag-to-swap tile order, per room token
+ import { loadTileOrder, saveTileOrder } from '../../utils/tileOrder.js'
+ import { callParticipantCollection, localCallParticipantModel, localMediaModel } from '../../utils/webrtc/index.js'
++// Plinth 0087
++import { useActorStore } from '../../stores/actor.ts'
++import { shouldObeyLowerHand } from '../../utils/handQueue.js'
+ import { initialLevel as plinthInitialReceiveLevel, spatialFor as plinthSpatialFor, startGovernor as plinthStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
+ import RemoteVideoBlocker from '../../utils/webrtc/RemoteVideoBlocker.js'
+ import { placeholderImage, placeholderModel, placeholderName, placeholderSharedData } from './Grid/gridPlaceholders.ts'
+@@ -701,6 +704,8 @@ export default {
+ 		EventBus.on('refresh-peer-list', this.debounceFetchPeers)
+ 
+ 		callParticipantCollection.on('remove', this._lowerHandWhenParticipantLeaves)
++		// Plinth 0087: a moderator can lower our raised hand
++		localCallParticipantModel.on('plinthLowerHand', this._plinthOnLowerHand)
+ 
+ 		subscribe('switch-screen-to-id', this._switchScreenToId)
+ 
+@@ -734,6 +739,8 @@ export default {
+ 	},
+ 
+ 	beforeUnmount() {
++		// Plinth 0087
++		localCallParticipantModel.off('plinthLowerHand', this._plinthOnLowerHand)
+ 		this.plinthStageObserver?.disconnect()
+ 		this.plinthReceiveGovernor?.stop()
+ 		this._plinthSyncScreenGovernors([])
+@@ -906,6 +913,30 @@ export default {
+ 			})
+ 		},
+ 
++		// Plinth 0087: obey a moderator's "lower hand" (all hands, or ours by Nextcloud session id).
++		// Our signaling session id differs from the Nextcloud one with the HPB, so the sender is
++		// resolved through its call participant model.
++		_plinthOnLowerHand(model, { from, payload } = {}) {
++			const senderSessionId = callParticipantCollection.get(from)?.attributes.nextcloudSessionId ?? from
++			const sender = this.$store.getters.participantsList(this.token)
++				.find((participant) => participant.sessionIds?.includes(senderSessionId))
++			const selfSessionId = useActorStore().sessionId
++			if (!shouldObeyLowerHand({
++				payload,
++				sender,
++				selfSessionId,
++				handRaised: localMediaModel.attributes.raisedHand?.state === true,
++			})) {
++				return
++			}
++			localMediaModel.toggleHandRaised(false)
++			this.$store.dispatch('setParticipantHandRaised', {
++				sessionId: selfSessionId,
++				raisedHand: localMediaModel.attributes.raisedHand,
++			})
++			showMessage(t('spreed', 'A moderator lowered your hand'))
++		},
++
+ 		_lowerHandWhenParticipantLeaves(callParticipantCollection, callParticipantModel) {
+ 			this.$store.dispatch('setParticipantHandRaised', {
+ 				sessionId: callParticipantModel.attributes.nextcloudSessionId,
+diff --git a/src/utils/webrtc/models/LocalCallParticipantModel.js b/src/utils/webrtc/models/LocalCallParticipantModel.js
+index 6b4706e..f81c863 100644
+--- a/src/utils/webrtc/models/LocalCallParticipantModel.js
++++ b/src/utils/webrtc/models/LocalCallParticipantModel.js
+@@ -26,6 +26,8 @@ export function LocalCallParticipantModel() {
+ 	})
+ 
+ 	this._handleForcedMuteBound = this._handleForcedMute.bind(this)
++	// Plinth 0087
++	this._plinthHandleLowerHandBound = this._plinthHandleLowerHand.bind(this)
+ 	this._handleTranscriptBound = this._handleTranscript.bind(this)
+ 	this._handleExtendedIceConnectionStateChangeBound = this._handleExtendedIceConnectionStateChange.bind(this)
+ }
+@@ -49,6 +51,7 @@ LocalCallParticipantModel.prototype = {
+ 	setWebRtc(webRtc) {
+ 		if (this._webRtc) {
+ 			this._webRtc.off('forcedMute', this._handleForcedMuteBound)
++			this._webRtc.off('plinthLowerHand', this._plinthHandleLowerHandBound)
+ 			this._webRtc.off('transcript', this._handleTranscriptBound)
+ 			this._unwatchDisplayNameChange()
+ 		}
+@@ -59,6 +62,8 @@ LocalCallParticipantModel.prototype = {
+ 		this.set('name', actorStore.displayName)
+ 
+ 		this._webRtc.on('forcedMute', this._handleForcedMuteBound)
++		// Plinth 0087: a moderator lowered raised hands
++		this._webRtc.on('plinthLowerHand', this._plinthHandleLowerHandBound)
+ 		// Plinth 0041: the transcription service also sends each speaker their own captions,
+ 		// tagged with their own session id. Only remote CallParticipantModels listened, so a
+ 		// speaker never saw their own words. Re-emit them here for LiveTranscriptionRenderer.
+@@ -134,6 +139,24 @@ LocalCallParticipantModel.prototype = {
+ 		this._trigger('forcedMute')
+ 	},
+ 
++	// Plinth 0087
++	_plinthHandleLowerHand(data) {
++		this._trigger('plinthLowerHand', [data])
++	},
++
++	/**
++	 * Plinth 0087: ask raised hands to come down. Sent as a "control" message, which the HPB only
++	 * relays from moderators; each receiver lowers its own hand (and broadcasts that as usual).
++	 *
++	 * @param {string[]|undefined} sessionIds Nextcloud session ids to lower; undefined lowers everyone's
++	 */
++	plinthRequestLowerHands(sessionIds) {
++		if (!this._webRtc) {
++			return
++		}
++		this._webRtc.sendToAll('control', sessionIds ? { action: 'plinthLowerHand', sessionIds } : { action: 'plinthLowerHand' })
++	},
++
+ 	_handleExtendedIceConnectionStateChange(extendedIceConnectionState) {
+ 		switch (extendedIceConnectionState) {
+ 			case 'new':
+diff --git a/src/utils/webrtc/simplewebrtc/simplewebrtc.js b/src/utils/webrtc/simplewebrtc/simplewebrtc.js
+index a474cb0..dd28c70 100644
+--- a/src/utils/webrtc/simplewebrtc/simplewebrtc.js
++++ b/src/utils/webrtc/simplewebrtc/simplewebrtc.js
+@@ -116,6 +116,10 @@ export default function SimpleWebRTC(opts) {
+ 				} else {
+ 					self.emit('mute', { id: message.payload.peerId })
+ 				}
++			} else if (message.payload.action === 'plinthLowerHand') {
++				// Plinth 0087: a moderator asks raised hands to come down (all, or the listed sessions).
++				// CallView decides whether it applies to us (utils/handQueue.js shouldObeyLowerHand).
++				self.emit('plinthLowerHand', { from: message.from, payload: message.payload })
+ 			}
+ 		} else if (message.type === 'nickChanged') {
+ 			// "nickChanged" can be received from a participant without a Peer

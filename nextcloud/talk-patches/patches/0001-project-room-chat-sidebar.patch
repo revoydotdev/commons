@@ -1,0 +1,434 @@
+diff --git a/src/components/RightSidebar/RightSidebar.vue b/src/components/RightSidebar/RightSidebar.vue
+index 33a96fb..2436531 100644
+--- a/src/components/RightSidebar/RightSidebar.vue
++++ b/src/components/RightSidebar/RightSidebar.vue
+@@ -55,7 +55,7 @@
+ 		</NcAppSidebarTab>
+ 		<template v-else>
+ 			<NcAppSidebarTab
+-				v-if="isInCall"
++				v-if="isInCall || chatInSidebar"
+ 				id="chat"
+ 				key="chat"
+ 				:order="1"
+@@ -139,7 +139,8 @@
+ import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
+ import { t } from '@nextcloud/l10n'
+ import { useEventListener } from '@vueuse/core'
+-import { ref } from 'vue'
++import { computed, ref } from 'vue'
++import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
+ import NcAppSidebar from '@nextcloud/vue/components/NcAppSidebar'
+ import NcAppSidebarTab from '@nextcloud/vue/components/NcAppSidebarTab'
+ import NcButton from '@nextcloud/vue/components/NcButton'
+@@ -164,6 +165,7 @@
+ import IconPermMediaOutline from '../../../img/material-icons/perm-media-outline.svg?raw'
+ import { useGetParticipants } from '../../composables/useGetParticipants.ts'
+ import { useGetToken } from '../../composables/useGetToken.ts'
++import { useProjectRoom } from '../../composables/useProjectRoom.js'
+ import { CONVERSATION, PARTICIPANT, WEBINAR } from '../../constants.ts'
+ import { getTalkConfig, hasTalkFeature } from '../../services/CapabilitiesManager.ts'
+ import { useActorStore } from '../../stores/actor.ts'
+@@ -210,6 +212,10 @@
+ 
+ 	setup() {
+ 		const activeTab = ref('participants')
++		// Plinth: in a project room the chat tab is always present (desktop only)
++		const projectRoom = useProjectRoom()
++		const isMobile = useIsMobile()
++		const chatInSidebar = computed(() => projectRoom.value && !isMobile.value)
+ 		useGetParticipants(activeTab)
+ 
+ 		const sidebar = ref(null)
+@@ -260,6 +266,7 @@
+ 
+ 		return {
+ 			IconPermMediaOutline,
++			chatInSidebar,
+ 			activeTab,
+ 			CONTENT_MODES,
+ 			contentModeIndex,
+@@ -290,7 +297,8 @@
+ 		},
+ 
+ 		opened() {
+-			return this.isSidebarAvailable && this.show
++			// Plinth: the chat lives here in a project room, so the sidebar cannot be collapsed
++			return this.isSidebarAvailable && (this.show || this.chatInSidebar)
+ 		},
+ 
+ 		conversation() {
+@@ -413,7 +421,7 @@
+ 			}
+ 
+ 			// In other case switch to other tabs
+-			if (this.isInCall) {
++			if (this.isInCall || this.chatInSidebar) {
+ 				this.activeTab = 'chat'
+ 			} else {
+ 				this.activeTab = 'participants'
+@@ -429,12 +437,23 @@
+ 						this.activeTab = 'details'
+ 					} else {
+ 						// Users in one-to-one
+-						this.activeTab = 'shared-items'
++						this.activeTab = this.chatInSidebar ? 'chat' : 'shared-items'
+ 					}
+ 				}
+ 			},
+ 		},
+ 
++		chatInSidebar: {
++			immediate: true,
++			handler(value) {
++				if (value) {
++					this.activeTab = 'chat'
++				} else if (this.activeTab === 'chat' && !this.isInCall) {
++					this.activeTab = this.isOneToOne ? 'shared-items' : 'participants'
++				}
++			},
++		},
++
+ 		unreadMessagesCounter(newValue, oldValue) {
+ 			if (!this.isInCall || this.opened) {
+ 				return
+@@ -467,6 +486,11 @@
+ 			// discard notification if the call ends
+ 			this.notifyUnreadMessages(null)
+ 
++			// Plinth: the chat stays here after the call in a project room
++			if (this.chatInSidebar) {
++				return
++			}
++
+ 			// If 'chat' tab wasn't active, leave it as is
+ 			if (this.activeTab !== 'chat') {
+ 				return
+diff --git a/src/components/TopBar/TopBar.vue b/src/components/TopBar/TopBar.vue
+index a6f8540..4fa2de5 100644
+--- a/src/components/TopBar/TopBar.vue
++++ b/src/components/TopBar/TopBar.vue
+@@ -10,8 +10,10 @@
+ 			'top-bar--sidebar': isSidebar,
+ 			'top-bar--in-call': isInCall,
+ 			'top-bar--authorised': getUserId,
++			'top-bar--project': projectChat,
+ 		}">
+ 		<a
++			v-if="!projectChat"
+ 			class="top-bar__icon-wrapper"
+ 			:class="{ 'top-bar__icon-wrapper--with-action': showBackAction }"
+ 			role="button"
+@@ -35,7 +37,7 @@
+ 		</a>
+ 
+ 		<div
+-			v-if="!isInCall && chatExtrasStore.showScheduledMessages"
++			v-if="!projectChat && !isInCall && chatExtrasStore.showScheduledMessages"
+ 			class="conversation-header">
+ 			<IconChevronRight class="bidirectional-icon" :size="20" />
+ 			<div class="conversation-header__extra-icon">
+@@ -51,7 +53,7 @@
+ 			</div>
+ 		</div>
+ 
+-		<ThreadHeader v-else-if="!isInCall && threadId" class="top-bar__wrapper" />
++		<ThreadHeader v-else-if="!projectChat && !isInCall && threadId" class="top-bar__wrapper" />
+ 
+ 		<div
+ 			v-else
+@@ -59,6 +61,7 @@
+ 			:data-theme-dark="isInCall ? true : undefined">
+ 			<!-- conversation header -->
+ 			<a
++				v-if="!projectChat"
+ 				role="button"
+ 				class="conversation-header"
+ 				@click="openConversationSettings">
+@@ -127,11 +130,31 @@
+ 			<!-- Upcoming meetings -->
+ 			<CalendarEventsDialog v-if="showCalendarEvents" :token="token" />
+ 
+-			<CallButton v-if="!isInCall" shrinkOnMobile />
++			<CallButton v-if="!isInCall" class="top-bar__call" shrinkOnMobile />
++
++			<!-- Plinth project room: full screen as its own icon, the menu as a labelled Settings button -->
++			<div v-if="!isSidebar && projectChat" class="top-bar__menu">
++				<NcButton
++					v-if="!isInCall"
++					class="top-bar__fullscreen"
++					variant="tertiary"
++					:title="labelFullscreen"
++					:aria-label="labelFullscreen"
++					@click="toggleFullscreen">
++					<template #icon>
++						<IconFullscreenExit v-if="isFullscreen" :size="20" />
++						<IconFullscreen v-else :size="20" />
++					</template>
++				</NcButton>
++				<TopBarMenu
++					:token="token"
++					projectChat
++					@openBreakoutRoomsEditor="showBreakoutRoomsEditor = true" />
++			</div>
+ 
+ 			<!-- TopBar menu -->
+ 			<TopBarMenu
+-				v-if="!isSidebar"
++				v-else-if="!isSidebar"
+ 				:token="token"
+ 				@openBreakoutRoomsEditor="showBreakoutRoomsEditor = true" />
+ 
+@@ -156,6 +179,8 @@
+ import IconArrowLeft from 'vue-material-design-icons/ArrowLeft.vue'
+ import IconChevronRight from 'vue-material-design-icons/ChevronRight.vue'
+ import IconClockOutline from 'vue-material-design-icons/ClockOutline.vue'
++import IconFullscreen from 'vue-material-design-icons/Fullscreen.vue'
++import IconFullscreenExit from 'vue-material-design-icons/FullscreenExit.vue'
+ import BreakoutRoomsEditor from '../BreakoutRoomsEditor/BreakoutRoomsEditor.vue'
+ import CalendarEventsDialog from '../CalendarEventsDialog.vue'
+ import ConversationIcon from '../ConversationIcon.vue'
+@@ -165,6 +190,7 @@
+ import CallTime from './CallTime.vue'
+ import TasksCounter from './TasksCounter.vue'
+ import TopBarMenu from './TopBarMenu.vue'
++import { toggleFullscreen, useDocumentFullscreen } from '../../composables/useDocumentFullscreen.ts'
+ import { useGetThreadId } from '../../composables/useGetThreadId.ts'
+ import { useGetToken } from '../../composables/useGetToken.ts'
+ import { AVATAR, CONVERSATION, PARTICIPANT } from '../../constants.ts'
+@@ -201,6 +227,8 @@
+ 		IconArrowLeft,
+ 		IconChevronRight,
+ 		IconClockOutline,
++		IconFullscreen,
++		IconFullscreenExit,
+ 	},
+ 
+ 	props: {
+@@ -209,6 +237,15 @@
+ 			required: true,
+ 		},
+ 
++		/**
++		 * Plinth: project room. The conversation icon and title are dropped (the ProjectHub bar
++		 * carries the project name) and the call controls are centred.
++		 */
++		projectChat: {
++			type: Boolean,
++			default: false,
++		},
++
+ 		/**
+ 		 * In the sidebar the conversation settings are hidden
+ 		 */
+@@ -229,6 +266,8 @@
+ 			CONVERSATION,
+ 			threadId: useGetThreadId(),
+ 			token: useGetToken(),
++			isFullscreen: useDocumentFullscreen(),
++			toggleFullscreen,
+ 		}
+ 	},
+ 
+@@ -240,6 +279,12 @@
+ 	},
+ 
+ 	computed: {
++		labelFullscreen() {
++			return this.isFullscreen
++				? t('spreed', 'Exit full screen (F)')
++				: t('spreed', 'Full screen (F)')
++		},
++
+ 		isOneToOneConversation() {
+ 			return this.conversation.type === CONVERSATION.TYPE.ONE_TO_ONE
+ 				|| this.conversation.type === CONVERSATION.TYPE.ONE_TO_ONE_FORMER
+@@ -422,6 +467,31 @@
+ 	}
+ }
+ 
++.top-bar--project {
++	justify-content: center;
++	position: relative;
++
++	.top-bar__wrapper {
++		justify-content: center;
++	}
++
++	// Start call first, then the calendar button, as one centred group
++	.top-bar__call {
++		order: -1;
++	}
++
++	// Full screen and Settings sit together at the trailing edge, out of the centred group
++	.top-bar__menu {
++		position: absolute;
++		inset-inline-end: calc(var(--default-clickable-area) + 3 * var(--default-grid-baseline));
++		top: 50%;
++		transform: translateY(-50%);
++		display: flex;
++		align-items: center;
++		gap: calc(2 * var(--default-grid-baseline));
++	}
++}
++
+ .top-bar__wrapper {
+ 	flex: 1 0;
+ 	display: flex;
+diff --git a/src/components/TopBar/TopBarMenu.vue b/src/components/TopBar/TopBarMenu.vue
+index 4366f42..7b5a6b0 100644
+--- a/src/components/TopBar/TopBarMenu.vue
++++ b/src/components/TopBar/TopBarMenu.vue
+@@ -6,11 +6,16 @@
+ <template>
+ 	<NcActions
+ 		forceMenu
++		:menuName="projectChat ? t('spreed', 'Settings') : undefined"
+ 		:title="t('spreed', 'Conversation actions')"
+ 		:aria-label="t('spreed', 'Conversation actions')"
+ 		variant="tertiary">
++		<!-- Plinth project room: a labelled Settings button instead of the three dots -->
++		<template v-if="projectChat" #icon>
++			<IconCogOutline :size="20" />
++		</template>
+ 		<!-- Menu icon: white if in call -->
+-		<template v-if="isInCall" #icon>
++		<template v-else-if="isInCall" #icon>
+ 			<IconDotsHorizontal :size="20" />
+ 		</template>
+ 
+@@ -120,7 +125,7 @@
+ 		</NcActionLink>
+ 		<!-- Fullscreen -->
+ 		<NcActionButton
+-			v-if="!isInCall"
++			v-if="!isInCall && !projectChat"
+ 			:aria-label="t('spreed', 'Toggle full screen')"
+ 			closeAfterClick
+ 			@click="toggleFullscreen">
+@@ -207,6 +212,15 @@
+ 			type: String,
+ 			required: true,
+ 		},
++
++		/**
++		 * Plinth project room: full screen moves to its own button in the TopBar, and this menu
++		 * becomes a labelled Settings button.
++		 */
++		projectChat: {
++			type: Boolean,
++			default: false,
++		},
+ 	},
+ 
+ 	emits: ['openBreakoutRoomsEditor'],
+diff --git a/src/composables/useProjectRoom.js b/src/composables/useProjectRoom.js
+new file mode 100644
+index 0000000..85e5927
+--- /dev/null
++++ b/src/composables/useProjectRoom.js
+@@ -0,0 +1,48 @@
++/**
++ * Plinth patch: the initial page state decides the first render. The ProjectHub bar
++ * keeps the flag in sync on later client-side room navigation.
++ */
++import { loadState } from '@nextcloud/initial-state'
++import { onScopeDispose, ref } from 'vue'
++
++const CLASS = 'ph-app-spreed'
++let initialContext = null
++try {
++	initialContext = loadState('projecthub', 'talkContext')
++} catch {
++	/* other Talk page */
++}
++
++function initialRoom() {
++	if (!initialContext?.context?.project) {
++		return false
++	}
++	const match = /\/call\/([A-Za-z0-9]+)/.exec(location.pathname)
++	return match?.[1] === initialContext.token
++}
++
++const flag = ref(initialRoom())
++let observer = null
++let users = 0
++
++function sync() {
++	flag.value = initialRoom() || document.body.classList.contains(CLASS)
++}
++
++/**
++ * @return {import('vue').Ref<boolean>}
++ */
++export function useProjectRoom() {
++	if (users++ === 0) {
++		sync()
++		observer = new MutationObserver(sync)
++		observer.observe(document.body, { attributes: true, attributeFilter: ['class'] })
++	}
++	onScopeDispose(() => {
++		if (--users === 0 && observer) {
++			observer.disconnect()
++			observer = null
++		}
++	})
++	return flag
++}
+diff --git a/src/views/MainView.vue b/src/views/MainView.vue
+index 70906bc..cd94383 100644
+--- a/src/views/MainView.vue
++++ b/src/views/MainView.vue
+@@ -7,8 +7,12 @@
+ import type { Conversation } from '../types/index.ts'
+ 
+ import { emit } from '@nextcloud/event-bus'
++import { t } from '@nextcloud/l10n'
++import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
+ import { computed, onMounted, onUnmounted, watch, watchEffect } from 'vue'
+ import { useRoute, useRouter } from 'vue-router'
++import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
++import IconVideoOutline from 'vue-material-design-icons/VideoOutline.vue'
+ import { useStore } from 'vuex'
+ import CallFailedDialog from '../components/CallView/CallFailedDialog.vue'
+ import CallView from '../components/CallView/CallView.vue'
+@@ -18,6 +22,7 @@
+ import PollViewer from '../components/PollViewer/PollViewer.vue'
+ import TopBar from '../components/TopBar/TopBar.vue'
+ import { useIsInCall } from '../composables/useIsInCall.js'
++import { useProjectRoom } from '../composables/useProjectRoom.js'
+ import { useJoinCall } from '../composables/useJoinCall.ts'
+ import { watchJoinedConversation } from '../composables/useJoinedConversation.ts'
+ import { CALL, CONVERSATION } from '../constants.ts'
+@@ -32,6 +37,10 @@
+ 
+ const store = useStore()
+ const isInCall = useIsInCall()
++const isProjectRoom = useProjectRoom()
++const isMobile = useIsMobile()
++// Plinth: in a project room the chat lives in the right sidebar (desktop only)
++const chatInSidebar = computed(() => isProjectRoom.value && !isMobile.value)
+ const { joinCall } = useJoinCall()
+ const router = useRouter()
+ const route = useRoute()
+@@ -136,9 +145,18 @@
+ 	<div class="main-view">
+ 		<LobbyScreen v-if="isInLobby" />
+ 		<template v-else>
+-			<TopBar v-if="!isInExternalCall" :isInCall="isInCall" />
++			<TopBar v-if="!isInExternalCall" :isInCall="isInCall" :projectChat="chatInSidebar" />
+ 			<ExternalCallView v-if="isInExternalCall" :token="token" />
+ 			<CallView v-else-if="isInCall" :token="token" />
++			<NcEmptyContent
++				v-else-if="chatInSidebar"
++				class="project-stage"
++				:name="t('spreed', 'No call in progress')"
++				:description="t('spreed', 'Start a call to meet. The chat is in the side panel.')">
++				<template #icon>
++					<IconVideoOutline />
++				</template>
++			</NcEmptyContent>
+ 			<ChatView v-else />
+ 			<PollViewer />
+ 			<CallFailedDialog v-if="connectionFailed" :token="token" />

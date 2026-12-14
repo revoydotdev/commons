@@ -1,0 +1,92 @@
+/**
+ * Project Hub: Talk (spreed) only.
+ *
+ * Loaded by LoadAssetsListener for the Talk app and nothing else, after
+ * tokens.css. Keep this file to message-stream rules: projecthub.css hides
+ * navigation and sidebars inside Collectives, which would break Talk's
+ * conversation list and participant sidebar, so it must never be loaded here.
+ *
+ * Scoped to `#content.app-spreed`, which Nextcloud renders on the server, so
+ * there is no unstyled first paint. System messages are hidden with plain
+ * specificity; Talk's own rules do not set `display` on these rows.
+ */
+
+/* Hide system messages ("X joined the call", "Y added Z", ...) from the chat
+   stream. Each group is an li.wrapper--system in the message list; the inner
+   selectors catch a lone system row and its grouped form. */
+#content.app-spreed :is(
+    .wrapper--system,
+    .messages-group__system,
+    .message-main__text.system-message
+) {
+    display: none;
+}
+
+/* A day whose only rows were system messages keeps its date chip, so a room
+   that is pure audit trail renders as a column of dates with nothing under
+   them. CSS cannot look across siblings to tell those apart, so
+   projecthub-talk.js marks them and this hides them. */
+#content.app-spreed .messages-date[data-ph-empty-day="1"] {
+    display: none;
+}
+
+/* Nextcloud opens the right sidebar during room hydration. Its 100 ms margin
+   transition moves the entire room several times while it is still loading. */
+#content.app-spreed #app-sidebar-vue {
+    transition: none !important;
+}
+
+/* "No call in progress" illustration. NC draws the empty-content icon in the
+   main text colour at 40% opacity: 2.85:1 on white, under the 3:1 floor for a
+   meaningful graphic. Use the theme's own max-contrast grey at full opacity so
+   it holds in both themes. */
+body:has(#content.app-spreed) .empty-content__icon {
+    opacity: 1;
+    color: var(--color-text-maxcontrast);
+}
+
+/* ---- Layout fixes for project rooms (601px and up; narrower is stock Talk) ---- */
+
+/* Sidebar tab labels. At 1024px the sidebar is the stock ~290px, so "Participants (7)"
+   and "Shared items" were cut to "Participa..." and "Shared it...". Let the labels wrap
+   at a slightly smaller size instead of truncating. */
+@media (min-width: 601px) and (max-width: 1024px) {
+    body.ph-in-project.ph-app-spreed #app-sidebar-vue .app-sidebar-tabs__nav {
+        padding-inline: 4px;
+        gap: 2px;
+    }
+    body.ph-in-project.ph-app-spreed #app-sidebar-vue .app-sidebar-tabs__nav span[class*="_sidebarTabsButton__name"] {
+        height: auto;
+        font-size: 13px;
+        line-height: 1.2;
+        text-align: center;
+        text-overflow: clip;
+        white-space: normal;
+        overflow: visible;
+    }
+}
+
+/* Top bar. The Full screen / Settings group is absolutely positioned at the trailing
+   edge, so once the main column drops under ~620px (viewport under 1200px) it ran into
+   "Set Up a Meeting". Below 1200px let it join the centred group instead, and wrap
+   rather than overlap if even that does not fit. */
+@media (min-width: 601px) and (max-width: 1199px) {
+    body.ph-in-project.ph-app-spreed .top-bar--project .top-bar__wrapper {
+        flex-wrap: wrap;
+    }
+    body.ph-in-project.ph-app-spreed .top-bar--project .top-bar__menu {
+        position: static;
+        transform: none;
+        margin-inline-start: 12px;
+    }
+}
+
+/* Settings dialogs (Conversation settings). The modal surface is the theme's
+   translucent primary-light tint, so the top bar's Start call button and the "No call"
+   stage showed through the dialog's navigation column and collided with its title.
+   Keep the tint, but lay it over an opaque surface. The translucent colour is applied
+   by a rule that beats normal specificity here, so this needs !important. */
+body.ph-app-spreed .app-settings .modal-container {
+    background-color: var(--color-main-background) !important;
+    background-image: linear-gradient(var(--color-primary-element-light), var(--color-primary-element-light));
+}

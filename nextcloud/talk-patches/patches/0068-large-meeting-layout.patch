@@ -1,0 +1,142 @@
+diff --git a/src/components/CallView/CallView.vue b/src/components/CallView/CallView.vue
+index 67f0c77..1ad4dcf 100644
+--- a/src/components/CallView/CallView.vue
++++ b/src/components/CallView/CallView.vue
+@@ -16,7 +16,7 @@
+ 		<template v-else>
+ 			<EmptyCallView v-if="showEmptyCallView" :isSidebar="isSidebar" />
+ 
+-			<div id="videos" :class="{ 'is-sidebar': isSidebar }">
++			<div id="videos" :ref="plinthSetVideosRef" :class="{ 'is-sidebar': isSidebar }">
+ 				<div
+ 					v-if="devMode ? !isGrid : (!isGrid || !callParticipantModels.length)"
+ 					class="video__promoted"
+@@ -104,8 +104,18 @@
+ 				</div>
+ 
+ 				<!-- Stripe or fullscreen grid depending on `isGrid` -->
++				<!-- Plinth 0068: a large meeting replaces the paginated grid: 2 x 2 main tiles and a scrolling strip -->
++				<LargeMeetingGrid
++					v-if="plinthLargeMeetingActive"
++					:token="token"
++					:callParticipantModels="callParticipantModels"
++					:sharedDatas="sharedDatas"
++					:localMediaModel="localMediaModel"
++					:localCallParticipantModel="localCallParticipantModel"
++					:layout="plinthLayout"
++					@mainChange="plinthLargeMainIds = $event" />
+ 				<VideosGrid
+-					v-if="!isSidebar"
++					v-else-if="!isSidebar"
+ 					:isStripe="devMode ? !isGrid : (!isGrid || !callParticipantModels.length)"
+ 					:isRecording="isRecording"
+ 					:token="token"
+@@ -181,6 +191,7 @@ import { t } from '@nextcloud/l10n'
+ import debounce from 'debounce'
+ import { provide, ref } from 'vue'
+ import BottomBar from './BottomBar.vue'
++import LargeMeetingGrid from './Grid/LargeMeetingGrid.vue'
+ import VideosGrid from './Grid/VideosGrid.vue'
+ import ParticipantsPip from './ParticipantsPip.vue'
+ import EmptyCallView from './shared/EmptyCallView.vue'
+@@ -204,6 +215,8 @@ import { callParticipantCollection, localCallParticipantModel, localMediaModel }
+ import { FIREFOX_NOTICE_TEXT, markFirefoxNoticeShown, shouldShowFirefoxNotice } from '../../utils/firefoxNotice.js'
+ import { isFirefox } from '../../utils/browserCheck.ts'
+ import { initialLevel as plinthInitialReceiveLevel, spatialFor as plinthSpatialFor, startGovernor as plinthStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
++// Plinth 0068
++import { chooseLayout } from '../../utils/callTiling.js'
+ import RemoteVideoBlocker from '../../utils/webrtc/RemoteVideoBlocker.js'
+ import { cameraLayersDuringScreening, isScreeningConversation, micDuplicationRisk, setScreeningRoom } from '../../utils/screeningProfile.js'
+ import { createScreenLayerGovernor, GOVERNOR as PLINTH_SCREEN_GOVERNOR, hasScreeningPublisherScreen, initialScreenLayer, isScreeningPublisherUid, screenStatsDelta, setScreeningServiceUid } from '../../utils/screeningBackend.js'
+@@ -279,6 +292,10 @@ export default {
+ 		return {
+ 			// Plinth 0031: this viewer's receive level (0 = every tile at the top layer), set by the governor.
+ 			plinthReceiveLevel: 0,
++			// Plinth 0068: the call area, measured; and the peers in the 2 x 2 of a large meeting, from LargeMeetingGrid
++			plinthStageSize: { width: 0, height: 0 },
++			plinthStageObserver: null,
++			plinthLargeMainIds: [],
+ 			screens: [],
+ 			sharedDatas: {},
+ 			raisedHandUnwatchers: {},
+@@ -327,6 +344,21 @@ export default {
+ 			return this.callViewStore.isGrid && !this.isSidebar
+ 		},
+ 
++		// Plinth 0068: more participants than the grid can show at this size (see callTiling.js)
++		plinthLayout() {
++			const dpiFactor = Math.min(2, Math.max(0.5, window.devicePixelRatio || 1))
++			return chooseLayout({
++				participants: this.callParticipantModels.length + 1,
++				width: this.plinthStageSize.width,
++				height: this.plinthStageSize.height,
++				dpiFactor,
++			})
++		},
++
++		plinthLargeMeetingActive() {
++			return this.isGrid && !this.devMode && this.plinthStageSize.width > 0 && this.plinthLayout.mode === 'large'
++		},
++
+ 		// Plinth 0032: the remote participant whose camera fills the main view. The stripe leaves them out
+ 		// instead of showing a grey name-only placeholder in their place. Mirrors the v-if chain of the
+ 		// promoted view; null when a screen or the local camera is in the main view.
+@@ -561,6 +593,15 @@ export default {
+ 			this.adjustSimulcastQuality()
+ 		},
+ 
++		// Plinth 0068: the large meeting's 2 x 2 is the main set for the governor; the strip gets the low layer
++		plinthLargeMeetingActive() {
++			this.adjustSimulcastQuality()
++		},
++
++		plinthLargeMainIds() {
++			this.adjustSimulcastQuality()
++		},
++
+ 		selectedVideoPeerId() {
+ 			this.adjustSimulcastQuality()
+ 		},
+@@ -669,6 +710,7 @@ export default {
+ 	},
+ 
+ 	beforeUnmount() {
++		this.plinthStageObserver?.disconnect()
+ 		this.plinthReceiveGovernor?.stop()
+ 		this._plinthSyncScreenGovernors([])
+ 		// Call ended or view replaced: the tiles must unmount so they release their visibility counts
+@@ -683,6 +725,18 @@ export default {
+ 	},
+ 
+ 	methods: {
++		// Plinth 0068: follow the #videos box (it can be mounted later), and measure it for the layout
++		plinthSetVideosRef(el) {
++			this.plinthStageObserver?.disconnect()
++			if (!el) {
++				return
++			}
++			this.plinthStageObserver ??= new ResizeObserver(([entry]) => {
++				this.plinthStageSize = { width: entry.contentRect.width, height: entry.contentRect.height }
++			})
++			this.plinthStageObserver.observe(el)
++		},
++
+ 		t,
+ 		async openPipFromPrompt() {
+ 			// Called straight from the click, so the browser sees the user activation
+@@ -1043,10 +1097,13 @@ export default {
+ 			// Always use the high temporal layer, as a low frame rate looks bad.
+ 			// Camera layers only: screen shares (screenPeer) are never stepped down.
+ 			const peerId = callParticipantModel.attributes.peerId
+-			const isMain = !this.isGrid && (this.sharedDatas[peerId]?.promoted || this.selectedVideoPeerId === peerId)
++			// Plinth 0068: in a large meeting the 2 x 2 counts as main and the strip always gets the low layer.
++			const largeRole = this.plinthLargeMeetingActive ? (this.plinthLargeMainIds.includes(peerId) ? 'main' : 'strip') : null
++			const isMain = largeRole === 'main' || (!this.isGrid && (this.sharedDatas[peerId]?.promoted || this.selectedVideoPeerId === peerId))
++			const spatial = largeRole === 'strip' ? SIMULCAST.LOW : plinthSpatialFor(this.plinthReceiveLevel, isMain, SIMULCAST)
+ 			// Plinth 0046: in a screening room, while a screen share runs, every camera drops to the low layer
+ 			// at the middle frame rate so the share keeps this viewer's bandwidth and CPU.
+-			const layers = cameraLayersDuringScreening({ spatial: plinthSpatialFor(this.plinthReceiveLevel, isMain, SIMULCAST), temporal: SIMULCAST.HIGH }, this.plinthScreeningShareActive, SIMULCAST)
++			const layers = cameraLayersDuringScreening({ spatial, temporal: SIMULCAST.HIGH }, this.plinthScreeningShareActive, SIMULCAST)
+ 			callParticipantModel.setSimulcastVideoQuality(layers.spatial, layers.temporal)
+ 		},
+ 

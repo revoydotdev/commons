@@ -1,0 +1,235 @@
+diff --git a/src/components/TopBar/EventRoomsMenu.vue b/src/components/TopBar/EventRoomsMenu.vue
+new file mode 100644
+index 0000000..e800034
+--- /dev/null
++++ b/src/components/TopBar/EventRoomsMenu.vue
+@@ -0,0 +1,199 @@
++<!--
++  - Plinth: "Rooms" control for event rooms (a public main room plus sibling public rooms, patch 0021).
++  - Mounted from TopBar.vue, so it is in the conversation top bar and, because TopBar stays mounted, during
++  - a call too. Shown to guests and logged-in users alike whenever the conversation lists event rooms.
++  - Switching rooms is a full page load: guests have no Talk session to move between rooms any other way.
++-->
++
++<script setup lang="ts">
++import { showError, showSuccess } from '@nextcloud/dialogs'
++import { t } from '@nextcloud/l10n'
++import { generateUrl } from '@nextcloud/router'
++import { computed, ref } from 'vue'
++import { useStore } from 'vuex'
++import NcActionButton from '@nextcloud/vue/components/NcActionButton'
++import NcActions from '@nextcloud/vue/components/NcActions'
++import NcDialog from '@nextcloud/vue/components/NcDialog'
++import IconDoorOpen from 'vue-material-design-icons/DoorOpen.vue'
++import { PARTICIPANT } from '../../constants.ts'
++import { postNewMessage } from '../../services/messagesService.ts'
++import { callBackTargets, eventRoomEntries, eventRoomUrl, mainRoomEntry } from '../../utils/eventRooms.js'
++import { generateFullConversationLink } from '../../utils/handleUrl.ts'
++
++type RoomEntry = { token: string, name: string, main: boolean, current: boolean }
++type Pending = { kind: 'navigate', entry: RoomEntry } | { kind: 'callback' }
++
++const props = defineProps<{
++	token: string
++	isInCall: boolean
++}>()
++
++const store = useStore()
++
++const conversation = computed(() => store.getters.conversation(props.token))
++const entries = computed<RoomEntry[]>(() => eventRoomEntries(conversation.value, props.token))
++
++// Owner or moderator in this room (the event admins are moderators in every room of the set).
++const isModerator = computed(() => conversation.value?.participantType === PARTICIPANT.TYPE.OWNER
++	|| conversation.value?.participantType === PARTICIPANT.TYPE.MODERATOR)
++const canCallBack = computed(() => isModerator.value
++	&& mainRoomEntry(entries.value) !== undefined
++	&& callBackTargets(entries.value).length > 0)
++
++const pending = ref<Pending | null>(null)
++const sending = ref(false)
++
++const menuName = computed(() => t('spreed', 'Rooms'))
++
++/**
++ * @param entry the room as listed
++ */
++function entryLabel(entry: RoomEntry): string {
++	return entry.main ? t('spreed', 'Main room') : entry.name
++}
++
++/**
++ * @param entry the room to open
++ */
++function navigate(entry: RoomEntry) {
++	// A full page load: the new room needs its own page request (password gate, guest session).
++	window.location.assign(eventRoomUrl(entry.token, generateUrl))
++}
++
++/**
++ * @param entry the room the user clicked
++ */
++function onSelect(entry: RoomEntry) {
++	if (entry.current) {
++		return
++	}
++	if (props.isInCall) {
++		pending.value = { kind: 'navigate', entry }
++		return
++	}
++	navigate(entry)
++}
++
++/** Ask for confirmation before the call-back message goes out. */
++function askCallBack() {
++	pending.value = { kind: 'callback' }
++}
++
++/** Post the main room link into every sibling room; one failure is reported by name and the rest still go out. */
++async function callEveryoneBack() {
++	const main = mainRoomEntry(entries.value)
++	if (!main) {
++		return
++	}
++	const message = t('spreed', 'Everyone, please return to the main room now: {link}', {
++		link: generateFullConversationLink(main.token),
++	}, undefined, { escape: false })
++	sending.value = true
++	let failed = 0
++	for (const target of callBackTargets(entries.value)) {
++		try {
++			await postNewMessage({ token: target.token, message, silent: false })
++		} catch (error) {
++			failed++
++			console.error('Event rooms: call-back failed for', target.token, error)
++			showError(t('spreed', 'Could not call everyone back in {room}', { room: target.name }))
++		}
++	}
++	sending.value = false
++	if (failed === 0) {
++		showSuccess(t('spreed', 'Everyone was called back to the main room'))
++	}
++}
++
++const dialogName = computed(() => pending.value?.kind === 'callback'
++	? t('spreed', 'Call everyone back to the main room')
++	: t('spreed', 'Leave this call?'))
++
++const dialogButtons = computed(() => {
++	const current = pending.value
++	if (current?.kind === 'callback') {
++		return [
++			{ label: t('spreed', 'Cancel'), variant: 'tertiary' as const, callback: () => { pending.value = null } },
++			{
++				label: t('spreed', 'Send'),
++				variant: 'primary' as const,
++				callback: () => {
++					pending.value = null
++					callEveryoneBack()
++				},
++			},
++		]
++	}
++	return [
++		{ label: t('spreed', 'Cancel'), variant: 'tertiary' as const, callback: () => { pending.value = null } },
++		{
++			label: t('spreed', 'Go to {room}', { room: current ? entryLabel(current.entry) : '' }),
++			variant: 'primary' as const,
++			callback: () => {
++				if (current?.kind === 'navigate') {
++					navigate(current.entry)
++				}
++			},
++		},
++	]
++})
++</script>
++
++<template>
++	<div v-if="entries.length" class="event-rooms">
++		<NcActions
++			class="event-rooms__actions"
++			variant="tertiary"
++			:menuName="menuName"
++			:ariaLabel="menuName"
++			:title="menuName"
++			:disabled="sending">
++			<template #icon>
++				<IconDoorOpen :size="20" />
++			</template>
++			<NcActionButton
++				v-for="entry in entries"
++				:key="entry.token"
++				type="radio"
++				:modelValue="entry.current"
++				:disabled="entry.current"
++				@click="onSelect(entry)">
++				{{ entryLabel(entry) }}
++			</NcActionButton>
++			<NcActionButton
++				v-if="canCallBack"
++				class="event-rooms__call-back"
++				@click="askCallBack">
++				<template #icon>
++					<IconDoorOpen :size="20" />
++				</template>
++				{{ t('spreed', 'Call everyone back to the main room') }}
++			</NcActionButton>
++		</NcActions>
++
++		<NcDialog
++			v-if="pending"
++			:name="dialogName"
++			:buttons="dialogButtons"
++			size="small"
++			@update:open="pending = null">
++			<p v-if="pending.kind === 'navigate'" class="event-rooms__confirm">
++				{{ t('spreed', 'You will leave this call') }}
++			</p>
++			<p v-else class="event-rooms__confirm">
++				{{ t('spreed', 'This posts a message with the main room link in every other room of this event.') }}
++			</p>
++		</NcDialog>
++	</div>
++</template>
++
++<style lang="scss" scoped>
++.event-rooms {
++	display: flex;
++	align-items: center;
++}
++
++.event-rooms__confirm {
++	margin-block: var(--default-grid-baseline);
++}
++</style>
+diff --git a/src/components/TopBar/TopBar.vue b/src/components/TopBar/TopBar.vue
+index 0fcba11..b77ccc5 100644
+--- a/src/components/TopBar/TopBar.vue
++++ b/src/components/TopBar/TopBar.vue
+@@ -137,6 +137,9 @@
+ 			<!-- Plinth: centred notice for everyone in the call when recording starts, stops or fails -->
+ 			<CallRecordingNotice v-if="isInCall" :token="token" />
+ 
++			<!-- Plinth: event rooms (patch 0022), main room + siblings, for guests and users, in and out of a call -->
++			<EventRoomsMenu :token="token" :isInCall="isInCall" />
++
+ 			<!-- Plinth project room: full screen as its own icon, the menu as a labelled Settings button -->
+ 			<div v-if="!isSidebar && projectChat" class="top-bar__menu">
+ 				<!-- Plinth: public link for this group (global admins only; renders nothing otherwise) -->
+@@ -199,6 +202,7 @@
+ import CallRecordingNotice from './CallRecordingNotice.vue'
+ import CallRecordingToggle from './CallRecordingToggle.vue'
+ import CallTime from './CallTime.vue'
++import EventRoomsMenu from './EventRoomsMenu.vue'
+ import PublicLinkButton from './PublicLinkButton.vue'
+ import RecordingButton from './RecordingButton.vue'
+ import TasksCounter from './TasksCounter.vue'
+@@ -231,6 +235,7 @@
+ 		CallRecordingToggle,
+ 		CallTime,
+ 		ConversationIcon,
++		EventRoomsMenu,
+ 		ExtendOneToOneDialog,
+ 		NcButton,
+ 		NcPopover,

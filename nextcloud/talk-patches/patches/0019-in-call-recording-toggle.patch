@@ -1,0 +1,456 @@
+diff --git a/src/components/TopBar/CallRecordingNotice.vue b/src/components/TopBar/CallRecordingNotice.vue
+new file mode 100644
+index 0000000..87679c8
+--- /dev/null
++++ b/src/components/TopBar/CallRecordingNotice.vue
+@@ -0,0 +1,171 @@
++<!--
++  - Plinth: a centred notice for everyone in the call whenever the room's recording starts, stops or
++  - fails. Mounted once, from TopBar.vue, only while in a call. It does not trap focus and does not dim
++  - or block the call; Escape or OK dismisses it, and it dismisses itself after a few seconds.
++-->
++
++<script setup lang="ts">
++import { t } from '@nextcloud/l10n'
++import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
++import { useStore } from 'vuex'
++import NcButton from '@nextcloud/vue/components/NcButton'
++import { recordingNoticeFor } from '../../utils/recordingNotice.js'
++
++const props = defineProps<{
++	token: string
++}>()
++
++const DISMISS_AFTER_MS = 6000
++
++const store = useStore()
++const kind = ref<'on' | 'off' | 'failed' | null>(null)
++let timer: ReturnType<typeof setTimeout> | undefined
++
++// The value present when the call view appears is the baseline, not a change.
++const status = computed<number | undefined>(() => store.getters.conversation(props.token)?.callRecording)
++
++const title = computed(() => {
++	switch (kind.value) {
++		case 'on': return t('spreed', 'Recording is on')
++		case 'off': return t('spreed', 'Recording is off')
++		case 'failed': return t('spreed', 'Recording failed')
++		default: return ''
++	}
++})
++
++const body = computed(() => {
++	switch (kind.value) {
++		case 'on': return t('spreed', 'This call is now being recorded.')
++		case 'off': return t('spreed', 'This call is no longer being recorded.')
++		case 'failed': return t('spreed', 'This call is not being recorded.')
++		default: return ''
++	}
++})
++
++/** Cancel the pending auto-dismiss. */
++function clearTimer() {
++	if (timer !== undefined) {
++		clearTimeout(timer)
++		timer = undefined
++	}
++}
++
++/** Hide the notice now. */
++function dismiss() {
++	clearTimer()
++	kind.value = null
++}
++
++/**
++ * @param next which notice to show
++ */
++function show(next: 'on' | 'off' | 'failed') {
++	// A newer notice replaces an older one and restarts the countdown.
++	clearTimer()
++	kind.value = next
++	timer = setTimeout(dismiss, DISMISS_AFTER_MS)
++}
++
++/** Show the notice for each real change of the room's recording status. */
++watch(status, (next, previous) => {
++	const notice = recordingNoticeFor(previous, next)
++	if (notice) {
++		show(notice)
++	}
++})
++
++// A different conversation is a different call: drop whatever is on screen.
++watch(() => props.token, dismiss)
++
++/**
++ * @param event keydown on the document
++ */
++function onKeydown(event: KeyboardEvent) {
++	if (event.key === 'Escape' && kind.value) {
++		dismiss()
++	}
++}
++
++onMounted(() => document.addEventListener('keydown', onKeydown))
++onBeforeUnmount(() => {
++	document.removeEventListener('keydown', onKeydown)
++	dismiss()
++})
++</script>
++
++<template>
++	<Teleport to="body">
++		<div v-if="kind" class="call-recording-notice" :data-kind="kind">
++			<div
++				class="call-recording-notice__panel"
++				role="alertdialog"
++				aria-live="assertive"
++				aria-atomic="true"
++				aria-labelledby="call-recording-notice-title"
++				aria-describedby="call-recording-notice-body">
++				<h2 id="call-recording-notice-title" class="call-recording-notice__title">
++					<span v-if="kind === 'on'" class="call-recording-notice__dot" aria-hidden="true" />
++					{{ title }}
++				</h2>
++				<p id="call-recording-notice-body" class="call-recording-notice__body">
++					{{ body }}
++				</p>
++				<NcButton variant="primary" @click="dismiss">
++					{{ t('spreed', 'OK') }}
++				</NcButton>
++			</div>
++		</div>
++	</Teleport>
++</template>
++
++<style lang="scss" scoped>
++.call-recording-notice {
++	position: fixed;
++	inset: 0;
++	display: flex;
++	align-items: center;
++	justify-content: center;
++	// Let clicks through to the call; only the panel itself takes them.
++	pointer-events: none;
++	z-index: 10000;
++
++	&__panel {
++		pointer-events: auto;
++		display: flex;
++		flex-direction: column;
++		align-items: center;
++		gap: calc(var(--default-grid-baseline) * 2);
++		box-sizing: border-box;
++		max-width: min(420px, calc(100vw - 32px));
++		padding: calc(var(--default-grid-baseline) * 5) calc(var(--default-grid-baseline) * 6);
++		text-align: center;
++		color: var(--color-main-text);
++		background: var(--color-main-background);
++		border: 1px solid var(--color-border-maxcontrast);
++		border-radius: var(--border-radius-element, var(--border-radius-large));
++		box-shadow: 0 4px 24px var(--color-box-shadow);
++	}
++
++	&__title {
++		display: flex;
++		align-items: center;
++		gap: calc(var(--default-grid-baseline) * 2);
++		margin: 0;
++		font-size: 20px;
++		font-weight: bold;
++	}
++
++	&__body {
++		margin: 0;
++		color: var(--color-text-maxcontrast);
++	}
++
++	&__dot {
++		flex: none;
++		width: 14px;
++		height: 14px;
++		border-radius: 50%;
++		background: var(--color-error);
++	}
++}
++</style>
+diff --git a/src/components/TopBar/CallRecordingToggle.vue b/src/components/TopBar/CallRecordingToggle.vue
+new file mode 100644
+index 0000000..112e0d4
+--- /dev/null
++++ b/src/components/TopBar/CallRecordingToggle.vue
+@@ -0,0 +1,128 @@
++<!--
++  - Plinth: start/stop button for the call recording, in the in-call top bar. Mounted from TopBar.vue
++  - only while in a call. Shown only to people the server will let start a recording (see `mayManage`).
++-->
++
++<script setup lang="ts">
++import axios from '@nextcloud/axios'
++import { t } from '@nextcloud/l10n'
++import { generateUrl } from '@nextcloud/router'
++import { computed, onMounted, ref, watch } from 'vue'
++import { useStore } from 'vuex'
++import NcButton from '@nextcloud/vue/components/NcButton'
++import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
++import IconRecord from 'vue-material-design-icons/Record.vue'
++import IconRecordOutline from 'vue-material-design-icons/RecordCircleOutline.vue'
++import { CALL, PARTICIPANT } from '../../constants.ts'
++import { getTalkConfig } from '../../services/CapabilitiesManager.ts'
++
++const props = defineProps<{
++	token: string
++}>()
++
++const store = useStore()
++
++// From ProjectHub (the same endpoint RecordingButton.vue uses): may this user manage recording in this
++// group, and is "Automatically record" on for it.
++const canManage = ref(false)
++const recordSetting = ref(false)
++const pending = ref(false)
++
++const conversation = computed(() => store.getters.conversation(props.token))
++
++const isStarting = computed(() => conversation.value?.callRecording === CALL.RECORDING.VIDEO_STARTING
++	|| conversation.value?.callRecording === CALL.RECORDING.AUDIO_STARTING)
++const isRecording = computed(() => conversation.value?.callRecording === CALL.RECORDING.VIDEO
++	|| conversation.value?.callRecording === CALL.RECORDING.AUDIO)
++
++/**
++ * The server (RecordingController::start, patch 0015) accepts a start only from proj-superadmin members.
++ * The client cannot read group membership, so use the two signals it has: ProjectHub says the user may
++ * manage recording here, and (patch 0016) a room's only moderator is that admin, while chairs, who may
++ * also manage the setting, are not moderators.
++ */
++const mayManage = computed(() => canManage.value
++	&& (conversation.value?.participantType === PARTICIPANT.TYPE.OWNER
++		|| conversation.value?.participantType === PARTICIPANT.TYPE.MODERATOR))
++
++/**
++ * Recording is possible in this room: a recording backend exists, the group's record setting is on and
++ * consent is required for the room, so everyone is asked before joining (the server checks all three).
++ */
++const recordingEnabled = computed(() => !!getTalkConfig(props.token, 'call', 'recording')
++	&& recordSetting.value
++	&& conversation.value?.recordingConsent === CALL.RECORDING_CONSENT.ENABLED)
++
++// A running or starting recording can always be stopped or cancelled.
++const disabled = computed(() => pending.value
++	|| (!isStarting.value && !isRecording.value && !recordingEnabled.value))
++
++const label = computed(() => {
++	if (isStarting.value) {
++		return t('spreed', 'Cancel recording start')
++	}
++	return isRecording.value ? t('spreed', 'Stop recording') : t('spreed', 'Start recording')
++})
++
++const title = computed(() => (!isStarting.value && !isRecording.value && !recordingEnabled.value)
++	? t('spreed', 'Recording is not enabled for this group. Enable it before the call so everyone is asked for consent.')
++	: label.value)
++
++/** Ask ProjectHub whether this user may manage recording here and whether the room records. */
++async function load() {
++	canManage.value = false
++	recordSetting.value = false
++	try {
++		const { data } = await axios.get(generateUrl('/apps/projecthub/api/recording'), { params: { token: props.token } })
++		canManage.value = data?.canManage === true
++		recordSetting.value = data?.record === true
++	} catch {
++		// ProjectHub unavailable or not a group chat: no button.
++	}
++}
++
++/** Start (as audio) or stop/cancel the recording. */
++async function toggle() {
++	if (disabled.value) {
++		return
++	}
++	pending.value = true
++	try {
++		if (isStarting.value || isRecording.value) {
++			await store.dispatch('stopCallRecording', { token: props.token })
++		} else {
++			await store.dispatch('startCallRecording', { token: props.token, callRecording: CALL.RECORDING.AUDIO })
++		}
++	} finally {
++		pending.value = false
++	}
++}
++
++onMounted(load)
++watch(() => props.token, load)
++</script>
++
++<template>
++	<NcButton
++		v-if="mayManage"
++		class="top-bar__call-recording"
++		:class="{ 'top-bar__call-recording--active': isRecording }"
++		variant="tertiary"
++		:disabled="disabled"
++		:title="title"
++		:aria-label="label"
++		@click="toggle">
++		<template #icon>
++			<NcLoadingIcon v-if="isStarting" :size="20" />
++			<IconRecord v-else-if="isRecording" :size="20" class="top-bar__call-recording-dot" />
++			<IconRecordOutline v-else :size="20" />
++		</template>
++		{{ label }}
++	</NcButton>
++</template>
++
++<style lang="scss" scoped>
++.top-bar__call-recording-dot {
++	color: var(--color-error);
++}
++</style>
+diff --git a/src/components/TopBar/TopBar.vue b/src/components/TopBar/TopBar.vue
+index cb3c6b5..0fcba11 100644
+--- a/src/components/TopBar/TopBar.vue
++++ b/src/components/TopBar/TopBar.vue
+@@ -132,6 +132,11 @@
+ 
+ 			<CallButton v-if="!isInCall" class="top-bar__call" shrinkOnMobile />
+ 
++			<!-- Plinth: in-call recording on/off (admins only, only where recording is possible) -->
++			<CallRecordingToggle v-if="isInCall" :token="token" />
++			<!-- Plinth: centred notice for everyone in the call when recording starts, stops or fails -->
++			<CallRecordingNotice v-if="isInCall" :token="token" />
++
+ 			<!-- Plinth project room: full screen as its own icon, the menu as a labelled Settings button -->
+ 			<div v-if="!isSidebar && projectChat" class="top-bar__menu">
+ 				<!-- Plinth: public link for this group (global admins only; renders nothing otherwise) -->
+@@ -191,6 +196,8 @@
+ import ExtendOneToOneDialog from '../ExtendOneToOneDialog.vue'
+ import ThreadHeader from '../RightSidebar/Threads/ThreadHeader.vue'
+ import CallButton from './CallButton.vue'
++import CallRecordingNotice from './CallRecordingNotice.vue'
++import CallRecordingToggle from './CallRecordingToggle.vue'
+ import CallTime from './CallTime.vue'
+ import PublicLinkButton from './PublicLinkButton.vue'
+ import RecordingButton from './RecordingButton.vue'
+@@ -220,6 +227,8 @@
+ 		BreakoutRoomsEditor,
+ 		CalendarEventsDialog,
+ 		CallButton,
++		CallRecordingNotice,
++		CallRecordingToggle,
+ 		CallTime,
+ 		ConversationIcon,
+ 		ExtendOneToOneDialog,
+diff --git a/src/components/TopBar/TopBarMenu.vue b/src/components/TopBar/TopBarMenu.vue
+index dfe89bd..9ba5974 100644
+--- a/src/components/TopBar/TopBarMenu.vue
++++ b/src/components/TopBar/TopBarMenu.vue
+@@ -32,52 +32,8 @@
+ 				</NcActionButton>
+ 			</template>
+ 
+-			<!-- Call recording -->
+-			<template v-if="canModerateRecording">
+-				<NcActionButton
+-					v-if="!isRecording && !isStartingRecording && isInCall"
+-					closeAfterClick
+-					@click="startRecording">
+-					<template #icon>
+-						<NcIconSvgWrapper
+-							:svg="IconScreenRecordOutline"
+-							:size="20" />
+-					</template>
+-					{{ t('spreed', 'Start recording') }}
+-				</NcActionButton>
+-				<NcActionButton
+-					v-else-if="isStartingRecording && isInCall"
+-					closeAfterClick
+-					@click="stopRecording">
+-					<template #icon>
+-						<NcLoadingIcon :size="20" />
+-					</template>
+-					{{ t('spreed', 'Cancel recording start') }}
+-				</NcActionButton>
+-				<NcActionButton
+-					v-else-if="isRecording && isInCall"
+-					closeAfterClick
+-					@click="stopRecording">
+-					<template #icon>
+-						<IconStop :size="20" />
+-					</template>
+-					{{ t('spreed', 'Stop recording') }}
+-				</NcActionButton>
+-			</template>
+-			<template v-else-if="hintRecording">
+-				<NcActionButton
+-					disabled
+-					:description="t('spreed', 'Recording backend is not installed')">
+-					<template #icon>
+-						<NcIconSvgWrapper
+-							:svg="IconScreenRecordOutline"
+-							:size="20" />
+-					</template>
+-					{{ t('spreed', 'Start recording') }}
+-				</NcActionButton>
+-			</template>
+-
+-			<NcActionSeparator v-if="!isOneToOneConversation || canModerateRecording" />
++			<!-- Plinth: starting and stopping a recording lives in CallRecordingToggle.vue (in-call top bar) -->
++			<NcActionSeparator v-if="!isOneToOneConversation" />
+ 		</template>
+ 
+ 		<!-- Go to file -->
+@@ -157,14 +113,12 @@
+ import NcActions from '@nextcloud/vue/components/NcActions'
+ import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
+ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+-import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+ import IconCogOutline from 'vue-material-design-icons/CogOutline.vue'
+ import IconDotsCircle from 'vue-material-design-icons/DotsCircle.vue'
+ import IconDotsHorizontal from 'vue-material-design-icons/DotsHorizontal.vue'
+ import IconFileOutline from 'vue-material-design-icons/FileOutline.vue'
+ import IconFullscreen from 'vue-material-design-icons/Fullscreen.vue'
+ import IconFullscreenExit from 'vue-material-design-icons/FullscreenExit.vue'
+-import IconStop from 'vue-material-design-icons/Stop.vue'
+ import IconVideoOutline from 'vue-material-design-icons/VideoOutline.vue'
+ import IconFileDownload from '../../../img/material-icons/file-download.svg?raw'
+ import IconMicrophoneOffOutline from '../../../img/material-icons/microphone-off-outline.svg?raw'
+@@ -191,7 +145,6 @@
+ 		NcActionLink,
+ 		NcActionSeparator,
+ 		NcActions,
+-		NcLoadingIcon,
+ 		NcIconSvgWrapper,
+ 		// Icons
+ 		IconCogOutline,
+@@ -200,7 +153,6 @@
+ 		IconFileOutline,
+ 		IconFullscreen,
+ 		IconFullscreenExit,
+-		IconStop,
+ 		IconVideoOutline,
+ 	},
+ 
+diff --git a/src/store/conversationsStore.js b/src/store/conversationsStore.js
+index 39ac0b3..fc6108f 100644
+--- a/src/store/conversationsStore.js
++++ b/src/store/conversationsStore.js
+@@ -1298,10 +1298,16 @@
+ 	},
+ 
+ 	async startCallRecording(context, { token, callRecording }) {
++		// Plinth: a refused start (e.g. 403 for a non-admin) must not leave the UI stuck in "starting".
++		const previousCallRecording = context.getters.conversation(token)?.callRecording ?? CALL.RECORDING.OFF
++
+ 		try {
+ 			await startCallRecording(token, callRecording)
+ 		} catch (e) {
+ 			console.error(e)
++			context.commit('setCallRecording', { token, callRecording: previousCallRecording })
++			showError(t('spreed', 'Recording could not be started.'))
++			return
+ 		}
+ 
+ 		const startingCallRecording = callRecording === CALL.RECORDING.VIDEO ? CALL.RECORDING.VIDEO_STARTING : CALL.RECORDING.AUDIO_STARTING

@@ -1,0 +1,48 @@
+diff --git a/src/components/CallView/CallView.vue b/src/components/CallView/CallView.vue
+index 261b475..49c2f4d 100644
+--- a/src/components/CallView/CallView.vue
++++ b/src/components/CallView/CallView.vue
+@@ -193,6 +193,10 @@ import VideoVue from './shared/VideoVue.vue'
+ import ViewerOverlayCallView from './shared/ViewerOverlayCallView.vue'
+ import { useParticipantsPip } from '../../composables/useParticipantsPip.ts'
+ import { SIMULCAST } from '../../constants.ts'
++
++// Plinth 0028: above this many other participants, thumbnails drop below the top layer to
++// spare viewers' downlink and decoders.
++const FULL_RATE_MAX_REMOTE = 8
+ import { fetchPeers } from '../../services/callsService.ts'
+ import { getTalkConfig } from '../../services/CapabilitiesManager.ts'
+ import { EventBus } from '../../services/EventBus.ts'
+@@ -470,6 +474,8 @@ export default {
+ 
+ 		callParticipantModels(models) {
+ 			this.updateDataFromCallParticipantModels(models)
++			// Plinth 0028: crossing the full-rate ceiling changes every tile's layer.
++			this.adjustSimulcastQuality()
+ 		},
+ 
+ 		isGrid() {
+@@ -849,6 +855,13 @@ export default {
+ 		},
+ 
+ 		adjustSimulcastQualityForParticipant(callParticipantModel) {
++			// Plinth 0028: with up to FULL_RATE_MAX_REMOTE other participants every tile receives the
++			// top layer, so promoting a tile to the main view never waits for a layer switch (the SFU
++			// switches only on the next keyframe, which showed a stretched low layer for 5-10 s).
++			if (this.callParticipantModels.length <= FULL_RATE_MAX_REMOTE) {
++				callParticipantModel.setSimulcastVideoQuality(SIMULCAST.HIGH, SIMULCAST.HIGH)
++				return
++			}
+ 			// Always use the high temporal layer, as a low frame rate can look
+ 			// bad specially with a low number of participants.
+ 			if (this.isGrid) {
+@@ -856,7 +869,8 @@ export default {
+ 			} else if (this.sharedDatas[callParticipantModel.attributes.peerId].promoted || this.selectedVideoPeerId === callParticipantModel.attributes.peerId) {
+ 				callParticipantModel.setSimulcastVideoQuality(SIMULCAST.HIGH, SIMULCAST.HIGH)
+ 			} else {
+-				callParticipantModel.setSimulcastVideoQuality(SIMULCAST.LOW, SIMULCAST.HIGH)
++				// Plinth 0028: medium, not low, so a promotion starts from a usable picture.
++				callParticipantModel.setSimulcastVideoQuality(SIMULCAST.MEDIUM, SIMULCAST.HIGH)
+ 			}
+ 		},
+ 

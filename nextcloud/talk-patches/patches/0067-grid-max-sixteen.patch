@@ -1,0 +1,36 @@
+diff --git a/src/components/CallView/Grid/VideosGrid.vue b/src/components/CallView/Grid/VideosGrid.vue
+index 5c83262..f850a8b 100644
+--- a/src/components/CallView/Grid/VideosGrid.vue
++++ b/src/components/CallView/Grid/VideosGrid.vue
+@@ -182,6 +182,8 @@ import { getTalkConfig } from '../../../services/CapabilitiesManager.ts'
+ import { useActorStore } from '../../../stores/actor.ts'
+ import { useCallViewStore } from '../../../stores/callView.ts'
+ import { placeholderImage, placeholderModel, placeholderName, placeholderSharedData } from './gridPlaceholders.ts'
++// Plinth 0067
++import { GRID_MAX_COLUMNS, GRID_MAX_ROWS } from '../../../utils/callTiling.js'
+ 
+ // Max number of videos per page. `0`, the default value, means no cap
+ const videosCap = getTalkConfig('local', 'call', 'grid-limit') || 0
+@@ -448,16 +450,20 @@ export default {
+ 			// This helps to avoid flickering, when resize within 8px from minimal gridWidth for current amount of columns
+ 			const calculatedColumnsMax = calculatedApproxColumnsMax === this.columns ? calculatedApproxColumnsMax : calculatedHypotheticalColumnsMax
+ 			// Return at least 1 column
+-			return calculatedColumnsMax <= 1 ? 1 : calculatedColumnsMax
++			// Plinth 0067: the grid is at most 4 x 4 (16 tiles); the stripe is one row and is not capped
++			const columnsCap = this.isStripe ? Infinity : GRID_MAX_COLUMNS
++			return Math.min(columnsCap, calculatedColumnsMax <= 1 ? 1 : calculatedColumnsMax)
+ 		},
+ 
+ 		// Max number of rows possible
+ 		rowsMax() {
++			// Plinth 0067: at most 4 rows (see columnsMax)
++			const rowsCap = this.isStripe ? Infinity : GRID_MAX_ROWS
+ 			if (Math.floor((this.gridHeight - GRID_GAP * (this.rows - 1)) / this.dpiAwareMinHeight) < 1) {
+ 				// Return at least 1 row
+ 				return 1
+ 			} else {
+-				return Math.floor((this.gridHeight - GRID_GAP * (this.rows - 1)) / this.dpiAwareMinHeight)
++				return Math.min(rowsCap, Math.floor((this.gridHeight - GRID_GAP * (this.rows - 1)) / this.dpiAwareMinHeight))
+ 			}
+ 		},
+ 

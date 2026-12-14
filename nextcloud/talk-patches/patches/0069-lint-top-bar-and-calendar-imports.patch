@@ -1,0 +1,153 @@
+diff --git a/src/components/CalendarEventsDialog.vue b/src/components/CalendarEventsDialog.vue
+index 00656d4..d64e082 100644
+--- a/src/components/CalendarEventsDialog.vue
++++ b/src/components/CalendarEventsDialog.vue
+@@ -5,15 +5,16 @@
+ 
+ <script setup lang="ts">
+ import type { Conversation, Participant } from '../types/index.ts'
++import type { CalendarEvent } from '../utils/calendarLinks.ts'
+ 
+ import axios from '@nextcloud/axios'
+ import { showError, showSuccess } from '@nextcloud/dialogs'
++import { subscribe, unsubscribe } from '@nextcloud/event-bus'
+ import { n, t } from '@nextcloud/l10n'
+ import { generateUrl } from '@nextcloud/router'
+ import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
+ import { usernameToColor } from '@nextcloud/vue/functions/usernameToColor'
+ import debounce from 'debounce'
+-import { subscribe, unsubscribe } from '@nextcloud/event-bus'
+ import { computed, onBeforeMount, onBeforeUnmount, provide, ref, watch } from 'vue'
+ import { useStore } from 'vuex'
+ import NcButton from '@nextcloud/vue/components/NcButton'
+@@ -29,20 +30,19 @@ import IconAccountSearchOutline from 'vue-material-design-icons/AccountSearchOut
+ import IconCalendarBlankOutline from 'vue-material-design-icons/CalendarBlankOutline.vue'
+ import IconCheck from 'vue-material-design-icons/Check.vue'
+ import IconPlus from 'vue-material-design-icons/Plus.vue'
+-import MeetingScheduled from './MeetingScheduled.vue'
+ import SelectableParticipant from './BreakoutRoomsEditor/SelectableParticipant.vue'
++import MeetingScheduled from './MeetingScheduled.vue'
+ import CalendarEventSmall from './UIShared/CalendarEventSmall.vue'
+ import SearchBox from './UIShared/SearchBox.vue'
+ import { ATTENDEE, CONVERSATION } from '../constants.ts'
+-import { MEETING_ACTION_EVENT } from '../utils/plinthMeetingButtons.js'
+-import { rruleFor } from '../utils/calendarLinks.ts'
+-import type { CalendarEvent } from '../utils/calendarLinks.ts'
+-import { pickMeetingCalendar } from '../utils/pickMeetingCalendar.ts'
+ import { hasTalkFeature, localCapabilities } from '../services/CapabilitiesManager.ts'
+ import { useGroupwareStore } from '../stores/groupware.ts'
+ import { isAxiosErrorResponse } from '../types/guards.ts'
++import { rruleFor } from '../utils/calendarLinks.ts'
+ import { convertToUnix, formatDateTime, getDiffInDays, ONE_HOUR_IN_MS } from '../utils/formattedTime.ts'
+ import { getDisplayNameWithFallback } from '../utils/getDisplayName.ts'
++import { MEETING_ACTION_EVENT } from '../utils/plinthMeetingButtons.js'
++import { pickMeetingCalendar } from '../utils/pickMeetingCalendar.ts'
+ 
+ const props = defineProps<{
+ 	token: string
+@@ -317,6 +317,12 @@ onBeforeUnmount(() => {
+ 
+ // Plinth 0065: actions from the conversation menu while the buttons are collapsed. Set Up re-checks
+ // the permission here, so a stale menu cannot open the form for someone who cannot schedule.
++/**
++ *
++ * @param root0
++ * @param root0.token
++ * @param root0.action
++ */
+ function onMeetingAction({ token, action }: { token: string, action: string }) {
+ 	if (token !== props.token) {
+ 		return
+@@ -810,7 +816,9 @@ async function submitNewMeeting() {
+ 							</template>
+ 						</NcEmptyContent>
+ 					</template>
+-					<p class="calendar-meeting__recipients">{{ attendeeHint }}</p>
++					<p class="calendar-meeting__recipients">
++						{{ attendeeHint }}
++					</p>
+ 				</template>
+ 				<!-- Plinth 0057/0058: a copy in my own calendar, saved with the meeting; a section of its own. -->
+ 				<!-- Plinth 0060: a bold section title; the checkbox sits on the helper line under it. -->
+@@ -848,7 +856,6 @@ async function submitNewMeeting() {
+ 				v-model:open="isScheduledOpen"
+ 				:event="scheduled"
+ 				:container="container" />
+-
+ 		</template>
+ 	</div>
+ </template>
+diff --git a/src/components/TopBar/TopBar.vue b/src/components/TopBar/TopBar.vue
+index 9ac690c..40f4c42 100644
+--- a/src/components/TopBar/TopBar.vue
++++ b/src/components/TopBar/TopBar.vue
+@@ -206,10 +206,10 @@ import IconClockOutline from 'vue-material-design-icons/ClockOutline.vue'
+ import IconFullscreen from 'vue-material-design-icons/Fullscreen.vue'
+ import IconFullscreenExit from 'vue-material-design-icons/FullscreenExit.vue'
+ import BreakoutRoomsEditor from '../BreakoutRoomsEditor/BreakoutRoomsEditor.vue'
+-import PlinthScreeningDialog from '../PlinthScreening/ScreeningDialog.vue'
+ import CalendarEventsDialog from '../CalendarEventsDialog.vue'
+ import ConversationIcon from '../ConversationIcon.vue'
+ import ExtendOneToOneDialog from '../ExtendOneToOneDialog.vue'
++import PlinthScreeningDialog from '../PlinthScreening/ScreeningDialog.vue'
+ import ThreadHeader from '../RightSidebar/Threads/ThreadHeader.vue'
+ import CallButton from './CallButton.vue'
+ import CallRecordingNotice from './CallRecordingNotice.vue'
+@@ -228,9 +228,9 @@ import { useActorStore } from '../../stores/actor.ts'
+ import { useChatExtrasStore } from '../../stores/chatExtras.ts'
+ import { useGroupwareStore } from '../../stores/groupware.ts'
+ import { useSidebarStore } from '../../stores/sidebar.ts'
+-import { getStatusMessage } from '../../utils/userStatus.ts'
+ // Plinth 0065
+ import { collapseMeetingButtons } from '../../utils/plinthMeetingButtons.js'
++import { getStatusMessage } from '../../utils/userStatus.ts'
+ 
+ const canStartConversations = getTalkConfig('local', 'conversations', 'can-create')
+ const supportConversationCreationAll = hasTalkFeature('local', 'conversation-creation-all')
+diff --git a/src/components/TopBar/TopBarMenu.vue b/src/components/TopBar/TopBarMenu.vue
+index 96c624b..89502a7 100644
+--- a/src/components/TopBar/TopBarMenu.vue
++++ b/src/components/TopBar/TopBarMenu.vue
+@@ -148,11 +148,11 @@ import IconCalendarBlankOutline from 'vue-material-design-icons/CalendarBlankOut
+ import IconCogOutline from 'vue-material-design-icons/CogOutline.vue'
+ import IconDotsCircle from 'vue-material-design-icons/DotsCircle.vue'
+ import IconDotsHorizontal from 'vue-material-design-icons/DotsHorizontal.vue'
+-import IconPlus from 'vue-material-design-icons/Plus.vue'
+ import IconFileOutline from 'vue-material-design-icons/FileOutline.vue'
+ import IconFullscreen from 'vue-material-design-icons/Fullscreen.vue'
+ import IconFullscreenExit from 'vue-material-design-icons/FullscreenExit.vue'
+ import IconMovieOpenOutline from 'vue-material-design-icons/MovieOpenOutline.vue'
++import IconPlus from 'vue-material-design-icons/Plus.vue'
+ import IconVideoOutline from 'vue-material-design-icons/VideoOutline.vue'
+ import IconFileDownload from '../../../img/material-icons/file-download.svg?raw'
+ import IconMicrophoneOffOutline from '../../../img/material-icons/microphone-off-outline.svg?raw'
+@@ -168,11 +168,11 @@ import {
+ 	hasTalkFeature,
+ 	showTalkFeatureHint,
+ } from '../../services/CapabilitiesManager.ts'
+-import { generateAbsoluteUrl } from '../../utils/handleUrl.ts'
+-import { callParticipantCollection } from '../../utils/webrtc/index.js'
+ // Plinth 0065
+ import { useGroupwareStore } from '../../stores/groupware.ts'
++import { generateAbsoluteUrl } from '../../utils/handleUrl.ts'
+ import { MEETING_ACTION_EVENT } from '../../utils/plinthMeetingButtons.js'
++import { callParticipantCollection } from '../../utils/webrtc/index.js'
+ 
+ export default {
+ 	name: 'TopBarMenu',
+@@ -213,6 +213,7 @@ export default {
+ 			type: Boolean,
+ 			default: false,
+ 		},
++
+ 		/**
+ 		 * Plinth 0065: the call top bar is too narrow for the meeting buttons, so they are offered here.
+ 		 */
+@@ -251,6 +252,7 @@ export default {
+ 		canScreenFilm() {
+ 			return this.isInCall && this.conversation.plinthScreeningBackend?.canStart === true
+ 		},
++
+ 		// Plinth 0065: same rule as the meeting buttons in CalendarEventsDialog (which re-checks on click).
+ 		canSetUpMeeting() {
+ 			return hasTalkFeature(this.token, 'schedule-meeting') && this.$store.getters.isModerator

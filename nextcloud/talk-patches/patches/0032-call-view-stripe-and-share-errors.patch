@@ -1,0 +1,184 @@
+diff --git a/src/components/CallView/CallView.vue b/src/components/CallView/CallView.vue
+index 114d183..9d0797b 100644
+--- a/src/components/CallView/CallView.vue
++++ b/src/components/CallView/CallView.vue
+@@ -116,6 +116,7 @@
+ 					:localMediaModel="localMediaModel"
+ 					:localCallParticipantModel="localCallParticipantModel"
+ 					:sharedDatas="sharedDatas"
++					:plinthMainPeerId="plinthMainPeerId"
+ 					v-bind="$attrs"
+ 					@selectVideo="handleSelectVideo"
+ 					@clickLocalVideo="handleClickLocalVideo" />
+@@ -322,6 +323,23 @@ export default {
+ 			return this.callViewStore.isGrid && !this.isSidebar
+ 		},
+ 
++		// Plinth 0032: the remote participant whose camera fills the main view. The stripe leaves them out
++		// instead of showing a grey name-only placeholder in their place. Mirrors the v-if chain of the
++		// promoted view; null when a screen or the local camera is in the main view.
++		plinthMainPeerId() {
++			if (this.devMode || this.isGrid || this.isSidebar || !this.callParticipantModels.length) {
++				return null
++			}
++			if (this.showSelectedVideo && this.selectedCallParticipantModel) {
++				return this.selectedVideoPeerId
++			}
++			if (this.showLocalVideo || this.showLocalScreen
++				|| ((this.showRemoteScreen || this.showSelectedScreen) && this.shownRemoteScreenCallParticipantModel)) {
++				return null
++			}
++			return this.promotedParticipantModel?.attributes.peerId ?? null
++		},
++
+ 		selectedVideoPeerId() {
+ 			return this.callViewStore.selectedVideoPeerId
+ 		},
+diff --git a/src/components/CallView/Grid/VideosGrid.vue b/src/components/CallView/Grid/VideosGrid.vue
+index b13fc0c..82d7df7 100644
+--- a/src/components/CallView/Grid/VideosGrid.vue
++++ b/src/components/CallView/Grid/VideosGrid.vue
+@@ -207,6 +207,12 @@ export default {
+ 	},
+ 
+ 	props: {
++		// Plinth 0032: peer shown in the main view, left out of the stripe
++		plinthMainPeerId: {
++			type: String,
++			default: null,
++		},
++
+ 		/**
+ 		 * Display the overflow of videos in separate pages;
+ 		 */
+@@ -333,7 +339,7 @@ export default {
+ 			if (this.devMode) {
+ 				return Array.from(Array(this.dummies).keys())
+ 			} else {
+-				return this.callParticipantModels
++				return this.callParticipantModels.filter((model) => !this.plinthHidesFromStripe(model))
+ 			}
+ 		},
+ 
+@@ -376,7 +382,8 @@ export default {
+ 			// without screen share, we don't want to duplicate videos if we were to show them in the stripe
+ 			// however, if a screen share is in progress, it means the video of the presenting user is not visible,
+ 			// so we can show it in the stripe
+-			return this.videos.length <= 1 && !this.screens.length
++			// Plinth 0032: count everyone, including the participant left out of the stripe
++			return (this.devMode ? this.videos.length : this.callParticipantModels.length) <= 1 && !this.screens.length
+ 		},
+ 
+ 		dpiFactor() {
+@@ -529,6 +536,10 @@ export default {
+ 		},
+ 
+ 		orderedVideos() {
++			return this.plinthOrderedVideosAll.filter((model) => !this.plinthHidesFromStripe(model))
++		},
++
++		plinthOrderedVideosAll() {
+ 			// Dynamic ordering is not possible for guests because
+ 			// participants store is not initialized
+ 			if (this.isGuestNonModerator || this.devMode) {
+@@ -663,6 +674,10 @@ export default {
+ 	},
+ 
+ 	methods: {
++		plinthHidesFromStripe(model) {
++			return !this.devMode && this.isStripe && !!this.plinthMainPeerId && model?.attributes?.peerId === this.plinthMainPeerId
++		},
++
+ 		t,
+ 		gridDebugInformation() {
+ 			console.info('Grid debug information', {
+diff --git a/src/components/TopBar/TopBarMediaControls.vue b/src/components/TopBar/TopBarMediaControls.vue
+index 89db3d9..041edbf 100644
+--- a/src/components/TopBar/TopBarMediaControls.vue
++++ b/src/components/TopBar/TopBarMediaControls.vue
+@@ -479,6 +479,8 @@ export default {
+ 					return
+ 				}
+ 
++				console.error('[Plinth] screen share failed:', err && err.name, err && err.message)
++
+ 				// Picker cancelled or sharing failed: drop the window opened for this share
+ 				if (this.pip.state.openedForShare) {
+ 					this.pip.close()
+@@ -491,8 +493,20 @@ export default {
+ 					case 'PERMISSION_DENIED':
+ 					case 'NotAllowedError':
+ 						break
++					// Plinth 0032: name the cause; the generic message gave people nothing to act on
++					case 'NotReadableError':
++					case 'NotFoundError':
++					case 'AbortError':
++						showMessage(t('spreed', 'Your browser could not capture the screen. On a Mac, allow the browser under System Settings → Privacy & Security → Screen & System Audio Recording, then restart the browser. On Linux, the browser needs the desktop\'s screen-sharing portal (PipeWire).'))
++						break
++					case 'InvalidStateError':
++						showMessage(t('spreed', 'The browser blocked screen sharing because the call window was not in focus. Click the share button again.'))
++						break
++					case 'NotSupportedError':
++						showMessage(t('spreed', 'This browser does not support screen sharing.'))
++						break
+ 					default:
+-						showMessage(t('spreed', 'An error occurred while starting screensharing.'))
++						showMessage(t('spreed', 'An error occurred while starting screensharing.') + (err.name ? ' (' + err.name + ')' : ''))
+ 						break
+ 				}
+ 			})
+diff --git a/src/stores/callView.ts b/src/stores/callView.ts
+index 8dad079..66f3840 100644
+--- a/src/stores/callView.ts
++++ b/src/stores/callView.ts
+@@ -34,6 +34,8 @@ type CallViewModePayload = {
+ 	isGrid?: boolean | null
+ 	isStripeOpen?: boolean | null
+ 	clearLast?: boolean
++	// Plinth 0032: false for temporary switches (screen share) that must not become the saved preference
++	persist?: boolean
+ }
+ 
+ export const useCallViewStore = defineStore('callView', {
+@@ -84,7 +86,11 @@ export const useCallViewStore = defineStore('callView', {
+ 			// Start every call with a clean selection, so a stale peer id
+ 			// from a previous call is not carried over
+ 			this.setSelectedVideoPeerId(null)
+-			const gridPreference = BrowserStorage.getItem(`callprefs-${conversation.token}-isgrid`)
++			// Plinth 0032: a share still running when the last call ended must not carry over
++			this.presentationStarted = false
++			// Plinth 0032: new key. The old one was overwritten with "speaker view" by every screen share,
++			// so it no longer says what anyone chose.
++			const gridPreference = BrowserStorage.getItem(`callprefs-${conversation.token}-isgrid2`)
+ 			const isGrid = gridPreference === null
+ 				// not defined yet, default to grid view for group/public calls, otherwise speaker view
+ 				? [CONVERSATION.TYPE.GROUP, CONVERSATION.TYPE.PUBLIC].includes(conversation.type)
+@@ -102,7 +108,7 @@ export const useCallViewStore = defineStore('callView', {
+ 		 * @param data.isStripeOpen true for visible striped mode, false for speaker view;
+ 		 * @param data.clearLast set false to not reset last temporary remembered state;
+ 		 */
+-		setCallViewMode({ token, isGrid = null, isStripeOpen = null, clearLast = true }: CallViewModePayload) {
++		setCallViewMode({ token, isGrid = null, isStripeOpen = null, clearLast = true, persist = true }: CallViewModePayload) {
+ 			if (clearLast) {
+ 				this.lastIsGrid = null
+ 				this.lastIsStripeOpen = null
+@@ -110,7 +116,9 @@ export const useCallViewStore = defineStore('callView', {
+ 
+ 			if (isGrid !== null && isGrid !== undefined) {
+ 				this.lastIsGrid = this.isGrid
+-				BrowserStorage.setItem(`callprefs-${token}-isgrid`, isGrid.toString())
++				if (persist) {
++					BrowserStorage.setItem(`callprefs-${token}-isgrid2`, isGrid.toString())
++				}
+ 				this.isGrid = isGrid
+ 
+ 				if (isGrid) {
+@@ -139,7 +147,7 @@ export const useCallViewStore = defineStore('callView', {
+ 			}
+ 			this.presentationStarted = true
+ 
+-			this.setCallViewMode({ token, isGrid: false, isStripeOpen: false, clearLast: false })
++			this.setCallViewMode({ token, isGrid: false, isStripeOpen: false, clearLast: false, persist: false })
+ 		},
+ 
+ 		/**

@@ -1,0 +1,121 @@
+diff --git a/lib/Controller/RecordingController.php b/lib/Controller/RecordingController.php
+index 3d90ab0..3435422 100644
+--- a/lib/Controller/RecordingController.php
++++ b/lib/Controller/RecordingController.php
+@@ -576,6 +576,12 @@ class RecordingController extends AEnvironmentAwareOCSController {
+ 		'token' => '[a-z0-9]{4,30}',
+ 	])]
+ 	public function shareToChat(int $fileId, int $timestamp): DataResponse {
++		// The archive is global, so only global admins may put a file from it into a chat.
++		$groupManager = \OC::$server->get(\OCP\IGroupManager::class);
++		if ($this->userId === null
++			|| !($groupManager->isAdmin($this->userId) || $groupManager->isInGroup($this->userId, 'proj-superadmin'))) {
++			return new DataResponse(['error' => 'admin_only'], Http::STATUS_FORBIDDEN);
++		}
+ 		try {
+ 			$this->recordingService->shareToChat(
+ 				$this->getRoom(),
+diff --git a/lib/Service/RecordingService.php b/lib/Service/RecordingService.php
+index aa9f253..d085db6 100644
+--- a/lib/Service/RecordingService.php
++++ b/lib/Service/RecordingService.php
+@@ -701,38 +701,61 @@ class RecordingService {
+ 	}
+ 
+ 	public function notifyStoredRecording(Room $room, Participant $participant, File $file): void {
+-		$attendee = $participant->getAttendee();
+-
+-		$notification = $this->notificationManager->createNotification();
++		foreach ($this->archiveNotificationRecipients($participant) as $uid) {
++			$notification = $this->notificationManager->createNotification();
+ 
+-		$notification
+-			->setApp('spreed')
+-			->setDateTime($this->timeFactory->getDateTime())
+-			->setObject('recording', $room->getToken())
+-			->setUser($attendee->getActorId())
+-			->setSubject('record_file_stored', [
+-				'objectId' => $file->getId(),
+-			]);
+-		$this->notificationManager->notify($notification);
++			$notification
++				->setApp('spreed')
++				->setDateTime($this->timeFactory->getDateTime())
++				->setObject('recording', $room->getToken())
++				->setUser($uid)
++				->setSubject('record_file_stored', [
++					'objectId' => $file->getId(),
++				]);
++			$this->notificationManager->notify($notification);
++		}
+ 	}
+ 
+ 	/**
+ 	 * @param 'transcript'|'summary' $aiType
+ 	 */
+ 	public function notifyStoredTranscript(Room $room, Participant $participant, File $file, string $aiType): void {
+-		$attendee = $participant->getAttendee();
++		foreach ($this->archiveNotificationRecipients($participant) as $uid) {
++			$notification = $this->notificationManager->createNotification();
+ 
+-		$notification = $this->notificationManager->createNotification();
++			$notification
++				->setApp('spreed')
++				->setDateTime($this->timeFactory->getDateTime())
++				->setObject('recording', $room->getToken())
++				->setUser($uid)
++				->setSubject($aiType === 'transcript' ? 'transcript_file_stored' : 'summary_file_stored', [
++					'objectId' => $file->getId(),
++				]);
++			$this->notificationManager->notify($notification);
++		}
++	}
+ 
+-		$notification
+-			->setApp('spreed')
+-			->setDateTime($this->timeFactory->getDateTime())
+-			->setObject('recording', $room->getToken())
+-			->setUser($attendee->getActorId())
+-			->setSubject($aiType === 'transcript' ? 'transcript_file_stored' : 'summary_file_stored', [
+-				'objectId' => $file->getId(),
+-			]);
+-		$this->notificationManager->notify($notification);
++	/**
++	 * Only global admins can open the archive, so a recording started by anyone else (a project
++	 * chair via automatic recording) is announced to the proj-superadmin members instead; the
++	 * Notifier would silently drop it for the chair.
++	 *
++	 * @return list<string>
++	 */
++	private function archiveNotificationRecipients(Participant $participant): array {
++		$initiator = $participant->getAttendee()->getActorId();
++		$groupManager = \OCP\Server::get(\OCP\IGroupManager::class);
++		if ($groupManager->isAdmin($initiator) || $groupManager->isInGroup($initiator, 'proj-superadmin')) {
++			return [$initiator];
++		}
++		$group = $groupManager->get('proj-superadmin');
++		$recipients = [];
++		foreach ($group === null ? [] : $group->getUsers() as $user) {
++			if ($user->isEnabled()) {
++				$recipients[] = $user->getUID();
++			}
++		}
++		return $recipients;
+ 	}
+ 
+ 	public function notificationDismiss(Room $room, Participant $participant, int $timestamp, ?string $notificationSubject): void {
+@@ -763,10 +786,12 @@ class RecordingService {
+ 
+ 	public function shareToChat(Room $room, Participant $participant, int $fileId, int $timestamp): void {
+ 		try {
+-			$userFolder = $this->rootFolder->getUserFolder($this->getArchiveOwner());
+-			$files = $userFolder->getById($fileId);
++			$files = $this->getArchiveFolder()->getById($fileId);
+ 			/** @var \OCP\Files\File $file */
+ 			$file = array_shift($files);
++			if (!$file instanceof File) {
++				throw new InvalidArgumentException('file');
++			}
+ 		} catch (\Throwable) {
+ 			throw new InvalidArgumentException('file');
+ 		}

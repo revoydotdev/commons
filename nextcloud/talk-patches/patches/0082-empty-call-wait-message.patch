@@ -1,0 +1,37 @@
+diff --git a/src/components/CallView/shared/EmptyCallView.vue b/src/components/CallView/shared/EmptyCallView.vue
+index da6dac4..25ad77f 100644
+--- a/src/components/CallView/shared/EmptyCallView.vue
++++ b/src/components/CallView/shared/EmptyCallView.vue
+@@ -140,7 +140,13 @@ export default {
+ 				// Rendered via Vue text interpolation - avoid double escaping to correctly render special characters
+ 				return t('spreed', 'Waiting for {user} to join the call', { user: this.conversation.displayName }, { escape: false })
+ 			}
+-			return t('spreed', 'Waiting for others to join the call …')
++			// Plinth 0082: plainer wording, for members and guests alike
++			return t('spreed', 'Please wait for others to join')
++		},
++
++		// Plinth 0082: a guest is there to attend, so the empty call shows only the wait message, no invite prompt
++		plinthIsGuest() {
++			return this.conversation?.participantType === PARTICIPANT.TYPE.GUEST
+ 		},
+ 
+ 		message() {
+@@ -148,7 +154,7 @@ export default {
+ 				return ''
+ 			}
+ 
+-			if (this.isPasswordRequestConversation || this.isFileConversation) {
++			if (this.isPasswordRequestConversation || this.isFileConversation || this.plinthIsGuest) {
+ 				return ''
+ 			}
+ 
+@@ -176,7 +182,7 @@ export default {
+ 		},
+ 
+ 		showLink() {
+-			return this.isPublicConversation && !this.isPasswordRequestConversation && !this.isFileConversation
++			return this.isPublicConversation && !this.isPasswordRequestConversation && !this.isFileConversation && !this.plinthIsGuest
+ 		},
+ 	},
+ 

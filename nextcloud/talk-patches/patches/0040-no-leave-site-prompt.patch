@@ -1,0 +1,87 @@
+diff --git a/src/App.vue b/src/App.vue
+index a440fb6..5f97f7a 100644
+--- a/src/App.vue
++++ b/src/App.vue
+@@ -425,11 +425,9 @@ export default {
+ 		},
+ 
+ 		preventUnload(event) {
+-			if ((!this.warnLeaving && !this.isSendingMessages) || this.isVoiceRoom(this.token)) {
+-				return
+-			}
+-
+-			event.preventDefault()
++			// Plinth 0040: never ask "Leave site?". On reload, Chromium blocks the page until the
++			// prompt is answered, and Vivaldi 8.3 never showed it: the whole browser froze for good
++			// (2026-12-01). Leaving a call by reloading or closing the tab is not worth that risk.
+ 		},
+ 
+ 		async fetchSingleConversation(token) {
+diff --git a/src/FilesSidebarTabApp.vue b/src/FilesSidebarTabApp.vue
+index 9a36ec4..1e3d87f 100644
+--- a/src/FilesSidebarTabApp.vue
++++ b/src/FilesSidebarTabApp.vue
+@@ -206,11 +206,7 @@ export default {
+ 		},
+ 
+ 		preventUnload(event) {
+-			if (!this.warnLeaving) {
+-				return
+-			}
+-
+-			event.preventDefault()
++			// Plinth 0040: never ask "Leave site?". Vivaldi 8.3 froze for good on that prompt (2026-12-01).
+ 		},
+ 
+ 		/**
+diff --git a/src/FloatingCallOverlay.vue b/src/FloatingCallOverlay.vue
+index 8638512..382d9d6 100644
+--- a/src/FloatingCallOverlay.vue
++++ b/src/FloatingCallOverlay.vue
+@@ -148,11 +148,7 @@ function updateOverlayBounds() {
+  * @param event
+  */
+ function preventUnload(event: Event) {
+-	if (!warnLeaving.value) {
+-		return
+-	}
+-
+-	event.preventDefault()
++	// Plinth 0040: never ask "Leave site?". Vivaldi 8.3 froze for good on that prompt (2026-12-01).
+ }
+ 
+ /**
+diff --git a/src/PublicShareSidebar.vue b/src/PublicShareSidebar.vue
+index ba157a4..9c4bcec 100644
+--- a/src/PublicShareSidebar.vue
++++ b/src/PublicShareSidebar.vue
+@@ -165,11 +165,7 @@ export default {
+ 	methods: {
+ 		t,
+ 		preventUnload(event) {
+-			if (!this.warnLeaving) {
+-				return
+-			}
+-
+-			event.preventDefault()
++			// Plinth 0040: never ask "Leave site?". Vivaldi 8.3 froze for good on that prompt (2026-12-01).
+ 		},
+ 
+ 		async joinConversation() {
+diff --git a/src/views/FilesSidebarCallView.vue b/src/views/FilesSidebarCallView.vue
+index a150b4f..3349cd0 100644
+--- a/src/views/FilesSidebarCallView.vue
++++ b/src/views/FilesSidebarCallView.vue
+@@ -30,11 +30,7 @@ onBeforeUnmount(() => {
+  * @param event
+  */
+ function preventUnload(event: BeforeUnloadEvent) {
+-	if (isLeavingAfterSessionIssue.value) {
+-		return
+-	}
+-
+-	event.preventDefault()
++	// Plinth 0040: never ask "Leave site?". Vivaldi 8.3 froze for good on that prompt (2026-12-01).
+ }
+ 
+ /**

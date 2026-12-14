@@ -1,0 +1,20 @@
+diff --git a/src/components/MediaSettings/MediaSettings.vue b/src/components/MediaSettings/MediaSettings.vue
+index 441a85c..b0748b8 100644
+--- a/src/components/MediaSettings/MediaSettings.vue
++++ b/src/components/MediaSettings/MediaSettings.vue
+@@ -31,13 +31,13 @@
+ 				</p>
+ 				<template v-if="isRecordingConsentRequired">
+ 					<p>
+-						{{ t('spreed', 'The recording might include your voice, video from camera, and screen share. Your consent is required before joining the call.') }}
++						{{ t('spreed', 'We’re recording the audio so our members can listen later. Please tell us if you’d prefer to turn it off, or suspend at certain moments, or edit out portions later — all of which are fine! When transcription is enabled for this group, a transcript may also be created.') }}
+ 					</p>
+ 					<NcCheckboxRadioSwitch
+ 						class="checkbox--warning"
+ 						:modelValue="recordingConsentGiven"
+ 						@update:modelValue="setRecordingConsentGiven">
+-						{{ t('spreed', 'Give consent to the recording of this call') }}
++						{{ t('spreed', 'I accept and want to join the call') }}
+ 					</NcCheckboxRadioSwitch>
+ 				</template>
+ 			</NcNoteCard>

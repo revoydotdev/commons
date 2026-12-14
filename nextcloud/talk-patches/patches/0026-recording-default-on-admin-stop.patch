@@ -1,0 +1,107 @@
+diff --git a/lib/Controller/RecordingController.php b/lib/Controller/RecordingController.php
+index 5beaf4c..7637b3b 100644
+--- a/lib/Controller/RecordingController.php
++++ b/lib/Controller/RecordingController.php
+@@ -360,11 +360,10 @@ class RecordingController extends AEnvironmentAwareOCSController {
+ 		'token' => '[a-z0-9]{4,30}',
+ 	])]
+ 	public function start(int $status): DataResponse {
+-		$settings = json_decode(\OC::$server->get(\OCP\IConfig::class)->getAppValue('projecthub', 'recording.room.' . $this->room->getToken(), ''), true);
+ 		if ($this->userId === null
+ 			|| !\OC::$server->get(\OCP\IGroupManager::class)->isInGroup($this->userId, 'proj-superadmin')
+-			|| !is_array($settings)
+-			|| ($settings['record'] ?? false) !== true
++			// Plinth 0026: on by default; off only where a global admin turned it off
++			|| !RecordingService::plinthRecordingOn(\OC::$server->get(\OCP\IConfig::class), $this->room)
+ 			// Plinth 0025: notice-based (Zoom-style); every participant is told when recording starts or
+ 			// stops (patch 0019 notice), so per-room pre-join consent is no longer required.
+ 			|| $status !== Room::RECORDING_AUDIO) {
+@@ -395,6 +394,11 @@ class RecordingController extends AEnvironmentAwareOCSController {
+ 		'token' => '[a-z0-9]{4,30}',
+ 	])]
+ 	public function stop(): DataResponse {
++		// Plinth 0026: recording is on by default and only global admins may switch it off.
++		if ($this->userId === null
++			|| !\OC::$server->get(\OCP\IGroupManager::class)->isInGroup($this->userId, 'proj-superadmin')) {
++			return new DataResponse(['error' => 'admin_only'], Http::STATUS_BAD_REQUEST);
++		}
+ 		try {
+ 			$this->recordingService->stop($this->room, $this->participant);
+ 		} catch (InvalidArgumentException $e) {
+diff --git a/lib/Recording/AutoRecordingListener.php b/lib/Recording/AutoRecordingListener.php
+index 27fc43c..b040f4b 100644
+--- a/lib/Recording/AutoRecordingListener.php
++++ b/lib/Recording/AutoRecordingListener.php
+@@ -41,10 +41,9 @@ class AutoRecordingListener implements IEventListener {
+ 		}
+ 
+ 		$room = $event->getRoom();
+-		$settings = json_decode($this->config->getAppValue('projecthub', 'recording.room.' . $room->getToken(), ''), true);
+-		if (!is_array($settings)
+-			// Plinth 0025: notice-based recording, no pre-join consent requirement
+-			|| ($settings['record'] ?? false) !== true) {
++		// Plinth 0025: notice-based recording, no pre-join consent requirement.
++		// Plinth 0026: on by default; off only where a global admin turned it off.
++		if (!\OCA\Talk\Service\RecordingService::plinthRecordingOn($this->config, $room)) {
+ 			return;
+ 		}
+ 		if (!in_array($room->getCallRecording(), [Room::RECORDING_NONE, Room::RECORDING_FAILED], true)) {
+diff --git a/lib/Service/RecordingService.php b/lib/Service/RecordingService.php
+index d085db6..222727a 100644
+--- a/lib/Service/RecordingService.php
++++ b/lib/Service/RecordingService.php
+@@ -50,6 +50,19 @@ use Psr\Log\LoggerInterface;
+ 
+ class RecordingService {
+ 	public const CONSENT_REQUIRED_NO = 0;
++
++	/**
++	 * Plinth 0026: should calls in this room be recorded? Recording is on by default in every group,
++	 * project and event room; it is off only when ProjectHub's `recording.room.<token>` says
++	 * `"record": false`, which only global admins can set. One-to-one and note-to-self rooms never record.
++	 */
++	public static function plinthRecordingOn(\OCP\IConfig $config, Room $room): bool {
++		if (!in_array($room->getType(), [Room::TYPE_GROUP, Room::TYPE_PUBLIC], true)) {
++			return false;
++		}
++		$settings = json_decode($config->getAppValue('projecthub', 'recording.room.' . $room->getToken(), ''), true);
++		return !is_array($settings) || ($settings['record'] ?? true) !== false;
++	}
+ 	public const CONSENT_REQUIRED_YES = 1;
+ 	public const CONSENT_REQUIRED_OPTIONAL = 2;
+ 
+diff --git a/src/components/TopBar/RecordingButton.vue b/src/components/TopBar/RecordingButton.vue
+index 1b27dcd..a894bc9 100644
+--- a/src/components/TopBar/RecordingButton.vue
++++ b/src/components/TopBar/RecordingButton.vue
+@@ -28,6 +28,8 @@ const open = ref(false)
+ const busy = ref(false)
+ const record = ref(false)
+ const transcribe = ref(false)
++// Plinth 0026: recording is on by default; only global admins may turn it off.
++const canTurnOff = ref(false)
+ // Server-side prerequisites ProjectHub reports (archive, consent, transcription); null when fine.
+ const problem = ref<string | null>(null)
+ const transcribeProblem = ref<string | null>(null)
+@@ -40,6 +42,7 @@ async function load() {
+ 	try {
+ 		const { data } = await axios.get(api(), { params: { token: props.token } })
+ 		canManage.value = data?.canManage === true
++		canTurnOff.value = data?.canTurnOff === true
+ 		record.value = data?.record === true
+ 		transcribe.value = data?.transcribe === true
+ 		problem.value = typeof data?.problem === 'string' ? data.problem : null
+@@ -105,9 +108,12 @@ watch(transcribe, (enabled) => {
+ 			size="small"
+ 			closeOnClickOutside>
+ 			<div class="recording-pane">
+-				<NcCheckboxRadioSwitch v-model="record">
++				<NcCheckboxRadioSwitch v-model="record" :disabled="record && !canTurnOff">
+ 					{{ t('spreed', 'Automatically record') }}
+ 				</NcCheckboxRadioSwitch>
++				<p v-if="record && !canTurnOff" class="recording-help">
++					{{ t('spreed', 'Recording is on for every group. Only global admins can turn it off.') }}
++				</p>
+ 				<NcCheckboxRadioSwitch v-model="transcribe">
+ 					{{ t('spreed', 'Automatically transcribe') }}
+ 				</NcCheckboxRadioSwitch>

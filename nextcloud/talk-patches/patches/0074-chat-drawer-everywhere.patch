@@ -1,0 +1,257 @@
+diff --git a/src/components/ChatView.vue b/src/components/ChatView.vue
+index 3f24cd9..81859b7 100644
+--- a/src/components/ChatView.vue
++++ b/src/components/ChatView.vue
+@@ -25,9 +25,10 @@
+ 			</TransitionWrapper>
+ 
+ 			<ThreadHeader v-if="isSidebar && threadId" standalone />
+-			<!-- Plinth 0071: people toggle with count; the drawer holds chat search and the participants list -->
++			<!-- Plinth 0071: people toggle with count; the drawer holds chat search and the participants list.
++				Exactly one drawer: this one in the main chat, or the sidebar chat when a call or project chat has it. -->
+ 			<ChatParticipantsDrawer
+-				v-if="isSidebar && !threadId"
++				v-if="showChatDrawer"
+ 				:token="token"
+ 				:canSearch="participantsCanSearch"
+ 				:canAdd="participantsCanAdd" />
+@@ -95,6 +96,7 @@ import { useActorStore } from '../stores/actor.ts'
+ import { useChatExtrasStore } from '../stores/chatExtras.ts'
+ import { useSettingsStore } from '../stores/settings.ts'
+ import { useUploadStore } from '../stores/upload.ts'
++import { chatDrawerVisible } from '../utils/chatDrawer.js'
+ 
+ export default {
+ 
+@@ -138,6 +140,12 @@ export default {
+ 			type: Boolean,
+ 			default: false,
+ 		},
++
++		// Plinth 0074: true when the sidebar already shows the chat (in a call or project room)
++		sidebarChatShown: {
++			type: Boolean,
++			default: false,
++		},
+ 	},
+ 
+ 	setup(props) {
+@@ -161,6 +169,15 @@ export default {
+ 	},
+ 
+ 	computed: {
++		// Plinth 0074: the drawer shows where chat is shown, and never in a thread
++		showChatDrawer() {
++			return chatDrawerVisible({
++				isSidebar: this.isSidebar,
++				threadId: this.threadId,
++				sidebarChatShown: this.sidebarChatShown,
++			})
++		},
++
+ 		isGuest() {
+ 			return this.actorStore.isActorGuest
+ 		},
+diff --git a/src/components/RightSidebar/RightSidebar.vue b/src/components/RightSidebar/RightSidebar.vue
+index 80d6701..d824e63 100644
+--- a/src/components/RightSidebar/RightSidebar.vue
++++ b/src/components/RightSidebar/RightSidebar.vue
+@@ -39,17 +39,7 @@
+ 			<!-- Plinth 0054: no Turn off Waiting Room / Import email participants strip; the Waiting Room switch is in Settings → Meeting. -->
+ 		</template>
+ 		<NcAppSidebarTab
+-			v-if="contentState === 'search'"
+-			id="search-messages"
+-			key="search-messages"
+-			:order="0"
+-			:name="t('spreed', 'Search messages')">
+-			<SearchMessagesTab
+-				:isActive="activeTab === 'search-messages'"
+-				@close="handleUpdateState('default')" />
+-		</NcAppSidebarTab>
+-		<NcAppSidebarTab
+-			v-else-if="contentState === 'threads'"
++			v-if="contentState === 'threads'"
+ 			id="threads"
+ 			key="threads"
+ 			:order="0"
+@@ -69,23 +59,10 @@
+ 				<ChatView
+ 					:isVisible="opened"
+ 					isSidebar
++					sidebarChatShown
+ 					:participantsCanSearch="canSearchParticipants"
+ 					:participantsCanAdd="canAddParticipants" />
+ 			</NcAppSidebarTab>
+-			<NcAppSidebarTab
+-				v-if="showParticipantsTab && !chatTabShown"
+-				id="participants"
+-				key="participants"
+-				ref="participantsTab"
+-				:order="2"
+-				:name="participantsText">
+-				<template #icon>
+-					<IconAccountMultipleOutline :size="20" />
+-				</template>
+-				<ParticipantsTab
+-					:canSearch="canSearchParticipants"
+-					:canAdd="canAddParticipants" />
+-			</NcAppSidebarTab>
+ 			<NcAppSidebarTab
+ 				v-if="showBreakoutRoomsTab"
+ 				id="breakout-rooms"
+@@ -152,11 +129,9 @@ import NcAppSidebar from '@nextcloud/vue/components/NcAppSidebar'
+ import NcAppSidebarTab from '@nextcloud/vue/components/NcAppSidebarTab'
+ import NcButton from '@nextcloud/vue/components/NcButton'
+ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+-import IconAccountMultipleOutline from 'vue-material-design-icons/AccountMultipleOutline.vue'
+ import IconCogOutline from 'vue-material-design-icons/CogOutline.vue'
+ import IconDotsCircle from 'vue-material-design-icons/DotsCircle.vue'
+ import IconInformationOutline from 'vue-material-design-icons/InformationOutline.vue'
+-import IconMagnify from 'vue-material-design-icons/Magnify.vue'
+ import IconMessageOutline from 'vue-material-design-icons/MessageOutline.vue'
+ import IconMessageTextOutline from 'vue-material-design-icons/MessageTextOutline.vue'
+ import ChatView from '../ChatView.vue'
+@@ -166,9 +141,7 @@ import SidebarResizeHandle from '../SidebarResizeHandle.vue'
+ import BreakoutRoomsTab from './BreakoutRooms/BreakoutRoomsTab.vue'
+ import InternalSignalingHint from './InternalSignalingHint.vue'
+ import LobbyStatus from './LobbyStatus.vue'
+-import ParticipantsTab from './Participants/ParticipantsTab.vue'
+ import RightSidebarContent from './RightSidebarContent.vue'
+-import SearchMessagesTab from './SearchMessages/SearchMessagesTab.vue'
+ import SharedItemsTab from './SharedItems/SharedItemsTab.vue'
+ import SipSettings from './SipSettings.vue'
+ import ThreadsTab from './Threads/ThreadsTab.vue'
+@@ -180,6 +153,7 @@ import { CONVERSATION, PARTICIPANT, WEBINAR } from '../../constants.ts'
+ import { getTalkConfig, hasTalkFeature } from '../../services/CapabilitiesManager.ts'
+ import { useActorStore } from '../../stores/actor.ts'
+ import { useSidebarStore } from '../../stores/sidebar.ts'
++import { requestChatDrawerOpen } from '../../utils/chatDrawer.js'
+ import { clampSidebarWidth, resolveSidebarWidth } from '../../utils/sidebarWidth.js'
+ 
+ const canStartConversations = getTalkConfig('local', 'conversations', 'can-create')
+@@ -198,15 +172,12 @@ export default {
+ 		NcAppSidebarTab,
+ 		NcButton,
+ 		NcIconSvgWrapper,
+-		ParticipantsTab,
+ 		RightSidebarContent,
+-		SearchMessagesTab,
+ 		SetGuestUsername,
+ 		SharedItemsTab,
+ 		ThreadsTab,
+ 		SipSettings,
+ 		// Icons
+-		IconAccountMultipleOutline,
+ 		IconCogOutline,
+ 		IconDotsCircle,
+ 		IconInformationOutline,
+@@ -444,12 +415,13 @@ export default {
+ 	},
+ 
+ 	watch: {
+-		// Plinth 0071: the Participants tab is gone wherever Chat is, so fall back to Chat
++		// Plinth 0074: there is no Participants or Search tab; those requests open the chat drawer
+ 		activeTab: {
+ 			immediate: true,
+ 			handler(tab) {
+-				if (tab === 'participants' && this.chatTabShown) {
+-					this.activeTab = 'chat'
++				if (tab === 'participants' || tab === 'search-messages') {
++					requestChatDrawerOpen(window.localStorage)
++					this.activeTab = this.chatTabShown ? 'chat' : 'shared-items'
+ 				}
+ 			},
+ 		},
+@@ -468,7 +440,7 @@ export default {
+ 			if (this.isInCall || this.chatInSidebar) {
+ 				this.activeTab = 'chat'
+ 			} else {
+-				this.activeTab = 'participants'
++				this.activeTab = 'shared-items'
+ 			}
+ 		},
+ 
+@@ -493,7 +465,7 @@ export default {
+ 				if (value) {
+ 					this.activeTab = 'chat'
+ 				} else if (this.activeTab === 'chat' && !this.isInCall) {
+-					this.activeTab = this.isOneToOne ? 'shared-items' : 'participants'
++					this.activeTab = 'shared-items'
+ 				}
+ 			},
+ 		},
+@@ -542,7 +514,7 @@ export default {
+ 
+ 			// In other case switch to other tabs
+ 			if (!this.isOneToOne) {
+-				this.activeTab = 'participants'
++				this.activeTab = 'shared-items'
+ 			}
+ 		},
+ 
+@@ -623,12 +595,14 @@ export default {
+ 		},
+ 
+ 		handleUpdateState(value) {
++			// Plinth 0074: message search lives in the chat drawer, not a sidebar tab
++			if (value === 'search') {
++				requestChatDrawerOpen(window.localStorage)
++				return
++			}
+ 			this.contentState = value
+ 			// FIXME upstream: NcAppSidebar should emit update:active
+-			if (value === 'search') {
+-				this.previousActiveTab = this.activeTab
+-				this.activeTab = 'search-messages'
+-			} else if (value === 'threads') {
++			if (value === 'threads') {
+ 				this.previousActiveTab = this.activeTab
+ 				this.activeTab = 'threads'
+ 			} else {
+diff --git a/src/views/MainView.vue b/src/views/MainView.vue
+index 00010ba..e270e56 100644
+--- a/src/views/MainView.vue
++++ b/src/views/MainView.vue
+@@ -27,8 +27,8 @@ import { useIsInCall } from '../composables/useIsInCall.js'
+ import { useJoinCall } from '../composables/useJoinCall.ts'
+ import { watchJoinedConversation } from '../composables/useJoinedConversation.ts'
+ import { useProjectRoom } from '../composables/useProjectRoom.js'
+-import { CALL, CONVERSATION } from '../constants.ts'
+-import { getTalkConfig } from '../services/CapabilitiesManager.ts'
++import { CALL, CONVERSATION, PARTICIPANT } from '../constants.ts'
++import { getTalkConfig, hasTalkFeature } from '../services/CapabilitiesManager.ts'
+ import { useActorStore } from '../stores/actor.ts'
+ import { useSettingsStore } from '../stores/settings.ts'
+ import { isConversationPhoneRoom } from '../utils/conversation.ts'
+@@ -43,6 +43,21 @@ const isProjectRoom = useProjectRoom()
+ const isMobile = useIsMobile()
+ // Plinth: in a project room the chat lives in the right sidebar (desktop only)
+ const chatInSidebar = computed(() => isProjectRoom.value && !isMobile.value)
++// Plinth 0074: the main chat's participants drawer uses the same rules as the sidebar's chat drawer
++const participantsCanSearch = computed(() => {
++	const conversation = store.getters.conversation(props.token)
++	if (!conversation) {
++		return false
++	}
++	return conversation.type === CONVERSATION.TYPE.GROUP
++		|| (conversation.type === CONVERSATION.TYPE.PUBLIC && conversation.objectType !== CONVERSATION.OBJECT_TYPE.VIDEO_VERIFICATION)
++		|| (conversation.type === CONVERSATION.TYPE.ONE_TO_ONE && getTalkConfig('local', 'conversations', 'can-create') && hasTalkFeature('local', 'conversation-creation-all'))
++})
++const participantsCanAdd = computed(() => {
++	const conversation = store.getters.conversation(props.token)
++	const canFullModerate = conversation?.participantType === PARTICIPANT.TYPE.OWNER || conversation?.participantType === PARTICIPANT.TYPE.MODERATOR
++	return canFullModerate && participantsCanSearch.value
++})
+ // Plinth: the project stage must reflect the room's call state, not only whether this user has joined
+ const roomHasCall = computed(() => Boolean(store.getters.conversation(props.token)?.hasCall))
+ const { joinCall } = useJoinCall()
+@@ -166,7 +181,7 @@ function handleDirectCall(routeToken: string) {
+ 					<IconVideoOutline />
+ 				</template>
+ 			</NcEmptyContent>
+-			<ChatView v-else />
++			<ChatView v-else :participantsCanSearch="participantsCanSearch" :participantsCanAdd="participantsCanAdd" />
+ 			<PollViewer />
+ 			<CallFailedDialog v-if="connectionFailed" :token="token" />
+ 		</template>

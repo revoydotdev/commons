@@ -1,0 +1,39 @@
+# NOTICE
+
+**Plinth** — self-hosted, open-source member-network platform
+
+Copyright (C) 2026 SL Revoy and Plinth contributors
+
+Plinth is licensed under the **GNU Affero General Public License, version 3
+or (at your option) any later version** (`AGPL-3.0-or-later`). The complete
+license text and the standard project notice are in [`LICENSE`](LICENSE).
+SPDX license expression: `AGPL-3.0-or-later`.
+
+If you run a modified version of Plinth to provide a network service, section
+13 of the GNU Affero General Public License requires you to offer users of that
+service the Corresponding Source of the version you are running.
+
+ProjectHub, the Nextcloud app developed in `nextcloud/projecthub/`, is part of
+Plinth and is licensed under the same terms as the rest of the project unless
+a file explicitly states otherwise.
+
+## Third-party components and marks
+
+- **Nunito** is a font family distributed under the SIL Open Font License 1.1
+  (`OFL-1.1`). Its license text and asset provenance are recorded in
+  [`ASSETS.md`](ASSETS.md). The font is not sold separately and remains under
+  its own license.
+- **NocoDB**, **Nextcloud**, **Stalwart**, **Lemmy**, **Authelia**, and
+  **lldap** are independent upstream projects. Plinth integrates with them
+  through plugins and SSO bridges; Plinth does not bundle or relicense those
+  products. Their names and marks belong to their respective owners, and
+  references to them do not imply endorsement.
+- Any other third-party dependency, font, icon, or binary must be recorded in
+  [`ASSETS.md`](ASSETS.md) or the dependency's own license/notice metadata.
+
+## Preservation
+
+When redistributing Plinth or a derivative work, retain this `NOTICE` and the
+[`LICENSE`](LICENSE) file with the distribution. The [`TRADEMARKS.md`](TRADEMARKS.md)
+policy governs use of the Plinth name and marks and is not part of the AGPL
+license grant.

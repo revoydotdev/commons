@@ -1,0 +1,46 @@
+diff --git a/src/components/RightSidebar/Participants/ParticipantsTab.vue b/src/components/RightSidebar/Participants/ParticipantsTab.vue
+index 176f33b..0092272 100644
+--- a/src/components/RightSidebar/Participants/ParticipantsTab.vue
++++ b/src/components/RightSidebar/Participants/ParticipantsTab.vue
+@@ -122,8 +122,11 @@
+ import { useSidebarStore } from '../../../stores/sidebar.ts'
+ import CancelableRequest from '../../../utils/CancelableRequest.ts'
+ import { filterSidebarParticipants } from '../../../utils/projectTierVisibility.js'
+-import { isDepartedPublicMember } from '../../../utils/departedParticipants.js'
++
++// Plinth 0059: hidden from the participant list (proj-superadmin until it is retired)
++const GLOBAL_ADMIN_GROUPS = ['proj-admin', 'proj-superadmin']
+ import { useActorStore } from '../../../stores/actor.ts'
++import { isDepartedPublicMember } from '../../../utils/departedParticipants.js'
+ 
+ const isFederationEnabled = getTalkConfig('local', 'federation', 'enabled')
+ 
+@@ -209,6 +212,8 @@
+ 				.filter((participant) => !(participant.actorType === ATTENDEE.ACTOR_TYPE.GUESTS && !participant.sessionIds?.length && !participant.inCall))
+ 				// Plinth 0048: in a public room a member is listed only while connected or in the call (not in group rooms)
+ 				.filter((participant) => !isDepartedPublicMember(this.$store.getters.conversation(this.token), participant, this.actorStore))
++				// Plinth 0059: the global-admin groups are attached to every group's chat; they are plumbing, not people
++				.filter((participant) => !(participant.actorType === ATTENDEE.ACTOR_TYPE.GROUPS && GLOBAL_ADMIN_GROUPS.includes(participant.actorId)))
+ 			return filterSidebarParticipants(this.$store.getters.conversation(this.token), list)
+ 		},
+ 
+diff --git a/src/components/RightSidebar/RightSidebar.vue b/src/components/RightSidebar/RightSidebar.vue
+index 98eacfc..11b00c0 100644
+--- a/src/components/RightSidebar/RightSidebar.vue
++++ b/src/components/RightSidebar/RightSidebar.vue
+@@ -373,8 +373,13 @@
+ 		},
+ 
+ 		participantsText() {
+-			const participants = this.$store.getters.participantsList(this.token)
+-			return t('spreed', 'Participants ({count})', { count: participants.length })
++			// Plinth 0059: the number is the people in the call right now (none: no number).
++			const inCall = this.$store.getters.participantsList(this.token)
++				.filter((participant) => participant.inCall && participant.inCall !== PARTICIPANT.CALL_FLAG.DISCONNECTED)
++				.length
++			return inCall > 0
++				? t('spreed', 'Participants ({count})', { count: inCall })
++				: t('spreed', 'Participants')
+ 		},
+ 
+ 		breakoutRoomsConfigured() {

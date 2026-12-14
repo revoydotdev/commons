@@ -1,0 +1,401 @@
+diff --git a/lib/AppInfo/Application.php b/lib/AppInfo/Application.php
+index 07722ef..53e5148 100644
+--- a/lib/AppInfo/Application.php
++++ b/lib/AppInfo/Application.php
+@@ -115,6 +115,7 @@
+ use OCA\Talk\PublicShareAuth\Listener as PublicShareAuthListener;
+ use OCA\Talk\PublicShareAuth\TemplateLoader as PublicShareAuthTemplateLoader;
+ use OCA\Talk\Recording\Listener as RecordingListener;
++use OCA\Talk\Recording\AutoRecordingListener;
+ use OCA\Talk\Search\ConversationSearch;
+ use OCA\Talk\Search\CurrentMessageSearch;
+ use OCA\Talk\Search\MessageSearch;
+@@ -302,6 +303,7 @@
+ 		$context->registerEventListener(CallEndedForEveryoneEvent::class, StatusListener::class);
+ 
+ 		// Recording listeners
++		$context->registerEventListener(CallStartedEvent::class, AutoRecordingListener::class, 50);
+ 		$context->registerEventListener(RoomDeletedEvent::class, RecordingListener::class);
+ 		$context->registerEventListener(CallEndedEvent::class, RecordingListener::class);
+ 		$context->registerEventListener(CallEndedForEveryoneEvent::class, RecordingListener::class);
+diff --git a/lib/Controller/RecordingController.php b/lib/Controller/RecordingController.php
+index defb4d5..3d90ab0 100644
+--- a/lib/Controller/RecordingController.php
++++ b/lib/Controller/RecordingController.php
+@@ -360,6 +360,15 @@
+ 		'token' => '[a-z0-9]{4,30}',
+ 	])]
+ 	public function start(int $status): DataResponse {
++		$settings = json_decode(\OC::$server->get(\OCP\IConfig::class)->getAppValue('projecthub', 'recording.room.' . $this->room->getToken(), ''), true);
++		if ($this->userId === null
++			|| !\OC::$server->get(\OCP\IGroupManager::class)->isInGroup($this->userId, 'proj-superadmin')
++			|| !is_array($settings)
++			|| ($settings['record'] ?? false) !== true
++			|| $status !== Room::RECORDING_AUDIO
++			|| $this->room->getRecordingConsent() !== RecordingService::CONSENT_REQUIRED_YES) {
++			return new DataResponse(['error' => 'admin_only_or_recording_disabled'], Http::STATUS_FORBIDDEN);
++		}
+ 		try {
+ 			$this->recordingService->start($this->room, $status, $this->userId, $this->participant);
+ 		} catch (InvalidArgumentException $e) {
+diff --git a/lib/Recording/AutoRecordingListener.php b/lib/Recording/AutoRecordingListener.php
+new file mode 100644
+index 0000000..ed7d359
+--- /dev/null
++++ b/lib/Recording/AutoRecordingListener.php
+@@ -0,0 +1,93 @@
++<?php
++
++declare(strict_types=1);
++
++/**
++ * SPDX-FileCopyrightText: 2026 Plinth Research Network
++ * SPDX-License-Identifier: AGPL-3.0-or-later
++ */
++
++namespace OCA\Talk\Recording;
++
++use OCA\Talk\Chat\ChatManager;
++use OCA\Talk\Events\CallStartedEvent;
++use OCA\Talk\Model\Attendee;
++use OCA\Talk\Participant;
++use OCA\Talk\Room;
++use OCA\Talk\Service\ParticipantService;
++use OCA\Talk\Service\RecordingService;
++use OCP\AppFramework\Utility\ITimeFactory;
++use OCP\EventDispatcher\Event;
++use OCP\EventDispatcher\IEventListener;
++use OCP\IConfig;
++use Psr\Log\LoggerInterface;
++
++/** @template-implements IEventListener<Event> */
++class AutoRecordingListener implements IEventListener {
++	public function __construct(
++		private readonly RecordingService $recordingService,
++		private readonly ParticipantService $participantService,
++		private readonly IConfig $config,
++		private readonly ChatManager $chatManager,
++		private readonly ITimeFactory $timeFactory,
++		private readonly LoggerInterface $logger,
++	) {
++	}
++
++	#[\Override]
++	public function handle(Event $event): void {
++		if (!$event instanceof CallStartedEvent) {
++			return;
++		}
++
++		$room = $event->getRoom();
++		$settings = json_decode($this->config->getAppValue('projecthub', 'recording.room.' . $room->getToken(), ''), true);
++		if (!is_array($settings)
++			|| ($settings['record'] ?? false) !== true
++			|| $room->getRecordingConsent() !== RecordingService::CONSENT_REQUIRED_YES) {
++			return;
++		}
++		if (!in_array($room->getCallRecording(), [Room::RECORDING_NONE, Room::RECORDING_FAILED], true)) {
++			return;
++		}
++
++		$actor = $event->getActor();
++		if (!$actor instanceof Participant || $actor->getAttendee()->getActorType() !== Attendee::ACTOR_USERS) {
++			$this->logger->error('Cannot automatically record Talk call without an authenticated initiating participant', ['token' => $room->getToken()]);
++			$this->announceFailure($room);
++			return;
++		}
++
++		$owner = $actor->getAttendee()->getActorId();
++		try {
++			$participant = $this->participantService->getParticipant($room, $owner);
++			$this->recordingService->start($room, Room::RECORDING_AUDIO, $owner, $participant);
++		} catch (\Throwable $e) {
++			$this->logger->error('Could not automatically start the configured Talk recording', [
++				'token' => $room->getToken(),
++				'exception' => $e,
++			]);
++			$this->announceFailure($room);
++		}
++	}
++
++	/**
++	 * The room was told "we're recording" at join time, so a failed start must be visible in the
++	 * room: post Talk's own `recording_failed` system message ("The recording failed").
++	 */
++	private function announceFailure(Room $room): void {
++		try {
++			$this->chatManager->addSystemMessage(
++				$room,
++				null,
++				Attendee::ACTOR_GUESTS,
++				Attendee::ACTOR_ID_SYSTEM,
++				json_encode(['message' => 'recording_failed', 'parameters' => []], JSON_THROW_ON_ERROR),
++				$this->timeFactory->getDateTime(),
++				false,
++			);
++		} catch (\Throwable $e) {
++			$this->logger->error('Could not announce the failed automatic recording', ['token' => $room->getToken(), 'exception' => $e]);
++		}
++	}
++}
+diff --git a/lib/Service/RecordingService.php b/lib/Service/RecordingService.php
+index d4572f0..aa9f253 100644
+--- a/lib/Service/RecordingService.php
++++ b/lib/Service/RecordingService.php
+@@ -114,12 +114,20 @@
+ 		if (!$this->config->isRecordingEnabled()) {
+ 			throw new InvalidArgumentException('config');
+ 		}
++		try {
++			$this->getRecordingFolder($owner, $room->getToken());
++		} catch (NoUserException|NotPermittedException) {
++			throw new InvalidArgumentException('owner_permission');
++		}
+ 
+ 		$this->backendNotifier->start($room, $status, $owner, $participant);
+ 
+ 		$startingStatus = $status === Room::RECORDING_VIDEO ? Room::RECORDING_VIDEO_STARTING : Room::RECORDING_AUDIO_STARTING;
+ 		$this->roomService->setCallRecording($room, $startingStatus);
+ 		$this->appConfig->setAppValueString(self::APPCONFIG_PREFIX . $room->getToken(), $owner, true, true);
++		// A new session must never inherit the previous session's end marker.
++		$this->serverConfig->deleteAppValue('spreed', 'recording_end_' . $room->getToken());
++		$this->serverConfig->setAppValue('spreed', 'recording_start_' . $room->getToken(), (string)$this->timeFactory->getDateTime()->getTimestamp());
+ 	}
+ 
+ 	public function stop(Room $room, ?Participant $participant = null): void {
+@@ -127,6 +135,7 @@
+ 			return;
+ 		}
+ 
++		$this->serverConfig->setAppValue('spreed', 'recording_end_' . $room->getToken(), (string)$this->timeFactory->getDateTime()->getTimestamp());
+ 		try {
+ 			$this->backendNotifier->stop($room, $participant);
+ 		} catch (RecordingNotFoundException) {
+@@ -154,6 +163,7 @@
+ 
+ 		try {
+ 			$recordingFolder = $this->getRecordingFolder($owner, $room->getToken());
++			$fileName = $this->getArchiveFileName($room, $fileName, $recordingFolder);
+ 			$fileNode = $recordingFolder->newFile($fileName, $resource);
+ 		} catch (NoUserException $e) {
+ 			throw new InvalidArgumentException('owner_invalid');
+@@ -183,7 +193,8 @@
+ 			throw new InvalidArgumentException('owner_participant');
+ 		}
+ 
+-		$fileName = $this->sanitizeUploadFileName($fileName);
++		$fileName = $room->getToken() . '--' . $this->sanitizeUploadFileName($fileName);
++		$archiveOwner = $this->getArchiveOwner();
+ 
+ 		if (!$this->shareManager->shareApiAllowLinks()
+ 			|| !$this->shareManager->shareApiLinkAllowPublicUpload()) {
+@@ -210,8 +221,8 @@
+ 			$share->setNode($recordingFolder);
+ 			$share->setShareType(IShare::TYPE_LINK);
+ 			$share->setPermissions(Constants::PERMISSION_CREATE);
+-			$share->setSharedBy($owner);
+-			$share->setShareOwner($owner);
++			$share->setSharedBy($archiveOwner);
++			$share->setShareOwner($archiveOwner);
+ 			$share->setLabel('Talk recording upload ' . $room->getToken());
+ 			$share->setExpirationDate($expiration);
+ 			$share->setPassword($password);
+@@ -288,6 +299,15 @@
+ 			throw $e;
+ 		}
+ 
++		try {
++			$archiveFolder = $this->getRecordingFolder($owner, $room->getToken());
++			$archiveName = $this->getArchiveFileName($room, $fileName, $archiveFolder);
++			$fileNode = $fileNode->move($archiveFolder->getPath() . '/' . $archiveName);
++		} catch (NotPermittedException|NotFoundException) {
++			$this->cleanupUploadShare($room, $fileName);
++			throw new InvalidArgumentException('owner_permission');
++		}
++
+ 		$this->finalizeRecording($room, $participant, $fileNode, $owner);
+ 
+ 		$this->cleanupUploadShare($room, $fileName);
+@@ -343,8 +363,10 @@
+ 	private function finalizeRecording(Room $room, Participant $participant, File $fileNode, string $owner): void {
+ 		$this->notifyStoredRecording($room, $participant, $fileNode);
+ 
+-		$shouldTranscribe = $this->serverConfig->getAppValue('spreed', 'call_recording_transcription', 'no') === 'yes';
+-		$shouldSummarize = $this->serverConfig->getAppValue('spreed', 'call_recording_summary', 'yes') === 'yes';
++		$roomSettings = json_decode($this->serverConfig->getAppValue('projecthub', 'recording.room.' . $room->getToken(), ''), true);
++		$shouldTranscribe = $this->serverConfig->getAppValue('spreed', 'call_recording_transcription', 'no') === 'yes'
++			&& is_array($roomSettings) && ($roomSettings['transcribe'] ?? false) === true;
++		$shouldSummarize = false;
+ 		if (!$shouldTranscribe && !$shouldSummarize) {
+ 			$this->logger->debug('Skipping transcription and summary of call recording, as both are disabled');
+ 			return;
+@@ -376,8 +398,8 @@
+ 	 * @param 'transcript'|'summary' $aiTask
+ 	 */
+ 	public function storeTranscript(string $owner, string $roomToken, int $recordingFileId, string $output, string $aiTask): void {
+-		$userFolder = $this->rootFolder->getUserFolder($owner);
+-		$recordingNodes = $userFolder->getById($recordingFileId);
++		$archiveFolder = $this->getRecordingFolder($owner, $roomToken);
++		$recordingNodes = $archiveFolder->getById($recordingFileId);
+ 
+ 		if (empty($recordingNodes)) {
+ 			$this->logger->warning("Could not save recording $aiTask as the recording could not be found", [
+@@ -390,8 +412,8 @@
+ 		$recording = array_pop($recordingNodes);
+ 		$recordingFolder = $recording->getParent();
+ 
+-		if ($recordingFolder->getName() !== $roomToken) {
+-			$this->logger->warning("Could not determinate conversation when trying to store $aiTask of call recording, as folder name did not match customId conversation token");
++		if ($recordingFolder->getId() !== $archiveFolder->getId()) {
++			$this->logger->warning("Could not determine archive folder when trying to store $aiTask of call recording");
+ 			throw new InvalidArgumentException('owner_participant');
+ 		}
+ 
+@@ -403,8 +425,10 @@
+ 			throw new InvalidArgumentException('owner_participant');
+ 		}
+ 
+-		$shouldTranscribe = $this->serverConfig->getAppValue('spreed', 'call_recording_transcription', 'no') === 'yes';
+-		$shouldSummarize = $this->serverConfig->getAppValue('spreed', 'call_recording_summary', 'yes') === 'yes';
++		$roomSettings = json_decode($this->serverConfig->getAppValue('projecthub', 'recording.room.' . $roomToken, ''), true);
++		$shouldTranscribe = $this->serverConfig->getAppValue('spreed', 'call_recording_transcription', 'no') === 'yes'
++			&& is_array($roomSettings) && ($roomSettings['transcribe'] ?? false) === true;
++		$shouldSummarize = false;
+ 
+ 		if ($aiTask === 'transcript') {
+ 			$transcriptFileName = pathinfo($recording->getName(), PATHINFO_FILENAME) . '.md';
+@@ -504,8 +528,8 @@
+ 	}
+ 
+ 	public function notifyAboutFailedTranscript(string $owner, string $roomToken, int $recordingFileId, string $aiType): void {
+-		$userFolder = $this->rootFolder->getUserFolder($owner);
+-		$recordingNodes = $userFolder->getById($recordingFileId);
++		$archiveFolder = $this->getRecordingFolder($owner, $roomToken);
++		$recordingNodes = $archiveFolder->getById($recordingFileId);
+ 
+ 		if (empty($recordingNodes)) {
+ 			$this->logger->warning("Could not trying to notify about failed $aiType as the recording could not be found", [
+@@ -518,8 +542,8 @@
+ 		$recording = array_pop($recordingNodes);
+ 		$recordingFolder = $recording->getParent();
+ 
+-		if ($recordingFolder->getName() !== $roomToken) {
+-			$this->logger->warning("Could not determinate conversation when trying to notify about failed $aiType, as folder name did not match customId conversation token");
++		if ($recordingFolder->getId() !== $archiveFolder->getId()) {
++			$this->logger->warning("Could not determine archive folder when trying to notify about failed $aiType");
+ 			throw new InvalidArgumentException('owner_participant');
+ 		}
+ 
+@@ -619,29 +643,61 @@
+ 	 * @throws NotPermittedException
+ 	 * @throws NoUserException
+ 	 */
++	private function getArchiveOwner(): string {
++		$owner = $this->serverConfig->getAppValue('spreed', 'recording_archive_owner', '');
++		if ($owner === '') {
++			throw new NotPermittedException();
++		}
++		return $owner;
++	}
++
+ 	private function getRecordingFolder(string $owner, string $token): Folder {
+-		$userFolder = $this->rootFolder->getUserFolder($owner);
+-		$recordingRootFolderName = $this->config->getRecordingFolder($owner);
++		return $this->getArchiveFolder();
++	}
++
++	/**
++	 * The central archive folder (`Admin/Meeting Recordings` of `recording_archive_owner`).
++	 * Single definition of "the archive is usable"; ProjectHub calls it before it lets anyone
++	 * enable automatic recording.
++	 *
++	 * @throws NotPermittedException when the owner is unset, the folder is missing or not writable
++	 */
++	public function getArchiveFolder(): Folder {
++		$archiveOwner = $this->getArchiveOwner();
+ 		try {
+-			/** @var Folder */
+-			$recordingRootFolder = $userFolder->get($recordingRootFolderName);
+-			if ($recordingRootFolder->isShared()) {
+-				$this->logger->error('Talk attachment folder for user {userId} is set to a shared folder. Resetting to their root.', [
+-					'userId' => $owner,
+-				]);
+-
+-				$this->serverConfig->setUserValue($owner, 'spreed', UserPreference::ATTACHMENT_FOLDER, '/');
+-			}
+-		} catch (NotFoundException) {
+-			/** @var Folder */
+-			$recordingRootFolder = $userFolder->newFolder($recordingRootFolderName);
++			$folder = $this->rootFolder->getUserFolder($archiveOwner)->get('Admin/Meeting Recordings');
++		} catch (NotFoundException|NoUserException) {
++			throw new NotPermittedException();
+ 		}
+-		try {
+-			$recordingFolder = $recordingRootFolder->get($token);
+-		} catch (NotFoundException) {
+-			$recordingFolder = $recordingRootFolder->newFolder($token);
++		if (!$folder instanceof Folder || !$folder->isWritable()) {
++			throw new NotPermittedException();
+ 		}
+-		return $recordingFolder;
++		return $folder;
++	}
++
++	private function getArchiveFileName(Room $room, string $sourceName, Folder $folder): string {
++		$settings = json_decode($this->serverConfig->getAppValue('projecthub', 'recording.room.' . $room->getToken(), ''), true);
++		$groupName = is_array($settings) && is_string($settings['group'] ?? null) ? $settings['group'] : $room->getName();
++		$groupName = preg_replace('/[\x00-\x1F\x7F\\\/]+/u', '-', trim($groupName)) ?: 'Talk room';
++		$groupName = trim(preg_replace('/\s+/u', ' ', $groupName) ?? $groupName, ' .-_');
++		$groupName = $groupName !== '' ? $groupName : 'Talk room';
++		$token = $room->getToken();
++		$start = (int)$this->serverConfig->getAppValue('spreed', 'recording_start_' . $token, '0');
++		$end = (int)$this->serverConfig->getAppValue('spreed', 'recording_end_' . $token, '0');
++		$start = $start > 0 ? $start : $this->timeFactory->getDateTime()->getTimestamp();
++		// An end before the start is a leftover from an earlier session; the file is being stored now.
++		$end = $end >= $start ? $end : $this->timeFactory->getDateTime()->getTimestamp();
++		$zone = new \DateTimeZone('America/New_York');
++		$startText = (new \DateTimeImmutable('@' . $start))->setTimezone($zone)->format('Y-m-d h-i A T');
++		$endText = (new \DateTimeImmutable('@' . $end))->setTimezone($zone)->format('Y-m-d h-i A T');
++		$extension = pathinfo($this->sanitizeUploadFileName($sourceName), PATHINFO_EXTENSION);
++		$base = $groupName . ' - ' . $startText . ' to ' . $endText;
++		$name = $base . ($extension !== '' ? '.' . $extension : '');
++		$suffix = 1;
++		while ($folder->nodeExists($name)) {
++			$name = $base . ' (' . $suffix++ . ')' . ($extension !== '' ? '.' . $extension : '');
++		}
++		return $name;
+ 	}
+ 
+ 	public function notifyStoredRecording(Room $room, Participant $participant, File $file): void {
+@@ -707,9 +763,7 @@
+ 
+ 	public function shareToChat(Room $room, Participant $participant, int $fileId, int $timestamp): void {
+ 		try {
+-			$userFolder = $this->rootFolder->getUserFolder(
+-				$participant->getAttendee()->getActorId()
+-			);
++			$userFolder = $this->rootFolder->getUserFolder($this->getArchiveOwner());
+ 			$files = $userFolder->getById($fileId);
+ 			/** @var \OCP\Files\File $file */
+ 			$file = array_shift($files);
+@@ -722,7 +776,7 @@
+ 		$share = $this->shareManager->newShare();
+ 		$share->setNodeId($fileId)
+ 			->setShareTime($creationDateTime)
+-			->setSharedBy($participant->getAttendee()->getActorId())
++			->setSharedBy($this->getArchiveOwner())
+ 			->setNode($file)
+ 			->setShareType(IShare::TYPE_ROOM)
+ 			->setSharedWith($room->getToken())
+diff --git a/src/components/TopBar/TopBarMenu.vue b/src/components/TopBar/TopBarMenu.vue
+index 7b5a6b0..dfe89bd 100644
+--- a/src/components/TopBar/TopBarMenu.vue
++++ b/src/components/TopBar/TopBarMenu.vue
+@@ -339,7 +339,7 @@
+ 		startRecording() {
+ 			this.$store.dispatch('startCallRecording', {
+ 				token: this.token,
+-				callRecording: CALL.RECORDING.VIDEO,
++				callRecording: CALL.RECORDING.AUDIO,
+ 			})
+ 		},
+ 

@@ -1,0 +1,365 @@
+/**
+ * Project Hub design tokens. Loaded on EVERY Nextcloud page by
+ * LoadAssetsListener, before any other projecthub stylesheet.
+ *
+ * Source of truth: docs/design/DESIGN.md (extracted from src/theme/index.js,
+ * the member/admin portal's MUI theme). The --ph-* names are a shared
+ * contract with the Vue code in src/; add tokens freely, never rename.
+ *
+ * Dark mode follows Nextcloud, not a toggle. NC 34 marks the active theme on
+ * <body>: one `data-theme-<id>` attribute per enabled theme plus
+ * `data-themes="<id>,..."` (core/templates/layout.user.php). Three cases:
+ *   1. Explicit dark      -> body[data-theme-dark] / [data-theme-dark-highcontrast]
+ *   2. "Default" (system) -> body[data-theme-default] inside prefers-color-scheme
+ *                            (DarkTheme::getMediaQuery() returns that query)
+ *   3. Explicit light     -> neither of the above: the light values below hold,
+ *                            even when the OS is dark.
+ * The dark values therefore appear twice (cases 1 and 2); CSS cannot share one
+ * declaration block between a media query and a plain selector.
+ *
+ * Tokens live on <body> and are consumed by descendants. The NC variable
+ * overrides use `body[data-themes]` (0,1,1) so they outrank the theming app's
+ * own `[data-theme-*]` rules (0,1,0) regardless of stylesheet order.
+ *
+ * Breakpoints (custom properties cannot be used in @media, so these are
+ * literals; keep every media query on this scale, max-width, desktop-first):
+ *   sm 480px   phone
+ *   md 640px   large phone / small tablet
+ *   lg 960px   tablet
+ *
+ * ---------------------------------------------------------------------------
+ * NEXTCLOUD-INTERNAL SELECTORS THIS APP RELIES ON  (recheck after each upgrade)
+ *   Core / layout:   #content.app-<appid>   #body-user   body[data-theme-*]
+ *                    body[data-themes]   #header   #app-content   #app-content-vue
+ *   Core vars:       --color-main-background(-rgb) --color-main-text
+ *                    --color-background-hover|dark|darker --color-border(-dark)
+ *                    --color-text-maxcontrast --color-primary-element(-hover|-text|-light*)
+ *                    --header-height  --color-background-plain(-text)  --image-background
+ *                    (body + html backgrounds, core/css/server.css)
+ *   Collectives:     .page-title-container  .page-title  .widget-heading
+ *                    --text-editor-max-width(-default)  (file browser width)
+ *   Text editor:     .text-editor__wrapper  .ProseMirror  li.task-list-item
+ *                    ul.contains-task-list
+ *   Deck (global.css): .stack__header h3.stack__title
+ *   Talk (talk.css): .wrapper--system  .messages-group__system
+ *                    .message-main__text.system-message  .messages-date
+ *                    .app-navigation (JS, projecthub-talk.js)  window._nc_event_bus
+ *   Collectives title bar / editor (projecthub.css): .page-title-container
+ *                    > .page-title-icon  .button-emoji-page  .text-editor__main
+ *                    .landing-page-widgets  .members-widget  .recent-pages-widget
+ *                    .recent-pages-widget-pages
+ *                    a[href*="apps/files/files/?dir=/.Collectives"]
+ *                    .app-navigation + window._nc_event_bus 'toggle-navigation'
+ *                    {open:false} (widgets.js collapses the page tree; .app-navigation-toggle
+ *                    click = user opened it)
+ *   Header logo (tokens.css, bottom): #header #nextcloud .logo (filter)
+ *   Files icons (tokens.css, bottom): #content.app-files  .files-list__row-icon
+ *                    > span.folder-icon | span.folder-open-icon | span.file-icon
+ *                    > svg   (the vue-material-design-icon inline <svg>; masked,
+ *                    fill made transparent). Group-folder and mime-type icons are
+ *                    NOT replaced: markup unverified / server-rendered previews.
+ *   Collectives navigation, sidebar and landing are NOT touched any more.
+ * ---------------------------------------------------------------------------
+ */
+
+body {
+    /* Fonts. Same stack as the portal (src/index.css); Nunito is bundled by
+       global.css, Avenir is used where installed. */
+    --ph-font-body: 'Avenir', 'Avenir Next', 'Nunito', 'Avenir Std', -apple-system,
+        BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen-Sans, Cantarell, Ubuntu,
+        'Helvetica Neue', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+    --ph-font-display: var(--ph-font-body);
+
+    /* Type scale */
+    --ph-text-xs: 12px;
+    --ph-text-sm: 14px;
+    --ph-text-md: 16px;
+    --ph-text-lg: 20px;
+    --ph-text-xl: 24px;
+    --ph-text-2xl: 32px;
+
+    /* Spacing: 4px base */
+    --ph-space-1: 4px;
+    --ph-space-2: 8px;
+    --ph-space-3: 12px;
+    --ph-space-4: 16px;
+    --ph-space-5: 24px;
+    --ph-space-6: 32px;
+    --ph-space-7: 48px;
+    --ph-space-8: 64px;
+
+    /* Radius */
+    --ph-radius-sm: 4px;
+    --ph-radius-md: 8px;
+    --ph-radius-lg: 12px;
+    --ph-radius-pill: 999px;
+
+    /* Light palette (portal SURFACES.light + PURPLE) */
+    --ph-color-bg: #F8F9FA;
+    --ph-color-surface: #FFFFFF;
+    --ph-color-surface-rgb: 255, 255, 255;
+    --ph-color-surface-raised: #FFFFFF;
+    --ph-color-text: #000000;
+    --ph-color-text-muted: #5E5E5E; /* rgba(0,0,0,.62) flattened on white */
+    --ph-color-border: #E0E0E0;     /* rgba(0,0,0,.12) flattened on white */
+    --ph-cal-today-bg: rgba(255, 140, 0, 0.14);
+    --ph-cal-today-ring: rgba(255, 140, 0, 0.45);
+    --ph-color-primary: #8A2BE2;
+    --ph-color-primary-hover: #7B27CC;
+    --ph-color-primary-contrast: #FFFFFF;
+    --ph-color-primary-soft: rgba(138, 43, 226, 0.08);
+    --ph-color-link: #8A2BE2;
+    --ph-color-accent: #FFE3C2;
+    --ph-color-success: #2E7D32;
+    --ph-color-warning: #ED6C02;
+    --ph-color-error: #D32F2F;
+    --ph-color-private: #B71C1C; /* 6.6:1 on white: high-contrast red for the Private label */
+
+    /* Elevation */
+    --ph-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.06);
+    --ph-shadow-raised: 0 5px 16px rgba(138, 43, 226, 0.15);
+    --ph-shadow-overlay: 0 12px 36px rgba(0, 0, 0, 0.22);
+    --ph-focus-ring: rgba(138, 43, 226, 0.28);
+
+    /* Card accent cycle for the hub (.ph-color-1..8) */
+    --ph-accent-1: #8A2BE2;
+    --ph-accent-2: #3978C5;
+    --ph-accent-3: #248477;
+    --ph-accent-4: #A66C16;
+    --ph-accent-5: #BD4D73;
+    --ph-accent-6: #6F65B5;
+    --ph-accent-7: #54756B;
+    --ph-accent-8: #8B5F45;
+    /* File-type tiles (Create New File card): icon colour per type, drawn on a 14% tint
+       of itself over the card surface. Every pair is >= 4.5:1 in both themes. */
+    --ph-ft-doc: #1F5FB0;
+    --ph-ft-sheet: #1A7436;
+    --ph-ft-slides: #A84408;
+    --ph-ft-draw: #A3267A;
+    --ph-ft-md: #0F766E;
+    --ph-ft-txt: #4B5563;
+
+    --ph-transition: 0.15s ease;
+}
+
+/* Case 1: explicit dark theme. */
+body[data-theme-dark],
+body[data-theme-dark-highcontrast] {
+    --ph-color-bg: #0F1115;
+    --ph-color-surface: #181B20;
+    --ph-color-surface-rgb: 24, 27, 32;
+    --ph-color-surface-raised: #1F242B;
+    --ph-color-text: #F5F5F5;
+    --ph-color-text-muted: #B7BDC6;
+    --ph-color-border: #3A3D41; /* rgba(255,255,255,.14) flattened on surface */
+    --ph-cal-today-bg: rgba(255, 145, 0, 0.26);
+    --ph-cal-today-ring: #FF9800;
+    --ph-color-primary: #9B4DEB; /* white text 4.5:1, outlines and glyphs 3.5:1+ on every dark surface */
+    --ph-color-primary-hover: #8A2BE2;
+    --ph-color-primary-soft: rgba(182, 107, 250, 0.16);
+    --ph-color-link: #C08BFC; /* 6.9:1 on surface, 5.5:1 on the 16% primary tint */
+    --ph-accent-1: #B66BFA;
+    --ph-color-accent: #4A3217;
+    --ph-color-success: #66BB6A;
+    --ph-color-warning: #FFA726;
+    --ph-color-error: #F44336;
+    --ph-color-private: #FF8A80;
+    --ph-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --ph-shadow-raised: 0 5px 16px rgba(0, 0, 0, 0.5);
+    --ph-shadow-overlay: 0 12px 36px rgba(0, 0, 0, 0.6);
+    --ph-focus-ring: rgba(182, 107, 250, 0.45);
+    --ph-accent-2: #6BA3E8;
+    --ph-accent-3: #4DB8A8;
+    --ph-accent-4: #D9A049;
+    --ph-accent-5: #E27FA0;
+    --ph-accent-6: #9C93DB;
+    --ph-accent-7: #7FA89B;
+    --ph-accent-8: #B58A6E;
+    --ph-ft-doc: #7FB2F5;
+    --ph-ft-sheet: #6FCF8B;
+    --ph-ft-slides: #F59E5B;
+    --ph-ft-draw: #F28AD0;
+    --ph-ft-md: #5ED4C4;
+    --ph-ft-txt: #C2C8D2;
+    /* Chrome: NC paints body/header from --color-background-plain and an image;
+       both are flattened to the dark canvas so the frame matches the content. */
+    --color-background-plain: var(--ph-color-bg);
+    --color-background-plain-text: var(--ph-color-text);
+    --image-background: none;
+    --background-image-invert-if-bright: no;
+}
+
+/* Case 2: "default" theme following the OS. */
+@media (prefers-color-scheme: dark) {
+    body[data-theme-default] {
+        --ph-color-bg: #0F1115;
+        --ph-color-surface: #181B20;
+        --ph-color-surface-rgb: 24, 27, 32;
+        --ph-color-surface-raised: #1F242B;
+        --ph-color-text: #F5F5F5;
+        --ph-color-text-muted: #B7BDC6;
+        --ph-color-border: #3A3D41;
+        --ph-cal-today-bg: rgba(255, 145, 0, 0.26);
+        --ph-cal-today-ring: #FF9800;
+        --ph-color-primary: #9B4DEB;
+        --ph-color-primary-hover: #8A2BE2;
+        --ph-color-primary-soft: rgba(182, 107, 250, 0.16);
+        --ph-color-link: #C08BFC; /* 6.9:1 on surface, 5.5:1 on the 16% primary tint */
+        --ph-accent-1: #B66BFA;
+        --ph-color-accent: #4A3217;
+        --ph-color-success: #66BB6A;
+        --ph-color-warning: #FFA726;
+        --ph-color-error: #F44336;
+        --ph-color-private: #FF8A80;
+        --ph-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+        --ph-shadow-raised: 0 5px 16px rgba(0, 0, 0, 0.5);
+        --ph-shadow-overlay: 0 12px 36px rgba(0, 0, 0, 0.6);
+        --ph-focus-ring: rgba(182, 107, 250, 0.45);
+        --ph-accent-2: #6BA3E8;
+        --ph-accent-3: #4DB8A8;
+        --ph-accent-4: #D9A049;
+        --ph-accent-5: #E27FA0;
+        --ph-accent-6: #9C93DB;
+        --ph-accent-7: #7FA89B;
+        --ph-accent-8: #B58A6E;
+        --ph-ft-doc: #7FB2F5;
+        --ph-ft-sheet: #6FCF8B;
+        --ph-ft-slides: #F59E5B;
+        --ph-ft-draw: #F28AD0;
+        --ph-ft-md: #5ED4C4;
+        --ph-ft-txt: #C2C8D2;
+        --color-background-plain: var(--ph-color-bg);
+        --color-background-plain-text: var(--ph-color-text);
+        --image-background: none;
+        --background-image-invert-if-bright: no;
+    }
+}
+
+/* <html> paints its own background from :root's --color-background-plain
+   (core/css/server.css), which body-level overrides cannot reach. Same three
+   cases, one level up. The light case is explicit too: without it the area
+   below short content (the project home) shows NC's plain white band. */
+html:has(> body[data-themes]) {
+    --color-background-plain: #F8F9FA;
+    background-color: var(--color-background-plain);
+}
+
+html:has(> body[data-theme-dark]),
+html:has(> body[data-theme-dark-highcontrast]) {
+    --color-background-plain: #0F1115;
+    color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+    html:has(> body[data-theme-default]) {
+        --color-background-plain: #0F1115;
+        color-scheme: dark;
+    }
+}
+
+/* Harmonise stock Nextcloud chrome with the portal. Derived values use
+   color-mix so they track whichever case above is active. */
+body[data-themes] {
+    --font-face: var(--ph-font-body);
+    --color-main-background: var(--ph-color-surface);
+    --color-main-background-rgb: var(--ph-color-surface-rgb);
+    --color-main-text: var(--ph-color-text);
+    --color-text-maxcontrast: var(--ph-color-text-muted);
+    --color-background-hover: color-mix(in srgb, var(--ph-color-text) 5%, var(--ph-color-surface));
+    --color-background-dark: color-mix(in srgb, var(--ph-color-text) 8%, var(--ph-color-surface));
+    --color-background-darker: color-mix(in srgb, var(--ph-color-text) 14%, var(--ph-color-surface));
+    --color-border: var(--ph-color-border);
+    --color-border-dark: color-mix(in srgb, var(--ph-color-text) 24%, var(--ph-color-surface));
+    --color-primary-element: var(--ph-color-primary);
+    --color-primary-element-hover: var(--ph-color-primary-hover);
+    --color-primary-element-text: var(--ph-color-primary-contrast);
+    --color-primary-element-light: var(--ph-color-primary-soft);
+    --color-primary-light: var(--ph-color-primary-soft);
+    --color-primary-element-light-text: var(--ph-color-link);
+    --color-primary-light-text: var(--ph-color-link);
+    --color-primary-element-light-hover: color-mix(in srgb, var(--ph-color-primary) 16%, var(--ph-color-surface));
+    --color-primary-light-hover: color-mix(in srgb, var(--ph-color-primary) 16%, var(--ph-color-surface));
+}
+
+/* ---------------------------------------------------------------------------
+ * Bespoke icon set (img/icons/*.svg, DESIGN.md "Icons").
+ * Used as CSS masks: the SVG alpha is the shape, the background is the colour.
+ * Paths are relative to this stylesheet (css/ -> ../img/icons/).
+ * ------------------------------------------------------------------------- */
+body {
+    --ph-icon-folder: url('../img/icons/folder.svg');
+    --ph-icon-folder-open: url('../img/icons/folder-open.svg');
+    --ph-icon-file: url('../img/icons/file-generic.svg');
+    --ph-icon-pin: url('../img/icons/pin.svg');
+    --ph-icon-pinned: url('../img/icons/pinned.svg');
+    --ph-icon-project: url('../img/icons/project.svg');
+    --ph-icon-color: var(--ph-color-link); /* foreground glyphs: the link purple, which adapts per theme */
+    --ph-editor-max-width: 900px;
+}
+
+/* Files app: swap the stock folder / file glyph for the LT one. */
+#content.app-files .files-list__row-icon > span.folder-icon > svg,
+#content.app-files .files-list__row-icon > span.folder-open-icon > svg,
+#content.app-files .files-list__row-icon > span.file-icon > svg {
+    fill: transparent;
+    background-color: var(--ph-icon-color);
+    -webkit-mask: var(--ph-icon-folder) center / contain no-repeat;
+    mask: var(--ph-icon-folder) center / contain no-repeat;
+}
+
+#content.app-files .files-list__row-icon > span.folder-open-icon > svg {
+    -webkit-mask-image: var(--ph-icon-folder-open);
+    mask-image: var(--ph-icon-folder-open);
+}
+
+#content.app-files .files-list__row-icon > span.file-icon > svg {
+    background-color: var(--ph-color-text-muted);
+    -webkit-mask-image: var(--ph-icon-file);
+    mask-image: var(--ph-icon-file);
+}
+
+/* Header logo: the uploaded logo is dark ink on transparent and vanishes on
+   the dark frame. NC only inverts it for bright backgrounds and we pin that
+   switch off, so invert here for the same two dark cases as the tokens. */
+body[data-theme-dark] #header #nextcloud .logo,
+body[data-theme-dark-highcontrast] #header #nextcloud .logo {
+    filter: brightness(0) invert(1);
+}
+
+@media (prefers-color-scheme: dark) {
+    body[data-theme-default] #header #nextcloud .logo {
+        filter: brightness(0) invert(1);
+    }
+}
+
+/* Header: no app launcher anywhere. ProjectHub is the way into Files, Talk and
+   the rest; settings stay in the user menu. The logo is the only thing at the
+   top left, and the whole of it links to the public website (system config
+   `logo_url`). */
+#header #header-start__appmenu,
+#header .app-menu {
+    display: none !important;
+}
+
+/* Core draws the logo as an absolutely positioned 62px box inside the link's
+   padding-inline-start (86px). Overriding that padding to 8px collapsed the link
+   to 16px and its overflow:hidden clipped the logo away on every page, so keep
+   room for the logo (12px + 62px + 4px) and never let the bar squeeze the link. */
+#header .header-start #nextcloud {
+    display: flex;
+    align-items: center;
+    flex: none;
+    height: 100%;
+    padding-inline: 78px 0;
+    cursor: pointer;
+}
+
+@media (max-width: 640px) {
+    #header .header-start #nextcloud {
+        padding-inline-start: 44px;
+    }
+    #header .header-start #nextcloud .logo {
+        inset-inline-start: 6px;
+        width: 36px;
+    }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "@plinth/nocodb-sso-bridge",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
+  "description": "Forward-auth SSO bridge for NocoDB OSS: deterministic sign-in, just-in-time provisioning, and identity-bound session cookies.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "test": "node --test server.test.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  }
+}

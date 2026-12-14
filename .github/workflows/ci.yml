@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Scrub gate tests
+        run: node --test tools/scrub-gate/scan.test.mjs
+
+      - name: Core tests
+        run: node --test packages/core/test/*.test.mjs
+
+      - name: SSO bridge tests
+        run: node --test plugins/*/sso-bridge/*.test.mjs
+
+      - name: ProjectHub vitest
+        working-directory: nextcloud/projecthub
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+          npx vitest run

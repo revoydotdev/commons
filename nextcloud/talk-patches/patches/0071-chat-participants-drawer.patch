@@ -1,0 +1,130 @@
+diff --git a/src/components/ChatView.vue b/src/components/ChatView.vue
+index 8e16dc1..3f24cd9 100644
+--- a/src/components/ChatView.vue
++++ b/src/components/ChatView.vue
+@@ -25,6 +25,12 @@
+ 			</TransitionWrapper>
+ 
+ 			<ThreadHeader v-if="isSidebar && threadId" standalone />
++			<!-- Plinth 0071: people toggle with count; the drawer holds chat search and the participants list -->
++			<ChatParticipantsDrawer
++				v-if="isSidebar && !threadId"
++				:token="token"
++				:canSearch="participantsCanSearch"
++				:canAdd="participantsCanAdd" />
+ 
+ 			<MessagesList
+ 				v-model:isChatScrolledToBottom="isChatScrolledToBottom"
+@@ -71,6 +77,8 @@
+ import IconAccountOutline from 'vue-material-design-icons/AccountOutline.vue'
+ import IconAlertOctagonOutline from 'vue-material-design-icons/AlertOctagonOutline.vue'
+ import IconChevronDoubleDown from 'vue-material-design-icons/ChevronDoubleDown.vue'
++// Plinth 0071: participants drawer inside the Chat tab
++import ChatParticipantsDrawer from './ChatParticipantsDrawer.vue'
+ import GuestWelcomeWindow from './GuestWelcomeWindow.vue'
+ import MessagesList from './MessagesList/MessagesList.vue'
+ import NewMessage from './NewMessage/NewMessage.vue'
+@@ -93,6 +101,7 @@
+ 	name: 'ChatView',
+ 
+ 	components: {
++		ChatParticipantsDrawer,
+ 		ThreadHeader,
+ 		NcButton,
+ 		NcEmptyContent,
+@@ -118,6 +127,17 @@
+ 			type: Boolean,
+ 			default: false,
+ 		},
++
++		// Plinth 0071: the same flags the sidebar uses for its participants list
++		participantsCanSearch: {
++			type: Boolean,
++			default: false,
++		},
++
++		participantsCanAdd: {
++			type: Boolean,
++			default: false,
++		},
+ 	},
+ 
+ 	setup(props) {
+@@ -188,6 +208,7 @@
+ 
+ 		showGuestWelcomeWindow() {
+ 			// Plinth 0037: MainView asks for the name first, before the Waiting Room or a call
++			// eslint-disable-next-line no-constant-binary-expression
+ 			return false
+ 				&& this.isGuestWithoutDisplayName
+ 				&& !this.conversation.hasCall
+diff --git a/src/components/RightSidebar/RightSidebar.vue b/src/components/RightSidebar/RightSidebar.vue
+index 11b00c0..651916d 100644
+--- a/src/components/RightSidebar/RightSidebar.vue
++++ b/src/components/RightSidebar/RightSidebar.vue
+@@ -63,10 +63,14 @@
+ 				<template #icon>
+ 					<IconMessageOutline :size="20" />
+ 				</template>
+-				<ChatView :isVisible="opened" isSidebar />
++				<ChatView
++					:isVisible="opened"
++					isSidebar
++					:participantsCanSearch="canSearchParticipants"
++					:participantsCanAdd="canAddParticipants" />
+ 			</NcAppSidebarTab>
+ 			<NcAppSidebarTab
+-				v-if="showParticipantsTab"
++				v-if="showParticipantsTab && !chatTabShown"
+ 				id="participants"
+ 				key="participants"
+ 				ref="participantsTab"
+@@ -130,19 +134,6 @@
+ 					:active="activeTab === 'shared-items'"
+ 					@showThreadsTab="handleUpdateState('threads')" />
+ 			</NcAppSidebarTab>
+-			<!-- Plinth 0053: message search as a tab beside Shared items (was the magnifier in the header). -->
+-			<NcAppSidebarTab
+-				id="search-chat"
+-				key="search-chat"
+-				:order="6"
+-				:name="t('spreed', 'Search chat')">
+-				<template #icon>
+-					<IconMagnify :size="20" />
+-				</template>
+-				<SearchMessagesTab
+-					:isActive="activeTab === 'search-chat'"
+-					@close="activeTab = 'participants'" />
+-			</NcAppSidebarTab>
+ 		</template>
+ 	</NcAppSidebar>
+ </template>
+@@ -335,6 +326,11 @@
+ 			return this.actorStore.userId
+ 		},
+ 
++		// Plinth 0071: with a Chat tab, participants and chat search live in its drawer
++		chatTabShown() {
++			return this.isInCall || this.chatInSidebar
++		},
++
+ 		canAddParticipants() {
+ 			return this.canFullModerate && this.canSearchParticipants
+ 		},
+@@ -430,6 +426,16 @@
+ 	},
+ 
+ 	watch: {
++		// Plinth 0071: the Participants tab is gone wherever Chat is, so fall back to Chat
++		activeTab: {
++			immediate: true,
++			handler(tab) {
++				if (tab === 'participants' && this.chatTabShown) {
++					this.activeTab = 'chat'
++				}
++			},
++		},
++
+ 		conversation(newConversation, oldConversation) {
+ 			if (newConversation.token === oldConversation.token || !this.showParticipantsTab) {
+ 				return

@@ -1,0 +1,14 @@
+diff --git a/lib/Service/RecordingService.php b/lib/Service/RecordingService.php
+index 222727a..044aa8e 100644
+--- a/lib/Service/RecordingService.php
++++ b/lib/Service/RecordingService.php
+@@ -682,7 +682,8 @@ class RecordingService {
+ 		} catch (NotFoundException|NoUserException) {
+ 			throw new NotPermittedException();
+ 		}
+-		if (!$folder instanceof Folder || !$folder->isWritable()) {
++		// Plinth 0029: Folder has no isWritable(); recordings create new files, so check isCreatable().
++		if (!$folder instanceof Folder || !$folder->isCreatable()) {
+ 			throw new NotPermittedException();
+ 		}
+ 		return $folder;

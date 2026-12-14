@@ -1,0 +1,32 @@
+diff --git a/lib/Service/RecordingService.php b/lib/Service/RecordingService.php
+index 044aa8e..f41f98c 100644
+--- a/lib/Service/RecordingService.php
++++ b/lib/Service/RecordingService.php
+@@ -659,6 +659,7 @@ class RecordingService {
+ 	private function getArchiveOwner(): string {
+ 		$owner = $this->serverConfig->getAppValue('spreed', 'recording_archive_owner', '');
+ 		if ($owner === '') {
++			$this->logger->warning('Recording archive unusable: spreed recording_archive_owner is not set');
+ 			throw new NotPermittedException();
+ 		}
+ 		return $owner;
+@@ -679,11 +680,18 @@ class RecordingService {
+ 		$archiveOwner = $this->getArchiveOwner();
+ 		try {
+ 			$folder = $this->rootFolder->getUserFolder($archiveOwner)->get('Admin/Meeting Recordings');
+-		} catch (NotFoundException|NoUserException) {
++		} catch (NotFoundException|NoUserException $e) {
++			// Plinth 0030: say why, or every refusal is the same bare "owner_permission".
++			$this->logger->warning('Recording archive unusable: Admin/Meeting Recordings not found for {owner}', ['owner' => $archiveOwner, 'exception' => $e]);
+ 			throw new NotPermittedException();
+ 		}
+ 		// Plinth 0029: Folder has no isWritable(); recordings create new files, so check isCreatable().
+ 		if (!$folder instanceof Folder || !$folder->isCreatable()) {
++			$this->logger->warning('Recording archive unusable for {owner}: {class}, permissions {perms}', [
++				'owner' => $archiveOwner,
++				'class' => get_class($folder),
++				'perms' => $folder->getPermissions(),
++			]);
+ 			throw new NotPermittedException();
+ 		}
+ 		return $folder;

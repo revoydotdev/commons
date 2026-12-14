@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+
+name: Scrub gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+
+  scrub-gate:
+    runs-on: ubuntu-latest
+    env:
+      SCRUB_FORBIDDEN_PATTERNS: ${{ secrets.SCRUB_FORBIDDEN_PATTERNS }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Run scrub-gate self-test
+        run: node tools/scrub-gate/scan.mjs --self-test
+
+      - name: Run scrub-gate with configured patterns
+        if: env.SCRUB_FORBIDDEN_PATTERNS != ''
+        run: |
+          patterns_file="$(mktemp)"
+          trap 'rm -f "$patterns_file"' EXIT
+          printf '%s\n' "$SCRUB_FORBIDDEN_PATTERNS" > "$patterns_file"
+          node tools/scrub-gate/scan.mjs . --patterns "$patterns_file"

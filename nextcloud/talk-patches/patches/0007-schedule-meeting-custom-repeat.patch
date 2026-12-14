@@ -1,0 +1,207 @@
+diff --git a/lib/Controller/RoomController.php b/lib/Controller/RoomController.php
+index deaff32..e26298e 100644
+--- a/lib/Controller/RoomController.php
++++ b/lib/Controller/RoomController.php
+@@ -3274,7 +3274,9 @@ class RoomController extends AEnvironmentAwareOCSController {
+ 	 * @param ?int $end Unix timestamp when the meeting ends, falls back to 60 minutes after start
+ 	 * @param ?string $title Title or summary of the event, falling back to the conversation name if none is given
+ 	 * @param ?string $description Description of the event, falling back to the conversation description if none is given
+-	 * @param ?string $recurrence Plinth: 'daily'|'weekly'|'biweekly'|'monthly', or null for a single event
++	 * @param ?string $recurrence Plinth: 'daily'|'weekly'|'biweekly'|'monthly'|'custom', or null for a single event
++	 * @param ?int $recurrenceInterval Plinth: custom only, 1 to 99
++	 * @param ?string $recurrenceUnit Plinth: custom only, 'days'|'weeks'
+ 	 * @param ?int $recurrenceUntil Plinth: Unix timestamp of the last possible occurrence (inclusive), or null for no end
+ 	 * @return DataResponse<Http::STATUS_OK, null, array{}>|DataResponse<Http::STATUS_BAD_REQUEST, array{error: 'calendar'|'conversation'|'email'|'end'|'start'}, array{}>
+ 	 *
+@@ -3287,26 +3289,21 @@ class RoomController extends AEnvironmentAwareOCSController {
+ 		'apiVersion' => '(v4)',
+ 		'token' => '[a-z0-9]{4,30}',
+ 	])]
+-	public function scheduleMeeting(string $calendarUri, int $start, ?array $attendeeIds = null, ?int $end = null, ?string $title = null, ?string $description = null, ?string $recurrence = null, ?int $recurrenceUntil = null): DataResponse {
+-		// Plinth: optional recurrence. Validated before anything is built.
+-		$plinthRrule = null;
+-		if ($recurrence !== null && $recurrence !== '') {
+-			$plinthRrule = match ($recurrence) {
+-				'daily' => 'FREQ=DAILY',
+-				'weekly' => 'FREQ=WEEKLY',
+-				'biweekly' => 'FREQ=WEEKLY;INTERVAL=2',
+-				'monthly' => 'FREQ=MONTHLY',
+-				default => null,
+-			};
+-			if ($plinthRrule === null) {
+-				return new DataResponse(['error' => 'start'], Http::STATUS_BAD_REQUEST);
+-			}
+-			if ($recurrenceUntil !== null) {
+-				if ($recurrenceUntil < $start) {
+-					return new DataResponse(['error' => 'end'], Http::STATUS_BAD_REQUEST);
+-				}
+-				$plinthRrule .= ';UNTIL=' . gmdate('Ymd\THis\Z', $recurrenceUntil);
+-			}
++	public function scheduleMeeting(string $calendarUri, int $start, ?array $attendeeIds = null, ?int $end = null, ?string $title = null, ?string $description = null, ?string $recurrence = null, ?int $recurrenceUntil = null, ?int $recurrenceInterval = null, ?string $recurrenceUnit = null): DataResponse {
++		// Plinth: optional recurrence. Validated before anything is built (400 on anything unknown,
++		// a custom interval outside 1-99, or a custom unit other than days/weeks).
++		try {
++			$plinthRrule = \OCA\Talk\Plinth\MeetingRecurrence::rrule(
++				$recurrence,
++				$recurrenceInterval,
++				$recurrenceUnit,
++				($recurrence !== null && $recurrence !== '') ? $recurrenceUntil : null,
++			);
++		} catch (\InvalidArgumentException $e) {
++			return new DataResponse(['error' => 'start'], Http::STATUS_BAD_REQUEST);
++		}
++		if ($plinthRrule !== null && $recurrenceUntil !== null && $recurrenceUntil < $start) {
++			return new DataResponse(['error' => 'end'], Http::STATUS_BAD_REQUEST);
+ 		}
+ 
+ 		if ($this->room->getType() === Room::TYPE_ONE_TO_ONE_FORMER) {
+diff --git a/src/components/CalendarEventsDialog.vue b/src/components/CalendarEventsDialog.vue
+index ad222c8..9ffbccb 100644
+--- a/src/components/CalendarEventsDialog.vue
++++ b/src/components/CalendarEventsDialog.vue
+@@ -139,8 +139,26 @@ const RECURRENCE_OPTIONS = [
+ 	{ value: 'weekly', label: t('spreed', 'Weekly') },
+ 	{ value: 'biweekly', label: t('spreed', 'Every 2 weeks') },
+ 	{ value: 'monthly', label: t('spreed', 'Monthly') },
++	{ value: 'custom', label: t('spreed', 'Custom') },
+ ] as const
+-const recurrence = ref<'' | 'daily' | 'weekly' | 'biweekly' | 'monthly'>('')
++const recurrence = ref<'' | 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'custom'>('')
++// Custom: "Every [1-99] [days|weeks]". The server enforces the same range (MeetingRecurrence).
++const customInterval = ref(1)
++const customUnit = ref<'days' | 'weeks'>('days')
++const customUnitOptions = computed(() => [
++	{ value: 'days', label: n('spreed', 'day', 'days', customInterval.value) },
++	{ value: 'weeks', label: n('spreed', 'week', 'weeks', customInterval.value) },
++])
++/**
++ * Keep the interval a whole number from 1 to 99
++ *
++ * @param event the native change event of the number field
++ */
++function normalizeCustomInterval(event: Event) {
++	const value = Math.round(Number((event.target as HTMLInputElement).value))
++	customInterval.value = Number.isFinite(value) ? Math.min(99, Math.max(1, value)) : 1
++	;(event.target as HTMLInputElement).value = String(customInterval.value)
++}
+ const recurrenceUntil = ref<Date | null>(null)
+ const canScheduleMeeting = computed(() => {
+ 	return hasTalkFeature(props.token, 'schedule-meeting') && store.getters.isModerator && calendarOptions.value.length !== 0
+@@ -270,6 +288,8 @@ watch(isFormOpen, async (value) => {
+ 
+ 	// Reset the default form values
+ 	recurrence.value = ''
++	customInterval.value = 1
++	customUnit.value = 'days'
+ 	recurrenceUntil.value = null
+ 	selectedDateTimeStart.value = getCurrentDateInStartOfNthHour(1)
+ 	selectedDateTimeEnd.value = getCurrentDateInStartOfNthHour(2)
+@@ -439,6 +459,8 @@ async function submitNewMeeting() {
+ 			description: newMeetingDescription.value || null,
+ 			attendeeIds: selectAll.value ? null : selectedAttendeeIds.value,
+ 			recurrence: recurrence.value || null,
++			recurrenceInterval: recurrence.value === 'custom' ? customInterval.value : null,
++			recurrenceUnit: recurrence.value === 'custom' ? customUnit.value : null,
+ 			// Inclusive: repeat through the end of the chosen day.
+ 			recurrenceUntil: recurrence.value && recurrenceUntil.value
+ 				? convertToUnix(new Date(recurrenceUntil.value.getFullYear(), recurrenceUntil.value.getMonth(), recurrenceUntil.value.getDate(), 23, 59, 59))
+@@ -592,6 +614,30 @@ async function submitNewMeeting() {
+ 						:label="t('spreed', 'Repeat until (optional)')"
+ 						type="date" />
+ 				</div>
++				<!-- Plinth: Custom repeat, inline: Every [number] [unit]. -->
++				<div v-if="recurrence === 'custom'" class="calendar-meeting__flex-wrapper calendar-meeting__custom-repeat">
++					<label for="schedule_meeting_custom_interval" class="calendar-meeting__custom-every">{{ t('spreed', 'Every') }}</label>
++					<input
++						id="schedule_meeting_custom_interval"
++						class="calendar-meeting__custom-number"
++						type="number"
++						min="1"
++						max="99"
++						step="1"
++						inputmode="numeric"
++						:value="customInterval"
++						@input="customInterval = Math.round(Number(($event.target as HTMLInputElement).value)) || 1"
++						@change="normalizeCustomInterval">
++					<select
++						id="schedule_meeting_custom_unit"
++						v-model="customUnit"
++						class="calendar-meeting__repeat-select calendar-meeting__custom-unit"
++						:aria-label="t('spreed', 'Repeat unit')">
++						<option v-for="o in customUnitOptions" :key="o.value" :value="o.value">
++							{{ o.label }}
++						</option>
++					</select>
++				</div>
+ 				<NcSelect
+ 					id="schedule_meeting_select"
+ 					v-model="selectedCalendar"
+@@ -821,6 +867,25 @@ h5.calendar-meeting__label {
+ 		margin-block: calc(var(--default-grid-baseline) * 2) 0;
+ 	}
+ 
++	&__custom-repeat {
++		gap: calc(var(--default-grid-baseline) * 2);
++	}
++
++	&__custom-every {
++		font-weight: 700;
++	}
++
++	&__custom-number {
++		width: 5em;
++		min-height: var(--default-clickable-area);
++		margin: 0;
++	}
++
++	&__custom-unit {
++		flex: 1 1 0;
++		width: auto;
++	}
++
+ 	&__searchbox {
+ 		margin-inline: var(--default-grid-baseline);
+ 		margin-block-end: var(--default-grid-baseline);
+diff --git a/src/services/groupwareService.ts b/src/services/groupwareService.ts
+index a51482a..79cf215 100644
+--- a/src/services/groupwareService.ts
++++ b/src/services/groupwareService.ts
+@@ -58,10 +58,12 @@ async function getMutualEvents(token: string): getMutualEventsResponse {
+  * @param payload.description Description of the event, falling back to the conversation description if none is given
+  * @param payload.attendeeIds List of attendee ids to invite (null - everyone, [] - only actor)
+  * @param payload.recurrence Plinth: 'daily' | 'weekly' | 'biweekly' | 'monthly', or null for one event
++ * @param payload.recurrenceInterval Plinth: custom repeat only, 1 to 99
++ * @param payload.recurrenceUnit Plinth: custom repeat only, 'days' | 'weeks'
+  * @param payload.recurrenceUntil Plinth: Unix timestamp of the last possible occurrence, or null for no end
+  * @param [options] Axios request options
+  */
+-async function scheduleMeeting(token: string, { calendarUri, start, end, title, description, attendeeIds, recurrence, recurrenceUntil }: scheduleMeetingParams, options?: AxiosRequestConfig): scheduleMeetingResponse {
++async function scheduleMeeting(token: string, { calendarUri, start, end, title, description, attendeeIds, recurrence, recurrenceUntil, recurrenceInterval, recurrenceUnit }: scheduleMeetingParams, options?: AxiosRequestConfig): scheduleMeetingResponse {
+ 	return axios.post(generateOcsUrl('apps/spreed/api/v4/room/{token}/meeting', { token }), {
+ 		calendarUri,
+ 		start,
+@@ -71,6 +73,8 @@ async function scheduleMeeting(token: string, { calendarUri, start, end, title,
+ 		attendeeIds,
+ 		recurrence,
+ 		recurrenceUntil,
++		recurrenceInterval,
++		recurrenceUnit,
+ 	} as scheduleMeetingParams, options)
+ }
+ 
+diff --git a/src/types/index.ts b/src/types/index.ts
+index bc992c7..90576c1 100644
+--- a/src/types/index.ts
++++ b/src/types/index.ts
+@@ -594,8 +594,10 @@ export type DashboardEvent = components['schemas']['DashboardEvent']
+ 
+ // Plinth: optional recurrence (see RoomController::scheduleMeeting patch).
+ export type scheduleMeetingParams = Required<operations['room-schedule-meeting']>['requestBody']['content']['application/json'] & {
+-	recurrence?: 'daily' | 'weekly' | 'biweekly' | 'monthly' | null
++	recurrence?: 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'custom' | null
+ 	recurrenceUntil?: number | null
++	recurrenceInterval?: number | null
++	recurrenceUnit?: 'days' | 'weeks' | null
+ }
+ export type scheduleMeetingResponse = ApiResponse<operations['room-schedule-meeting']['responses'][200]['content']['application/json']>
+ export type getMutualEventsResponse = ApiResponse<operations['calendar_integration-get-mutual-events']['responses'][200]['content']['application/json']>

@@ -1,0 +1,50 @@
+diff --git a/src/components/CalendarEventsDialog.vue b/src/components/CalendarEventsDialog.vue
+index d5d701f..9f5f880 100644
+--- a/src/components/CalendarEventsDialog.vue
++++ b/src/components/CalendarEventsDialog.vue
+@@ -779,14 +779,18 @@
+ 					<p class="calendar-meeting__recipients">{{ attendeeHint }}</p>
+ 				</template>
+ 				<!-- Plinth 0057/0058: a copy in my own calendar, saved with the meeting; a section of its own. -->
++				<!-- Plinth 0060: a bold section title; the checkbox sits on the helper line under it. -->
+ 				<template v-if="personalCalendar">
+-					<NcCheckboxRadioSwitch v-model="addToMyCalendar" class="calendar-meeting__section calendar-meeting__section-check">
++					<h5 class="calendar-meeting__label calendar-meeting__section">
+ 						{{ t('spreed', 'Add To My Calendar') }}
+-					</NcCheckboxRadioSwitch>
+-					<p class="calendar-meeting__helper">
++					</h5>
++					<NcCheckboxRadioSwitch v-model="addToMyCalendar" class="calendar-meeting__section-check">
+ 						{{ t('spreed', 'Opens your personal calendar to add event') }}
+-					</p>
++					</NcCheckboxRadioSwitch>
+ 				</template>
++				<p class="calendar-meeting__room-link-note">
++					{{ t('spreed', 'Attendees will receive their own calendar invites in the notification emails') }}
++				</p>
+ 
+ 				<template #actions>
+ 					<p v-if="invalidHint" class="calendar-meeting__invalid-hint">
+@@ -869,17 +873,17 @@
+ 	margin-block: calc(var(--default-grid-baseline) * 4) var(--default-grid-baseline);
+ }
+ 
+-// The checkbox sits flush with the form's left edge and its caption reads as a bold section title.
++// Plinth 0060: the checkbox is flush with the form's left edge, its caption is the helper text.
+ .calendar-meeting__section-check {
+ 	:deep(.checkbox-radio-switch__content) {
+ 		padding-inline-start: 0;
+-		font-weight: bold;
+ 	}
+ }
+ 
+-.calendar-meeting__helper {
+-	margin: 0;
+-	color: var(--color-text-maxcontrast);
++.calendar-meeting__room-link-note {
++	margin-block: calc(var(--default-grid-baseline) * 4) 0;
++	font-weight: bold;
++	text-align: center;
+ }
+ 
+ .calendar-meeting__recipients {

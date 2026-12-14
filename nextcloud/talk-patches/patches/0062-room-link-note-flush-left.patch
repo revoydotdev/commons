@@ -1,0 +1,21 @@
+diff --git a/src/components/CalendarEventsDialog.vue b/src/components/CalendarEventsDialog.vue
+index 861a330..9075547 100644
+--- a/src/components/CalendarEventsDialog.vue
++++ b/src/components/CalendarEventsDialog.vue
+@@ -880,11 +880,11 @@ h5.calendar-meeting__section,
+ 	}
+ }
+ 
+-.calendar-meeting__room-link-note {
+-	margin-block: calc(var(--default-grid-baseline) * 4) 0;
+-	font-weight: bold;
+-	text-align: center;
+-}
++	.calendar-meeting__room-link-note {
++		margin-block: calc(var(--default-grid-baseline) * 4) 0;
++		font-weight: bold;
++		text-align: start;
++	}
+ 
+ .calendar-meeting__recipients {
+ 	margin-block: calc(var(--default-grid-baseline) * 2) 0;

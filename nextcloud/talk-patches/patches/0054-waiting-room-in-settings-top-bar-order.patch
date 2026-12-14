@@ -1,0 +1,102 @@
+diff --git a/src/components/ConversationSettings/LobbySettings.vue b/src/components/ConversationSettings/LobbySettings.vue
+index 223722e..146261c 100644
+--- a/src/components/ConversationSettings/LobbySettings.vue
++++ b/src/components/ConversationSettings/LobbySettings.vue
+@@ -50,24 +50,7 @@
+ 			</form>
+ 		</div>
+ 		<div v-if="supportImportEmails" class="import-email-participants">
+-			<h4 class="app-settings-section__subtitle">
+-				{{ t('spreed', 'Import email participants') }}
+-			</h4>
+-			<div class="app-settings-section__hint">
+-				{{ t('spreed', 'You can import a list of email participants from a CSV file.') }}
+-			</div>
+-			<NcButton @click="isImportEmailsDialogOpen = true">
+-				<template #icon>
+-					<NcIconSvgWrapper :svg="IconFileUpload" :size="20" />
+-				</template>
+-				{{ t('spreed', 'Import email participants') }}
+-			</NcButton>
+-
+-			<ImportEmailsDialog
+-				v-if="isImportEmailsDialogOpen"
+-				:token="token"
+-				container=".import-email-participants"
+-				@close="isImportEmailsDialogOpen = false" />
++			<!-- Plinth 0054: Import email participants removed (CSV import of guests is not offered). -->
+ 
+ 			<template v-if="canCreatePollDrafts">
+ 				<h4 class="app-settings-section__subtitle">
+@@ -104,9 +87,7 @@
+ 	name: 'LobbySettings',
+ 
+ 	components: {
+-		NcIconSvgWrapper,
+ 		IconPoll,
+-		ImportEmailsDialog,
+ 		NcButton,
+ 		NcCheckboxRadioSwitch,
+ 		NcDateTimePicker,
+diff --git a/src/components/RightSidebar/RightSidebar.vue b/src/components/RightSidebar/RightSidebar.vue
+index 769c183..98eacfc 100644
+--- a/src/components/RightSidebar/RightSidebar.vue
++++ b/src/components/RightSidebar/RightSidebar.vue
+@@ -33,7 +33,7 @@
+ 		</template>
+ 		<template #description>
+ 			<InternalSignalingHint />
+-			<LobbyStatus v-if="canFullModerate && hasLobbyEnabled" :token="token" />
++			<!-- Plinth 0054: no Turn off Waiting Room / Import email participants strip; the Waiting Room switch is in Settings → Meeting. -->
+ 		</template>
+ 		<NcAppSidebarTab
+ 			v-if="contentState === 'search'"
+diff --git a/src/components/TopBar/TopBar.vue b/src/components/TopBar/TopBar.vue
+index f5d1ef4..f1bbc2c 100644
+--- a/src/components/TopBar/TopBar.vue
++++ b/src/components/TopBar/TopBar.vue
+@@ -132,6 +132,8 @@
+ 
+ 			<!-- Plinth 0053: Public Link sits beside Set Up a Meeting (global admins only; renders nothing otherwise) -->
+ 			<PublicLinkButton v-if="!isSidebar && projectChat && !isInCall" :token="token" />
++			<!-- Plinth 0054: Recording beside them too (admins and working group chairs only; renders nothing otherwise) -->
++			<RecordingButton v-if="!isSidebar && projectChat && !isInCall" :token="token" />
+ 
+ 			<CallButton v-if="!isInCall" class="top-bar__call" shrinkOnMobile />
+ 
+@@ -144,8 +146,6 @@
+ 
+ 			<!-- Plinth project room: full screen as its own icon, the menu as a labelled Settings button -->
+ 			<div v-if="!isSidebar && projectChat" class="top-bar__menu">
+-				<!-- Plinth: recording preferences (admins and working group chairs only; renders nothing otherwise) -->
+-				<RecordingButton v-if="!isInCall" :token="token" />
+ 				<NcButton
+ 					v-if="!isInCall"
+ 					class="top-bar__fullscreen"
+@@ -157,6 +157,7 @@
+ 						<IconFullscreenExit v-if="isFullscreen" :size="20" />
+ 						<IconFullscreen v-else :size="20" />
+ 					</template>
++					{{ isFullscreen ? t('spreed', 'Exit Fullscreen') : t('spreed', 'Fullscreen') }}
+ 				</NcButton>
+ 				<TopBarMenu
+ 					:token="token"
+@@ -511,8 +512,9 @@
+ 
+ 	// Full screen, Public link and Settings sit together at the trailing edge. In the flow (not
+ 	// absolute) so a wider group wraps to its own row instead of overlapping the centred buttons.
++	// Plinth 0054: Fullscreen and Settings flush to the trailing edge, just clear of the sidebar toggle.
+ 	.top-bar__menu {
+-		margin-inline: auto calc(var(--default-clickable-area) + 3 * var(--default-grid-baseline));
++		margin-inline: auto calc(var(--default-clickable-area) + var(--default-grid-baseline));
+ 		display: flex;
+ 		flex: 0 0 auto;
+ 		align-items: center;
+@@ -522,6 +524,7 @@
+ 	.top-bar__call,
+ 	.top-bar__menu :deep(.button-vue),
+ 	:deep(.top-bar__public-link),
++	:deep(.top-bar__recording),
+ 	:deep(.upcoming-meeting) {
+ 		flex-shrink: 0;
+ 		white-space: nowrap;

@@ -1,0 +1,43 @@
+diff --git a/src/components/CalendarEventsDialog.vue b/src/components/CalendarEventsDialog.vue
+index 1dfbfff..a4b1402 100644
+--- a/src/components/CalendarEventsDialog.vue
++++ b/src/components/CalendarEventsDialog.vue
+@@ -766,11 +766,21 @@
+ }
+ 
+ .calendar-meeting__repeat .calendar-meeting__label {
+-	margin-block-start: 0;
++	margin-block: 0 2px;
++}
++
++// Repeat / Repeat until: top-align the two columns (their labels match the From / To labels above)
++// and use the same label-to-control gap on both, so the select and the date input line up.
++.calendar-meeting__flex-wrapper:not(.calendar-meeting__custom-repeat) {
++	align-items: flex-start;
+ }
+ 
+ .calendar-meeting__repeat-select {
++	// border-box: the native select's 2px border otherwise made it 36px tall beside 34px date and
++	// number inputs, so the Repeat / Repeat until and Every rows sat 2px off each other.
++	box-sizing: border-box;
+ 	width: 100%;
++	height: var(--default-clickable-area);
+ 	min-height: var(--default-clickable-area);
+ 	margin: 0;
+ }
+@@ -853,11 +863,14 @@
+ 		@media (max-width: 600px) {
+ 			grid-template-columns: minmax(0, 1fr);
+ 
+-			// One column: From (date, time), then To (date, time).
++			// One column: From (date, time), then To (date, time). Every cell gets an explicit
++			// order: the unlisted ones default to 0 and would jump ahead of their siblings.
++			& > :nth-child(1) { order: 1; }
+ 			& > :nth-child(3) { order: 2; }
+ 			& > :nth-child(5) { order: 3; }
+ 			& > :nth-child(2) { order: 4; }
+ 			& > :nth-child(4) { order: 5; }
++			& > :nth-child(6) { order: 6; }
+ 		}
+ 	}
+ 

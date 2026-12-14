@@ -1,0 +1,90 @@
+diff --git a/src/components/CalendarEventsDialog.vue b/src/components/CalendarEventsDialog.vue
+index 622a1df..9efb187 100644
+--- a/src/components/CalendarEventsDialog.vue
++++ b/src/components/CalendarEventsDialog.vue
+@@ -301,6 +301,8 @@ function toggleAll(value: boolean) {
+  */
+ function removeSelectedParticipant(value: Participant) {
+ 	selectedAttendeeIds.value = selectedAttendeeIds.value.filter((id) => value.attendeeId !== id)
++	// Plinth: removing someone must also clear "invite all", or the meeting still goes to everyone.
++	checkSelection(selectedAttendeeIds.value)
+ }
+ 
+ /**
+@@ -414,7 +416,7 @@ async function submitNewMeeting() {
+ 						<template #icon>
+ 							<IconPlus :size="20" />
+ 						</template>
+-						{{ t('spreed', 'Schedule a meeting') }}
++						{{ t('spreed', 'Schedule a Meeting') }}
+ 					</NcButton>
+ 				</div>
+ 			</template>
+@@ -425,19 +427,22 @@ async function submitNewMeeting() {
+ 				id="calendar-meeting"
+ 				v-model:open="isFormOpen"
+ 				class="calendar-meeting"
+-				:name="t('spreed', 'Schedule a meeting')"
++				:name="t('spreed', 'Schedule a Meeting')"
+ 				size="normal"
+ 				closeOnClickOutside
+ 				:container="container">
++				<!-- Plinth: both labels sit above their box, in one style (labelOutside + explicit label). -->
++				<label for="calendar-meeting-title" class="calendar-meeting__label">{{ t('spreed', 'Meeting Title') }}</label>
+ 				<NcTextField
++					id="calendar-meeting-title"
+ 					v-model="newMeetingTitle"
+-					:label="t('spreed', 'Meeting title')"
+-					labelVisible />
++					labelOutside />
++				<label for="calendar-meeting-description" class="calendar-meeting__label">{{ t('spreed', 'Description') }}</label>
+ 				<NcTextArea
++					id="calendar-meeting-description"
+ 					v-model="newMeetingDescription"
+-					:label="t('spreed', 'Description')"
+ 					resize="vertical"
+-					labelVisible />
++					labelOutside />
+ 				<div class="calendar-meeting__flex-wrapper">
+ 					<NcDateTimePickerNative
+ 						id="schedule_meeting_input"
+@@ -470,7 +475,7 @@ async function submitNewMeeting() {
+ 						{{ option.label }}
+ 					</template>
+ 				</NcSelect>
+-				<h5 v-if="!isOneToOneConversation" class="calendar-meeting__header">
++				<h5 v-if="!isOneToOneConversation" class="calendar-meeting__header calendar-meeting__label">
+ 					{{ t('spreed', 'Attendees') }}
+ 				</h5>
+ 				<div
+@@ -486,7 +491,8 @@ async function submitNewMeeting() {
+ 					<NcCheckboxRadioSwitch v-model="selectAll" @update:modelValue="toggleAll">
+ 						{{ inviteLabel }}
+ 					</NcCheckboxRadioSwitch>
+-					<NcButton v-if="!isOneToOneConversation && !selectAll" variant="tertiary" @click="isSelectorOpen = true">
++					<!-- Plinth: Add attendees stays available while "invite all" is on; the selector opens with everyone checked. -->
++					<NcButton v-if="!isOneToOneConversation" variant="tertiary" @click="isSelectorOpen = true">
+ 						<template #icon>
+ 							<IconAccountPlusOutline :size="20" />
+ 						</template>
+@@ -569,6 +575,20 @@ async function submitNewMeeting() {
+ </template>
+ 
+ <style lang="scss" scoped>
++/* Plinth: Meeting Title and Description labels, identical and above their boxes. */
++.calendar-meeting__label {
++	display: block;
++	margin-block: calc(var(--default-grid-baseline) * 2) var(--default-grid-baseline);
++	font-size: var(--default-font-size);
++	font-weight: bold;
++}
++
++/* Plinth: the Attendees heading uses the same label style (an h5 otherwise renders smaller). */
++h5.calendar-meeting__label {
++	margin-block: calc(var(--default-grid-baseline) * 2) var(--default-grid-baseline);
++	line-height: inherit;
++}
++
+ .calendar-events {
+ 	&__list {
+ 		--item-height: calc(2lh + var(--default-grid-baseline) * 3);

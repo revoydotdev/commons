@@ -1,0 +1,483 @@
+diff --git a/lib/GuestManager.php b/lib/GuestManager.php
+index fbf3fbc..992326d 100644
+--- a/lib/GuestManager.php
++++ b/lib/GuestManager.php
+@@ -295,11 +295,11 @@
+ 		if ($room->getLobbyState() !== Webinary::LOBBY_NONE && $room->getLobbyTimer() !== null) {
+ 			$template->addBodyText('');
+ 			$template->addBodyText(
+-				$this->l->t('Click the button below to join the lobby now.'),
+-				$this->l->t('Click the link below to join the lobby now.')
++				$this->l->t('Click the button below to join the Waiting Room now.'),
++				$this->l->t('Click the link below to join the Waiting Room now.')
+ 			);
+ 			$template->addBodyButton(
+-				$this->l->t('Join lobby for "%s"', [$roomName]),
++				$this->l->t('Join the Waiting Room for "%s"', [$roomName]),
+ 				$link
+ 			);
+ 		} else {
+diff --git a/lib/Participant.php b/lib/Participant.php
+index 7a0607d..6702a1b 100644
+--- a/lib/Participant.php
++++ b/lib/Participant.php
+@@ -134,7 +134,7 @@
+ 
+ 	public function getPermissions(): int {
+ 		if (($d = $this->plinthDecision()) !== null) {
+-			return $d['permissions'];
++			return $this->plinthWaitingRoom($d['permissions']);
+ 		}
+ 		$permissions = $this->getPermissionsFromFallbackChain();
+ 
+@@ -143,6 +143,17 @@
+ 			$permissions = Attendee::PERMISSIONS_MAX_DEFAULT;
+ 		}
+ 
++		return $this->plinthWaitingRoom($permissions);
++	}
++
++	/**
++	 * Plinth 0037: the Waiting Room (lobby) is for guests. Anyone signed in to an account skips
++	 * it, so a group chat can hold its public link's guests back without holding back members.
++	 */
++	private function plinthWaitingRoom(int $permissions): int {
++		if ($this->attendee->getActorType() === Attendee::ACTOR_USERS) {
++			return $permissions | Attendee::PERMISSIONS_LOBBY_IGNORE;
++		}
+ 		return $permissions;
+ 	}
+ 
+diff --git a/lib/RoomPresets/Webinar.php b/lib/RoomPresets/Webinar.php
+index 4f2a819..9e1bb75 100644
+--- a/lib/RoomPresets/Webinar.php
++++ b/lib/RoomPresets/Webinar.php
+@@ -32,7 +32,7 @@
+ 
+ 	#[\Override]
+ 	public function getDescription(): string {
+-		return $this->l->t('Restricted conversation with lobby enabled, ideal for public webinars.');
++		return $this->l->t('Restricted conversation with the Waiting Room on, ideal for public webinars.');
+ 	}
+ 
+ 	#[\Override]
+diff --git a/src/components/CallView/CallFailedDialog.vue b/src/components/CallView/CallFailedDialog.vue
+index b73ac25..1ed1d8d 100644
+--- a/src/components/CallView/CallFailedDialog.vue
++++ b/src/components/CallView/CallFailedDialog.vue
+@@ -27,7 +27,7 @@
+ 	400: t('spreed', 'Recording consent is required'),
+ 	403: t('spreed', 'This conversation is read-only'),
+ 	404: t('spreed', 'Conversation not found or not joined'),
+-	412: t('spreed', "Lobby is still active and you're not a moderator"),
++	412: t('spreed', 'You are still in the Waiting Room. A moderator has to admit you'),
+ } as const
+ const connectionFailed = computed(() => store.getters.connectionFailed(props.token))
+ const connectionFailedDialogId = `connection-failed-${props.token}`
+diff --git a/src/components/ChatView.vue b/src/components/ChatView.vue
+index cbd2396..8e16dc1 100644
+--- a/src/components/ChatView.vue
++++ b/src/components/ChatView.vue
+@@ -187,7 +187,9 @@
+ 		},
+ 
+ 		showGuestWelcomeWindow() {
+-			return this.isGuestWithoutDisplayName
++			// Plinth 0037: MainView asks for the name first, before the Waiting Room or a call
++			return false
++				&& this.isGuestWithoutDisplayName
+ 				&& !this.conversation.hasCall
+ 				&& !this.conversation.objectType !== CONVERSATION.OBJECT_TYPE.VIDEO_VERIFICATION
+ 		},
+diff --git a/src/components/ConversationSettings/LobbySettings.vue b/src/components/ConversationSettings/LobbySettings.vue
+index db02d99..223722e 100644
+--- a/src/components/ConversationSettings/LobbySettings.vue
++++ b/src/components/ConversationSettings/LobbySettings.vue
+@@ -9,13 +9,13 @@
+ 			<NcNoteCard
+ 				v-if="hasCall && !hasLobbyEnabled"
+ 				type="warning"
+-				:text="t('spreed', 'Enabling the lobby will remove non-moderators from the ongoing call.')" />
++				:text="t('spreed', 'Turning on the Waiting Room moves guests out of the ongoing call until a moderator admits them.')" />
+ 			<NcCheckboxRadioSwitch
+ 				:modelValue="hasLobbyEnabled"
+ 				type="switch"
+ 				:disabled="isLobbyStateLoading"
+ 				@update:modelValue="toggleLobby">
+-				{{ t('spreed', 'Enable lobby, restricting the conversation to moderators') }}
++				{{ t('spreed', 'Waiting Room: guests wait until a moderator admits them') }}
+ 			</NcCheckboxRadioSwitch>
+ 		</div>
+ 		<div v-if="hasLobbyEnabled" class="app-settings-subsection">
+diff --git a/src/components/LobbyScreen.vue b/src/components/LobbyScreen.vue
+index 1f01255..8a77684 100644
+--- a/src/components/LobbyScreen.vue
++++ b/src/components/LobbyScreen.vue
+@@ -10,7 +10,7 @@
+ 			<h2>{{ currentConversationName }}</h2>
+ 
+ 			<p class="lobby__timer">
+-				{{ t('spreed', 'You are currently waiting in the lobby') }}
++				{{ t('spreed', 'You are in the Waiting Room') }}
+ 			</p>
+ 
+ 			<p
+diff --git a/src/components/NewConversationDialog/NewConversationSetupPage.vue b/src/components/NewConversationDialog/NewConversationSetupPage.vue
+index ce97007..6f5f35e 100644
+--- a/src/components/NewConversationDialog/NewConversationSetupPage.vue
++++ b/src/components/NewConversationDialog/NewConversationSetupPage.vue
+@@ -150,7 +150,7 @@
+ 		case 'readOnly':
+ 			return value === 1 ? t('spreed', 'This conversation is read-only') : null
+ 		case 'lobbyState':
+-			return value === 1 ? t('spreed', 'Enable lobby, restricting the conversation to moderators') : null
++			return value === 1 ? t('spreed', 'Waiting Room: guests wait until a moderator admits them') : null
+ 		case 'recordingConsent':
+ 			return value === 1 ? t('spreed', 'Require recording consent before joining call in this conversation') : null
+ 		case 'sipEnabled':
+diff --git a/src/components/PermissionsEditor/PermissionsEditor.vue b/src/components/PermissionsEditor/PermissionsEditor.vue
+index f74072d..8c20841 100644
+--- a/src/components/PermissionsEditor/PermissionsEditor.vue
++++ b/src/components/PermissionsEditor/PermissionsEditor.vue
+@@ -23,7 +23,7 @@
+ 					<NcCheckboxRadioSwitch
+ 						v-model="lobbyIgnore"
+ 						class="checkbox">
+-						{{ t('spreed', 'Skip the lobby') }}
++						{{ t('spreed', 'Skip the Waiting Room') }}
+ 					</NcCheckboxRadioSwitch>
+ 					<NcCheckboxRadioSwitch
+ 						v-model="chatMessages"
+diff --git a/src/components/RightSidebar/LobbyStatus.vue b/src/components/RightSidebar/LobbyStatus.vue
+index 16c6963..5cee167 100644
+--- a/src/components/RightSidebar/LobbyStatus.vue
++++ b/src/components/RightSidebar/LobbyStatus.vue
+@@ -43,7 +43,7 @@
+ 			<template #icon>
+ 				<IconLockOpenOutline :size="20" />
+ 			</template>
+-			{{ t('spreed', 'Disable lobby') }}
++			{{ t('spreed', 'Turn off Waiting Room') }}
+ 		</NcButton>
+ 
+ 		<NcButton v-if="supportImportEmails" @click="isImportEmailsDialogOpen = true">
+diff --git a/src/components/RightSidebar/Participants/Participant.spec.js b/src/components/RightSidebar/Participants/Participant.spec.js
+index 8559aa2..68634ed 100644
+--- a/src/components/RightSidebar/Participants/Participant.spec.js
++++ b/src/components/RightSidebar/Participants/Participant.spec.js
+@@ -186,10 +186,10 @@
+ 		]
+ 
+ 		const testLobbyCases = [
+-			['Alice', 'alice', ATTENDEE.ACTOR_TYPE.USERS, PARTICIPANT.TYPE.USER, 'Alice(in the lobby)'],
+-			['Alice', 'guest-id', ATTENDEE.ACTOR_TYPE.GUESTS, PARTICIPANT.TYPE.GUEST, 'Alice(guest)(in the lobby)'],
+-			['Alice', 'guest-id', ATTENDEE.ACTOR_TYPE.EMAILS, PARTICIPANT.TYPE.GUEST, 'Alice(guest)(in the lobby)'],
+-			['', 'guest-id', ATTENDEE.ACTOR_TYPE.GUESTS, PARTICIPANT.TYPE.GUEST, 'Guest(guest)(in the lobby)'],
++			['Alice', 'alice', ATTENDEE.ACTOR_TYPE.USERS, PARTICIPANT.TYPE.USER, 'Alice(in the Waiting Room)'],
++			['Alice', 'guest-id', ATTENDEE.ACTOR_TYPE.GUESTS, PARTICIPANT.TYPE.GUEST, 'Alice(guest)(in the Waiting Room)'],
++			['Alice', 'guest-id', ATTENDEE.ACTOR_TYPE.EMAILS, PARTICIPANT.TYPE.GUEST, 'Alice(guest)(in the Waiting Room)'],
++			['', 'guest-id', ATTENDEE.ACTOR_TYPE.GUESTS, PARTICIPANT.TYPE.GUEST, 'Guest(guest)(in the Waiting Room)'],
+ 			['Alice', 'alice', ATTENDEE.ACTOR_TYPE.USERS, PARTICIPANT.TYPE.MODERATOR, 'Alice(moderator)'],
+ 			['Alice', 'guest-id', ATTENDEE.ACTOR_TYPE.GUESTS, PARTICIPANT.TYPE.GUEST_MODERATOR, 'Alice(moderator)(guest)'],
+ 		]
+diff --git a/src/components/RightSidebar/Participants/ParticipantItem.vue b/src/components/RightSidebar/Participants/ParticipantItem.vue
+index 85d4a3e..705d212 100644
+--- a/src/components/RightSidebar/Participants/ParticipantItem.vue
++++ b/src/components/RightSidebar/Participants/ParticipantItem.vue
+@@ -35,7 +35,7 @@
+ 				<span v-if="showModeratorLabel" class="participant__user-badge">({{ t('spreed', 'moderator') }})</span>
+ 				<span v-if="isBridgeBotUser" class="participant__user-badge">({{ t('spreed', 'bot') }})</span>
+ 				<span v-if="isGuestActor || isEmailActor" class="participant__user-badge">({{ t('spreed', 'guest') }})</span>
+-				<span v-if="!isSelf && isLobbyEnabled && !canSkipLobby" class="participant__user-badge">({{ t('spreed', 'in the lobby') }})</span>
++				<span v-if="!isSelf && isLobbyEnabled && !canSkipLobby" class="participant__user-badge">({{ t('spreed', 'in the Waiting Room') }})</span>
+ 			</span>
+ 		</template>
+ 
+@@ -95,22 +95,25 @@
+ 				<NcButton
+ 					v-if="canSkipLobby"
+ 					variant="tertiary"
+-					:title="t('spreed', 'Move back to lobby')"
+-					:aria-label="t('spreed', 'Move back to lobby')"
++					:title="t('spreed', 'Move back to the Waiting Room')"
++					:aria-label="t('spreed', 'Move back to the Waiting Room')"
+ 					@click="setLobbyPermission(false)">
+ 					<template #icon>
+ 						<IconAccountMinusOutline :size="20" />
+ 					</template>
+ 				</NcButton>
++				<!-- Plinth 0037: a labelled "Admit" button, as in Zoom, instead of a bare icon -->
+ 				<NcButton
+ 					v-else
+-					variant="tertiary"
+-					:title="t('spreed', 'Move to conversation')"
+-					:aria-label="t('spreed', 'Move to conversation')"
++					variant="primary"
++					size="small"
++					:title="t('spreed', 'Admit {name} from the Waiting Room', { name: computedName })"
++					:aria-label="t('spreed', 'Admit {name} from the Waiting Room', { name: computedName })"
+ 					@click="setLobbyPermission(true)">
+ 					<template #icon>
+ 						<IconAccountPlusOutline :size="20" />
+ 					</template>
++					{{ t('spreed', 'Admit') }}
+ 				</NcButton>
+ 			</template>
+ 		</template>
+diff --git a/src/components/RightSidebar/Participants/ParticipantPermissionsEditor.spec.js b/src/components/RightSidebar/Participants/ParticipantPermissionsEditor.spec.js
+index 113d655..2701357 100644
+--- a/src/components/RightSidebar/Participants/ParticipantPermissionsEditor.spec.js
++++ b/src/components/RightSidebar/Participants/ParticipantPermissionsEditor.spec.js
+@@ -95,7 +95,7 @@
+ 
+ 			const permissionsMap = [
+ 				{ label: 'Start a call', value: !!(permissions & PARTICIPANT.PERMISSIONS.CALL_START) },
+-				{ label: 'Skip the lobby', value: !!(permissions & PARTICIPANT.PERMISSIONS.LOBBY_IGNORE) },
++				{ label: 'Skip the Waiting Room', value: !!(permissions & PARTICIPANT.PERMISSIONS.LOBBY_IGNORE) },
+ 				{ label: 'Can post messages', value: !!(permissions & PARTICIPANT.PERMISSIONS.CHAT) },
+ 				{ label: 'Can add reactions', value: !!(permissions & PARTICIPANT.PERMISSIONS.REACT) },
+ 				{ label: 'Enable the microphone', value: !!(permissions & PARTICIPANT.PERMISSIONS.PUBLISH_AUDIO) },
+@@ -138,7 +138,7 @@
+ 
+ 			// Add a permission
+ 			const permissionCheckboxes = getPermissionCheckboxes(wrapper)
+-			getByText(permissionCheckboxes, 'Skip the lobby').vm.$emit('update:modelValue', true)
++			getByText(permissionCheckboxes, 'Skip the Waiting Room').vm.$emit('update:modelValue', true)
+ 			await nextTick()
+ 
+ 			// Click the submit button
+diff --git a/src/components/RightSidebar/Participants/ParticipantsTab.vue b/src/components/RightSidebar/Participants/ParticipantsTab.vue
+index e0f81bf..62ce886 100644
+--- a/src/components/RightSidebar/Participants/ParticipantsTab.vue
++++ b/src/components/RightSidebar/Participants/ParticipantsTab.vue
+@@ -198,6 +198,8 @@
+ 
+ 		participants() {
+ 			const list = this.$store.getters.participantsList(this.token).slice().sort(this.sortParticipants)
++				// Plinth 0037: a guest is listed (and can be admitted) only once they have entered a name
++				.filter((participant) => !(participant.actorType === ATTENDEE.ACTOR_TYPE.GUESTS && !participant.displayName && !participant.inCall))
+ 			return filterSidebarParticipants(this.$store.getters.conversation(this.token), list)
+ 		},
+ 
+diff --git a/src/components/TopBar/PublicLinkButton.vue b/src/components/TopBar/PublicLinkButton.vue
+index 898b79d..af0f925 100644
+--- a/src/components/TopBar/PublicLinkButton.vue
++++ b/src/components/TopBar/PublicLinkButton.vue
+@@ -115,7 +115,7 @@
+ 						{{ t('spreed', 'Let people without an account join {group}\'s chat and calls with a link and a password. They join this conversation itself, so they are in the same calls as the members.', { group: projectName }) }}
+ 					</p>
+ 					<p>
+-						{{ t('spreed', 'Once in, guests can read this chat\'s history and see files shared in it. Members don\'t need the password.') }}
++						{{ t('spreed', 'Guests enter the password and their name, then wait in the Waiting Room until a moderator admits them. Once admitted, they join the call and can read this chat\'s history and see files shared in it. Members skip the password and the Waiting Room.') }}
+ 					</p>
+ 					<NcButton variant="primary" :disabled="busy" @click="post('')">
+ 						<template #icon>
+@@ -166,7 +166,7 @@
+ 					</p>
+ 
+ 					<p class="public-link__hint">
+-						{{ t('spreed', 'Anyone with the link and the password joins this conversation directly. Make a new password to lock out everyone who has the old one.') }}
++						{{ t('spreed', 'Guests wait in the Waiting Room until a moderator clicks Admit next to their name in Participants. Make a new password to lock out everyone who has the old one.') }}
+ 					</p>
+ 
+ 					<div class="public-link__actions">
+diff --git a/src/components/WaitingRoomNotices.vue b/src/components/WaitingRoomNotices.vue
+new file mode 100644
+index 0000000..ddb11ab
+--- /dev/null
++++ b/src/components/WaitingRoomNotices.vue
+@@ -0,0 +1,115 @@
++<!--
++  - Plinth 0037: Zoom-style Waiting Room notices for guests.
++  - 1. Once the guest has a name and is held in the Waiting Room: "You're in the Waiting Room".
++  - 2. When a moderator admits them (or turns the Waiting Room off): "You've been admitted",
++  -    and the call opens with camera and microphone on. If no call is running yet, it opens as
++  -    soon as one starts. When the call needs recording consent, the device check opens instead,
++  -    because consent has to be given there.
++-->
++
++<script setup lang="ts">
++import { emit } from '@nextcloud/event-bus'
++import { t } from '@nextcloud/l10n'
++import { computed, ref, watch } from 'vue'
++import { useStore } from 'vuex'
++import NcDialog from '@nextcloud/vue/components/NcDialog'
++import { useIsInCall } from '../composables/useIsInCall.js'
++import { useJoinCall } from '../composables/useJoinCall.ts'
++import { CALL } from '../constants.ts'
++
++const props = defineProps<{
++	token: string
++}>()
++
++const store = useStore()
++const isInCall = useIsInCall()
++const { joinCall } = useJoinCall()
++
++const conversation = computed(() => store.getters.conversation(props.token))
++const isInLobby = computed(() => Boolean(store.getters.isInLobby))
++const hasCall = computed(() => Boolean(conversation.value?.hasCall))
++
++const showWaiting = ref(false)
++const showAdmitted = ref(false)
++const wasWaiting = ref(false)
++const joinPending = ref(false)
++
++const ADMITTED_AUTO_CLOSE_MS = 6000
++let admittedTimer: ReturnType<typeof setTimeout> | undefined
++
++watch(() => props.token, () => {
++	showWaiting.value = false
++	showAdmitted.value = false
++	wasWaiting.value = false
++	joinPending.value = false
++})
++
++watch(isInLobby, (inLobby) => {
++	if (inLobby) {
++		if (!wasWaiting.value) {
++			wasWaiting.value = true
++			showAdmitted.value = false
++			showWaiting.value = true
++		}
++		return
++	}
++	if (!wasWaiting.value) {
++		return
++	}
++	// Admitted
++	wasWaiting.value = false
++	showWaiting.value = false
++	showAdmitted.value = true
++	clearTimeout(admittedTimer)
++	admittedTimer = setTimeout(() => {
++		showAdmitted.value = false
++	}, ADMITTED_AUTO_CLOSE_MS)
++	joinPending.value = true
++	tryJoin()
++}, { immediate: true })
++
++watch(hasCall, () => tryJoin())
++
++/**
++ * Open the call with video once the guest is admitted and a call is running.
++ */
++function tryJoin() {
++	if (!joinPending.value || isInLobby.value || isInCall.value || !hasCall.value || !conversation.value) {
++		return
++	}
++	joinPending.value = false
++	const needsConsent = conversation.value.recordingConsent === CALL.RECORDING_CONSENT.ENABLED
++		|| [CALL.RECORDING.VIDEO_STARTING, CALL.RECORDING.AUDIO_STARTING, CALL.RECORDING.VIDEO, CALL.RECORDING.AUDIO]
++			.includes(conversation.value.callRecording)
++	if (needsConsent) {
++		emit('talk:media-settings:show')
++		return
++	}
++	joinCall(props.token, { withVideo: true })
++}
++
++const waitingMessage = computed(() => conversation.value?.displayName
++	? t('spreed', 'You are in the Waiting Room for {conversation}. A host will let you in soon. Please keep this page open.', { conversation: conversation.value.displayName })
++	: t('spreed', 'A host will let you in soon. Please keep this page open.'))
++
++const admittedMessage = computed(() => hasCall.value
++	? t('spreed', 'A host let you in. The call is opening with your camera and microphone on.')
++	: t('spreed', 'A host let you in. The call will open as soon as it starts.'))
++</script>
++
++<template>
++	<NcDialog
++		v-if="showWaiting"
++		v-model:open="showWaiting"
++		:name="t('spreed', 'You are in the Waiting Room')"
++		:message="waitingMessage"
++		:buttons="[{ label: t('spreed', 'OK'), variant: 'primary', callback: () => {} }]"
++		size="small" />
++	<NcDialog
++		v-if="showAdmitted"
++		v-model:open="showAdmitted"
++		:name="t('spreed', 'You have been admitted')"
++		:message="admittedMessage"
++		:buttons="[{ label: t('spreed', 'OK'), variant: 'primary', callback: () => {} }]"
++		size="small" />
++</template>
+diff --git a/src/composables/useJoinCall.ts b/src/composables/useJoinCall.ts
+index 091214e..c5cd3dd 100644
+--- a/src/composables/useJoinCall.ts
++++ b/src/composables/useJoinCall.ts
+@@ -55,12 +55,14 @@
+ 	 * @param options.recordingConsent - whether to join the call with recording consent
+ 	 * @param options.shouldStartRecording - whether to start the recording together with the call (requires recording backend)
+ 	 * @param options.directCall - whether to join call with video off
++	 * @param options.withVideo - Plinth 0037: join with camera and microphone on (admitted from the Waiting Room)
+ 	 */
+ 	async function joinCall(token: string, {
+ 		silent = false,
+ 		recordingConsent = false,
+ 		shouldStartRecording = false,
+ 		directCall = false,
++		withVideo = false,
+ 	} = {}) {
+ 		const conversation = vuexStore.getters.conversation(token)
+ 		if (!actorStore.participantIdentifier.sessionId || conversation.attendeeId !== actorStore.participantIdentifier.attendeeId) {
+@@ -85,7 +87,10 @@
+ 		emit('toggle-navigation', { open: false })
+ 
+ 		const options: Partial<Record<'audioOn' | 'videoOn', boolean>> = {}
+-		if (!settingsStore.showMediaSettings || directCall) {
++		if (withVideo) {
++			options.videoOn = true
++			options.audioOn = true
++		} else if (!settingsStore.showMediaSettings || directCall) {
+ 			// Join calls with video off if device preview skipped or bypassed
+ 			options.videoOn = false
+ 			if (settingsStore.startWithoutMedia) {
+diff --git a/src/views/MainView.vue b/src/views/MainView.vue
+index c908df7..00010ba 100644
+--- a/src/views/MainView.vue
++++ b/src/views/MainView.vue
+@@ -11,20 +11,22 @@
+ import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
+ import { computed, onMounted, onUnmounted, watch, watchEffect } from 'vue'
+ import { useRoute, useRouter } from 'vue-router'
++import { useStore } from 'vuex'
+ import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+ import IconVideoOutline from 'vue-material-design-icons/VideoOutline.vue'
+-import { useStore } from 'vuex'
+ import CallFailedDialog from '../components/CallView/CallFailedDialog.vue'
+ import CallView from '../components/CallView/CallView.vue'
+ import ChatView from '../components/ChatView.vue'
+ import ExternalCallView from '../components/ExternalCallView.vue'
++import GuestWelcomeWindow from '../components/GuestWelcomeWindow.vue'
+ import LobbyScreen from '../components/LobbyScreen.vue'
+ import PollViewer from '../components/PollViewer/PollViewer.vue'
+ import TopBar from '../components/TopBar/TopBar.vue'
++import WaitingRoomNotices from '../components/WaitingRoomNotices.vue'
+ import { useIsInCall } from '../composables/useIsInCall.js'
+-import { useProjectRoom } from '../composables/useProjectRoom.js'
+ import { useJoinCall } from '../composables/useJoinCall.ts'
+ import { watchJoinedConversation } from '../composables/useJoinedConversation.ts'
++import { useProjectRoom } from '../composables/useProjectRoom.js'
+ import { CALL, CONVERSATION } from '../constants.ts'
+ import { getTalkConfig } from '../services/CapabilitiesManager.ts'
+ import { useActorStore } from '../stores/actor.ts'
+@@ -62,6 +64,9 @@
+ }
+ 
+ const isInLobby = computed(() => store.getters.isInLobby)
++// Plinth 0037: a guest names themselves first, before the Waiting Room or a call (Zoom order)
++const needsGuestName = computed(() => actorStore.isActorGuest && !actorStore.displayName
++	&& store.getters.conversation(props.token)?.objectType !== CONVERSATION.OBJECT_TYPE.VIDEO_VERIFICATION)
+ const connectionFailed = computed(() => store.getters.connectionFailed(props.token))
+ const isVoiceRoom = computed(() => Boolean(store.getters.conversation(props.token)?.attributes & CONVERSATION.ATTRIBUTE.VOICE_ROOM))
+ const isInExternalCall = computed(() => {
+@@ -145,6 +150,8 @@
+ 
+ <template>
+ 	<div class="main-view">
++		<GuestWelcomeWindow v-if="needsGuestName" :token="token" />
++		<WaitingRoomNotices v-else :token="token" />
+ 		<LobbyScreen v-if="isInLobby" />
+ 		<template v-else>
+ 			<TopBar v-if="!isInExternalCall" :isInCall="isInCall" :projectChat="chatInSidebar" />

@@ -1,0 +1,146 @@
+diff --git a/lib/Controller/RecordingController.php b/lib/Controller/RecordingController.php
+index 3435422..5beaf4c 100644
+--- a/lib/Controller/RecordingController.php
++++ b/lib/Controller/RecordingController.php
+@@ -365,8 +365,9 @@
+ 			|| !\OC::$server->get(\OCP\IGroupManager::class)->isInGroup($this->userId, 'proj-superadmin')
+ 			|| !is_array($settings)
+ 			|| ($settings['record'] ?? false) !== true
+-			|| $status !== Room::RECORDING_AUDIO
+-			|| $this->room->getRecordingConsent() !== RecordingService::CONSENT_REQUIRED_YES) {
++			// Plinth 0025: notice-based (Zoom-style); every participant is told when recording starts or
++			// stops (patch 0019 notice), so per-room pre-join consent is no longer required.
++			|| $status !== Room::RECORDING_AUDIO) {
+ 			return new DataResponse(['error' => 'admin_only_or_recording_disabled'], Http::STATUS_FORBIDDEN);
+ 		}
+ 		try {
+diff --git a/lib/Recording/AutoRecordingListener.php b/lib/Recording/AutoRecordingListener.php
+index ed7d359..27fc43c 100644
+--- a/lib/Recording/AutoRecordingListener.php
++++ b/lib/Recording/AutoRecordingListener.php
+@@ -43,8 +43,8 @@
+ 		$room = $event->getRoom();
+ 		$settings = json_decode($this->config->getAppValue('projecthub', 'recording.room.' . $room->getToken(), ''), true);
+ 		if (!is_array($settings)
+-			|| ($settings['record'] ?? false) !== true
+-			|| $room->getRecordingConsent() !== RecordingService::CONSENT_REQUIRED_YES) {
++			// Plinth 0025: notice-based recording, no pre-join consent requirement
++			|| ($settings['record'] ?? false) !== true) {
+ 			return;
+ 		}
+ 		if (!in_array($room->getCallRecording(), [Room::RECORDING_NONE, Room::RECORDING_FAILED], true)) {
+diff --git a/src/components/CallView/BottomBar.vue b/src/components/CallView/BottomBar.vue
+index 7382e36..7cefcab 100644
+--- a/src/components/CallView/BottomBar.vue
++++ b/src/components/CallView/BottomBar.vue
+@@ -27,6 +27,7 @@
+ import IconViewGalleryOutline from 'vue-material-design-icons/ViewGalleryOutline.vue'
+ import IconViewGridOutline from 'vue-material-design-icons/ViewGridOutline.vue'
+ import CallButton from '../TopBar/CallButton.vue'
++import CallRecordingToggle from '../TopBar/CallRecordingToggle.vue'
+ import ReactionMenu from '../TopBar/ReactionMenu.vue'
+ import TopBarMediaControls from '../TopBar/TopBarMediaControls.vue'
+ import {
+@@ -503,6 +504,9 @@
+ 				:hideVirtualBackgroundShortcut="hidingList.virtualBackground"
+ 				:localCallParticipantModel="localCallParticipantModel" />
+ 
++			<!-- Plinth 0025: recording on/off, in line with the other call buttons (admins only; see the component) -->
++			<CallRecordingToggle v-if="!isSidebar" :token="token" />
++
+ 			<!-- Reactions menu -->
+ 			<ReactionMenu
+ 				v-if="!isSidebar"
+diff --git a/src/components/TopBar/CallRecordingToggle.vue b/src/components/TopBar/CallRecordingToggle.vue
+index 112e0d4..4ab37be 100644
+--- a/src/components/TopBar/CallRecordingToggle.vue
++++ b/src/components/TopBar/CallRecordingToggle.vue
+@@ -46,12 +46,12 @@
+ 		|| conversation.value?.participantType === PARTICIPANT.TYPE.MODERATOR))
+ 
+ /**
+- * Recording is possible in this room: a recording backend exists, the group's record setting is on and
+- * consent is required for the room, so everyone is asked before joining (the server checks all three).
++ * Recording is possible in this room: a recording backend exists and the group's record setting is on
++ * (the server checks both). Plinth 0025: notice-based, so no pre-join consent is required; every
++ * participant gets the "Recording is on/off" notice instead.
+  */
+ const recordingEnabled = computed(() => !!getTalkConfig(props.token, 'call', 'recording')
+-	&& recordSetting.value
+-	&& conversation.value?.recordingConsent === CALL.RECORDING_CONSENT.ENABLED)
++	&& recordSetting.value)
+ 
+ // A running or starting recording can always be stopped or cancelled.
+ const disabled = computed(() => pending.value
+@@ -65,7 +65,7 @@
+ })
+ 
+ const title = computed(() => (!isStarting.value && !isRecording.value && !recordingEnabled.value)
+-	? t('spreed', 'Recording is not enabled for this group. Enable it before the call so everyone is asked for consent.')
++	? t('spreed', 'Recording is not enabled for this group. Turn it on in Group options.')
+ 	: label.value)
+ 
+ /** Ask ProjectHub whether this user may manage recording here and whether the room records. */
+@@ -107,7 +107,7 @@
+ 		v-if="mayManage"
+ 		class="top-bar__call-recording"
+ 		:class="{ 'top-bar__call-recording--active': isRecording }"
+-		variant="tertiary"
++		:variant="isRecording || isStarting ? 'secondary' : 'tertiary'"
+ 		:disabled="disabled"
+ 		:title="title"
+ 		:aria-label="label"
+@@ -117,7 +117,6 @@
+ 			<IconRecord v-else-if="isRecording" :size="20" class="top-bar__call-recording-dot" />
+ 			<IconRecordOutline v-else :size="20" />
+ 		</template>
+-		{{ label }}
+ 	</NcButton>
+ </template>
+ 
+diff --git a/src/components/TopBar/TopBar.vue b/src/components/TopBar/TopBar.vue
+index b77ccc5..9a90324 100644
+--- a/src/components/TopBar/TopBar.vue
++++ b/src/components/TopBar/TopBar.vue
+@@ -133,7 +133,6 @@
+ 			<CallButton v-if="!isInCall" class="top-bar__call" shrinkOnMobile />
+ 
+ 			<!-- Plinth: in-call recording on/off (admins only, only where recording is possible) -->
+-			<CallRecordingToggle v-if="isInCall" :token="token" />
+ 			<!-- Plinth: centred notice for everyone in the call when recording starts, stops or fails -->
+ 			<CallRecordingNotice v-if="isInCall" :token="token" />
+ 
+@@ -200,7 +199,6 @@
+ import ThreadHeader from '../RightSidebar/Threads/ThreadHeader.vue'
+ import CallButton from './CallButton.vue'
+ import CallRecordingNotice from './CallRecordingNotice.vue'
+-import CallRecordingToggle from './CallRecordingToggle.vue'
+ import CallTime from './CallTime.vue'
+ import EventRoomsMenu from './EventRoomsMenu.vue'
+ import PublicLinkButton from './PublicLinkButton.vue'
+@@ -232,7 +230,6 @@
+ 		CalendarEventsDialog,
+ 		CallButton,
+ 		CallRecordingNotice,
+-		CallRecordingToggle,
+ 		CallTime,
+ 		ConversationIcon,
+ 		EventRoomsMenu,
+diff --git a/src/store/conversationsStore.js b/src/store/conversationsStore.js
+index fc6108f..bf8f325 100644
+--- a/src/store/conversationsStore.js
++++ b/src/store/conversationsStore.js
+@@ -1304,6 +1304,13 @@
+ 		try {
+ 			await startCallRecording(token, callRecording)
+ 		} catch (e) {
++			// Plinth 0025: two moderators pressing Start together. The second is refused with
++			// error "recording" because the first one's recording is already starting, so show the
++			// room's real state instead of rolling this client back to "off" with a failure toast.
++			if (e?.response?.data?.ocs?.data?.error === 'recording') {
++				await context.dispatch('fetchConversation', { token })
++				return
++			}
+ 			console.error(e)
+ 			context.commit('setCallRecording', { token, callRecording: previousCallRecording })
+ 			showError(t('spreed', 'Recording could not be started.'))

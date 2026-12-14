@@ -1,0 +1,24 @@
+diff --git a/src/views/MainView.vue b/src/views/MainView.vue
+index cd94383..c908df7 100644
+--- a/src/views/MainView.vue
++++ b/src/views/MainView.vue
+@@ -41,6 +41,8 @@ const isProjectRoom = useProjectRoom()
+ const isMobile = useIsMobile()
+ // Plinth: in a project room the chat lives in the right sidebar (desktop only)
+ const chatInSidebar = computed(() => isProjectRoom.value && !isMobile.value)
++// Plinth: the project stage must reflect the room's call state, not only whether this user has joined
++const roomHasCall = computed(() => Boolean(store.getters.conversation(props.token)?.hasCall))
+ const { joinCall } = useJoinCall()
+ const router = useRouter()
+ const route = useRoute()
+@@ -151,8 +153,8 @@ function handleDirectCall(routeToken: string) {
+ 			<NcEmptyContent
+ 				v-else-if="chatInSidebar"
+ 				class="project-stage"
+-				:name="t('spreed', 'No call in progress')"
+-				:description="t('spreed', 'Start a call to meet. The chat is in the side panel.')">
++				:name="roomHasCall ? t('spreed', 'A call is in progress') : t('spreed', 'No call in progress')"
++				:description="roomHasCall ? t('spreed', 'Join the call to meet. The chat is in the side panel.') : t('spreed', 'Start a call to meet. The chat is in the side panel.')">
+ 				<template #icon>
+ 					<IconVideoOutline />
+ 				</template>

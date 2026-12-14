@@ -1,0 +1,255 @@
+diff --git a/src/components/TopBar/PublicLinkButton.vue b/src/components/TopBar/PublicLinkButton.vue
+new file mode 100644
+index 0000000..603e880
+--- /dev/null
++++ b/src/components/TopBar/PublicLinkButton.vue
+@@ -0,0 +1,220 @@
++<!--
++  - Plinth: "Public link" for a group's Talk room (global admins only).
++  - It opens a separate, password-protected public conversation for the group, so people
++  - without an account can chat and join calls without seeing the group's own chat.
++  - Backed by ProjectHub: /apps/projecthub/api/public-room (status, create, password).
++-->
++
++<script setup lang="ts">
++import axios from '@nextcloud/axios'
++import { showError, showSuccess } from '@nextcloud/dialogs'
++import { t } from '@nextcloud/l10n'
++import { generateUrl } from '@nextcloud/router'
++import { onMounted, ref, watch } from 'vue'
++import NcButton from '@nextcloud/vue/components/NcButton'
++import NcDialog from '@nextcloud/vue/components/NcDialog'
++import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
++import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
++import IconContentCopy from 'vue-material-design-icons/ContentCopy.vue'
++import IconLinkVariant from 'vue-material-design-icons/LinkVariant.vue'
++
++const props = defineProps<{
++	token: string
++}>()
++
++type Room = { token: string, url: string }
++
++const canManage = ref(false)
++const projectName = ref('')
++const room = ref<Room | null>(null)
++const password = ref<string | null>(null)
++const open = ref(false)
++const busy = ref(false)
++
++const api = (path = '') => generateUrl('/apps/projecthub/api/public-room' + path)
++
++/**
++ * Load whether this user may manage a public link for this group, and whether one exists.
++ */
++async function load() {
++	canManage.value = false
++	room.value = null
++	password.value = null
++	try {
++		const { data } = await axios.get(api(), { params: { token: props.token } })
++		canManage.value = data?.canManage === true
++		projectName.value = data?.project?.name ?? ''
++		room.value = data?.room ?? null
++	} catch {
++		// ProjectHub unavailable or not a group chat: no button.
++	}
++}
++
++/**
++ * @param path '' to create, '/password' for a new password
++ */
++async function post(path: string) {
++	busy.value = true
++	try {
++		const { data } = await axios.post(api(path), { token: props.token })
++		room.value = data.room
++		password.value = data.password ?? null
++	} catch {
++		showError(t('spreed', 'Could not set up the public link'))
++	} finally {
++		busy.value = false
++	}
++}
++
++/**
++ * @param text what to copy
++ * @param done toast on success
++ */
++async function copy(text: string, done: string) {
++	try {
++		await navigator.clipboard.writeText(text)
++		showSuccess(done)
++	} catch {
++		showError(t('spreed', 'Could not copy, select the text and copy it instead'))
++	}
++}
++
++/**
++ * @param event focus on a read-only field: select it for copying by hand
++ */
++function selectAll(event: FocusEvent) {
++	(event.target as HTMLInputElement | null)?.select()
++}
++
++onMounted(load)
++watch(() => props.token, load)
++</script>
++
++<template>
++	<template v-if="canManage">
++		<NcButton
++			class="top-bar__public-link"
++			variant="tertiary"
++			:title="t('spreed', 'Public link')"
++			:aria-label="t('spreed', 'Public link')"
++			@click="open = true">
++			<template #icon>
++				<IconLinkVariant :size="20" />
++			</template>
++			{{ t('spreed', 'Public link') }}
++		</NcButton>
++
++		<NcDialog
++			v-model:open="open"
++			:name="t('spreed', 'Public link')"
++			size="normal"
++			closeOnClickOutside>
++			<div class="public-link">
++				<template v-if="!room">
++					<p>
++						{{ t('spreed', 'Create a separate public conversation for {group}. People without an account join it with the link and a password, and can chat, react, vote in polls and join calls. This group\'s own chat stays private.', { group: projectName }) }}
++					</p>
++					<p>
++						{{ t('spreed', 'The group\'s members are added to it. Global admins moderate it. Everyone waits in the lobby until a moderator opens it.') }}
++					</p>
++					<NcButton variant="primary" :disabled="busy" @click="post('')">
++						<template #icon>
++							<NcLoadingIcon v-if="busy" :size="20" />
++							<IconLinkVariant v-else :size="20" />
++						</template>
++						{{ t('spreed', 'Create public link') }}
++					</NcButton>
++				</template>
++
++				<template v-else>
++					<label class="public-link__label" for="public-link-url">{{ t('spreed', 'Link') }}</label>
++					<div class="public-link__row">
++						<input
++							id="public-link-url"
++							class="public-link__value"
++							:value="room.url"
++							readonly
++							@focus="selectAll">
++						<NcButton :aria-label="t('spreed', 'Copy link')" @click="copy(room.url, t('spreed', 'Link copied'))">
++							<template #icon>
++								<IconContentCopy :size="20" />
++							</template>
++						</NcButton>
++					</div>
++
++					<template v-if="password">
++						<label class="public-link__label" for="public-link-password">{{ t('spreed', 'Password') }}</label>
++						<div class="public-link__row">
++							<input
++								id="public-link-password"
++								class="public-link__value"
++								:value="password"
++								readonly
++								@focus="selectAll">
++							<NcButton :aria-label="t('spreed', 'Copy password')" @click="copy(password, t('spreed', 'Password copied'))">
++								<template #icon>
++									<IconContentCopy :size="20" />
++								</template>
++							</NcButton>
++						</div>
++						<NcNoteCard type="warning">
++							{{ t('spreed', 'The password is shown only now. Send it separately from the link.') }}
++						</NcNoteCard>
++					</template>
++					<p v-else class="public-link__hint">
++						{{ t('spreed', 'The password was shown when it was set. Make a new one if you need to share it again; the old one stops working.') }}
++					</p>
++
++					<p class="public-link__hint">
++						{{ t('spreed', 'Guests and members wait in the lobby until a moderator opens the conversation (its settings → Meeting → Lobby).') }}
++					</p>
++
++					<div class="public-link__actions">
++						<NcButton :disabled="busy" @click="post('/password')">
++							{{ t('spreed', 'New password') }}
++						</NcButton>
++						<NcButton variant="primary" :href="room.url">
++							{{ t('spreed', 'Open public conversation') }}
++						</NcButton>
++					</div>
++				</template>
++			</div>
++		</NcDialog>
++	</template>
++</template>
++
++<style lang="scss" scoped>
++.public-link {
++	display: flex;
++	flex-direction: column;
++	gap: calc(var(--default-grid-baseline) * 2);
++	padding-block-end: calc(var(--default-grid-baseline) * 2);
++
++	&__label {
++		font-weight: bold;
++	}
++
++	&__row {
++		display: flex;
++		gap: var(--default-grid-baseline);
++	}
++
++	&__value {
++		flex: 1 1 auto;
++		min-width: 0;
++		margin: 0;
++		font-family: var(--font-face-monospace, monospace);
++	}
++
++	&__hint {
++		color: var(--color-text-maxcontrast);
++	}
++
++	&__actions {
++		display: flex;
++		flex-wrap: wrap;
++		justify-content: flex-end;
++		gap: calc(var(--default-grid-baseline) * 2);
++	}
++}
++</style>
+diff --git a/src/components/TopBar/TopBar.vue b/src/components/TopBar/TopBar.vue
+index 4fa2de5..3428bbf 100644
+--- a/src/components/TopBar/TopBar.vue
++++ b/src/components/TopBar/TopBar.vue
+@@ -134,6 +134,8 @@
+ 
+ 			<!-- Plinth project room: full screen as its own icon, the menu as a labelled Settings button -->
+ 			<div v-if="!isSidebar && projectChat" class="top-bar__menu">
++				<!-- Plinth: public link for this group (global admins only; renders nothing otherwise) -->
++				<PublicLinkButton v-if="!isInCall" :token="token" />
+ 				<NcButton
+ 					v-if="!isInCall"
+ 					class="top-bar__fullscreen"
+@@ -188,6 +190,7 @@ import ExtendOneToOneDialog from '../ExtendOneToOneDialog.vue'
+ import ThreadHeader from '../RightSidebar/Threads/ThreadHeader.vue'
+ import CallButton from './CallButton.vue'
+ import CallTime from './CallTime.vue'
++import PublicLinkButton from './PublicLinkButton.vue'
+ import TasksCounter from './TasksCounter.vue'
+ import TopBarMenu from './TopBarMenu.vue'
+ import { toggleFullscreen, useDocumentFullscreen } from '../../composables/useDocumentFullscreen.ts'
+@@ -208,6 +211,7 @@ export default {
+ 	name: 'TopBar',
+ 
+ 	components: {
++		PublicLinkButton,
+ 		// Components
+ 		BreakoutRoomsEditor,
+ 		CalendarEventsDialog,

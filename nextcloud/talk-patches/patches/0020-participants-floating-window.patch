@@ -1,0 +1,950 @@
+diff --git a/src/components/CallView/BottomBar.vue b/src/components/CallView/BottomBar.vue
+index 631a8d9..7382e36 100644
+--- a/src/components/CallView/BottomBar.vue
++++ b/src/components/CallView/BottomBar.vue
+@@ -21,6 +21,7 @@
+ import IconChevronUp from 'vue-material-design-icons/ChevronUp.vue'
+ import IconFullscreen from 'vue-material-design-icons/Fullscreen.vue'
+ import IconFullscreenExit from 'vue-material-design-icons/FullscreenExit.vue'
++import IconPictureInPictureBottomRight from 'vue-material-design-icons/PictureInPictureBottomRight.vue'
+ import IconSubtitles from 'vue-material-design-icons/Subtitles.vue'
+ import IconSubtitlesOutline from 'vue-material-design-icons/SubtitlesOutline.vue'
+ import IconViewGalleryOutline from 'vue-material-design-icons/ViewGalleryOutline.vue'
+@@ -33,6 +34,7 @@
+ 	useDocumentFullscreen,
+ } from '../../composables/useDocumentFullscreen.ts'
+ import { useGetToken } from '../../composables/useGetToken.ts'
++import { useParticipantsPip } from '../../composables/useParticipantsPip.ts'
+ import { ATTENDEE, CONVERSATION } from '../../constants.ts'
+ import {
+ 	getTalkConfig,
+@@ -60,6 +62,26 @@
+ const bottomBar = useTemplateRef('bottomBar')
+ const callButtonWithActions = useTemplateRef('callButtonWithActions')
+ const isMobile = useIsMobile()
++const pip = useParticipantsPip()
++const pipSupported = pip.supported()
++const pipIsOpen = computed(() => !!pip.state.window)
++const pipLabel = computed(() => pipIsOpen.value
++	? t('spreed', 'Close floating participants window')
++	: t('spreed', 'Show participants in a floating window'))
++const pipTitle = computed(() => pipSupported
++	? pipLabel.value
++	: t('spreed', 'Floating participants window needs Chrome or Edge.'))
++
++/**
++ * Opens or closes the floating participants window (a manual open never closes itself on stop sharing).
++ */
++function togglePip() {
++	if (pipIsOpen.value) {
++		pip.close()
++	} else {
++		pip.open({ forShare: false })
++	}
++}
+ 
+ const conversation = computed(() => {
+ 	return store.getters.conversation(token.value) || store.getters.dummyConversation
+@@ -165,11 +187,12 @@
+ const showCallLayoutSwitch = computed(() => !isSidebar && !callViewStore.isEmptyCallView)
+ const isGrid = computed(() => callViewStore.isGrid)
+ 
+-const COLLAPSIBLE_BUTTONS = ['virtualBackground', 'liveTranscription', 'callLayout', 'fullscreen'] as const
++const COLLAPSIBLE_BUTTONS = ['virtualBackground', 'liveTranscription', 'callLayout', 'participantsPip', 'fullscreen'] as const
+ type CollapsibleButtons = Record<typeof COLLAPSIBLE_BUTTONS[number], boolean>
+ const isActionAvailableMask = computed<CollapsibleButtons>(() => ({
+ 	fullscreen: !isSidebar,
+ 	callLayout: showCallLayoutSwitch.value,
++	participantsPip: !isSidebar,
+ 	liveTranscription: !isSidebar && isLiveTranscriptionSupported.value,
+ 	virtualBackground: !isSidebar,
+ }))
+@@ -210,10 +233,12 @@
+ })
+ 
+ onMounted(() => {
++	pip.setTokenSource(bottomBar.value as HTMLElement | null)
+ 	adjustLayout()
+ })
+ 
+ onUnmounted(() => {
++	pip.setTokenSource(null)
+ 	debounceAdjustLayout.clear?.()
+ })
+ 
+@@ -443,6 +468,18 @@
+ 					<IconFullscreenExit v-else :size="20" />
+ 				</template>
+ 			</NcButton>
++			<!-- Floating participants window -->
++			<NcButton
++				v-if="!hidingList.participantsPip"
++				:variant="pipIsOpen ? 'secondary' : 'tertiary'"
++				:aria-label="pipTitle"
++				:title="pipTitle"
++				:disabled="!pipSupported"
++				@click="togglePip">
++				<template #icon>
++					<IconPictureInPictureBottomRight :size="20" />
++				</template>
++			</NcButton>
+ 			<!-- Call layout switcher -->
+ 			<NcButton
+ 				v-if="showCallLayoutSwitch && !hidingList.callLayout"
+@@ -587,6 +624,17 @@
+ 					{{ fullscreenLabel }}
+ 				</NcActionButton>
+ 				<!-- Call layout switcher -->
++				<NcActionButton
++					v-if="!isSidebar && hidingList.participantsPip"
++					:aria-label="pipTitle"
++					:title="pipTitle"
++					:disabled="!pipSupported"
++					@click="togglePip">
++					<template #icon>
++						<IconPictureInPictureBottomRight :size="20" />
++					</template>
++					{{ pipLabel }}
++				</NcActionButton>
+ 				<NcActionButton
+ 					v-if="hidingList.callLayout && showCallLayoutSwitch"
+ 					variant="tertiary"
+diff --git a/src/components/CallView/CallView.vue b/src/components/CallView/CallView.vue
+index df7fc49..261b475 100644
+--- a/src/components/CallView/CallView.vue
++++ b/src/components/CallView/CallView.vue
+@@ -120,6 +120,26 @@
+ 					@selectVideo="handleSelectVideo"
+ 					@clickLocalVideo="handleClickLocalVideo" />
+ 
++				<!-- Floating participants window (Document Picture-in-Picture) -->
++				<Teleport v-if="pip.state.container" :to="pip.state.container">
++					<ParticipantsPip
++						:token="token"
++						:callParticipantModels="callParticipantModels"
++						:sharedDatas="sharedDatas"
++						:speakers="speakers"
++						:localMediaModel="localMediaModel"
++						@returnToCall="pip.returnToCall" />
++				</Teleport>
++
++				<!-- Offered when the browser refused to open the window by itself after sharing started -->
++				<button
++					v-if="pip.state.promptVisible && hasLocalScreen && !isSidebar"
++					type="button"
++					class="pip-prompt"
++					@click="openPipFromPrompt">
++					{{ t('spreed', 'Show participants in a floating window') }}
++				</button>
++
+ 				<ReactionToaster
+ 					v-if="supportedReactions?.length"
+ 					:token="token"
+@@ -161,6 +181,7 @@
+ import { provide, ref } from 'vue'
+ import BottomBar from './BottomBar.vue'
+ import VideosGrid from './Grid/VideosGrid.vue'
++import ParticipantsPip from './ParticipantsPip.vue'
+ import EmptyCallView from './shared/EmptyCallView.vue'
+ import LiveTranscriptionRenderer from './shared/LiveTranscriptionRenderer.vue'
+ import LocalVideo from './shared/LocalVideo.vue'
+@@ -170,6 +191,7 @@
+ import VideoBottomBar from './shared/VideoBottomBar.vue'
+ import VideoVue from './shared/VideoVue.vue'
+ import ViewerOverlayCallView from './shared/ViewerOverlayCallView.vue'
++import { useParticipantsPip } from '../../composables/useParticipantsPip.ts'
+ import { SIMULCAST } from '../../constants.ts'
+ import { fetchPeers } from '../../services/callsService.ts'
+ import { getTalkConfig } from '../../services/CapabilitiesManager.ts'
+@@ -189,6 +211,7 @@
+ 	components: {
+ 		BottomBar,
+ 		EmptyCallView,
++		ParticipantsPip,
+ 		VideosGrid,
+ 		LiveTranscriptionRenderer,
+ 		LocalVideo,
+@@ -241,6 +264,7 @@
+ 			callParticipantCollection,
+ 			devMode,
+ 			callViewStore: useCallViewStore(),
++			pip: useParticipantsPip(),
+ 		}
+ 	},
+ 
+@@ -434,6 +458,14 @@
+ 
+ 		localScreen(localScreen) {
+ 			this._setScreenAvailable(localCallParticipantModel.attributes.peerId, localScreen)
++
++			if (!localScreen) {
++				// Sharing stopped: no prompt any more, and close the window if the share opened it
++				this.pip.state.promptVisible = false
++				if (this.pip.state.openedForShare) {
++					this.pip.close()
++				}
++			}
+ 		},
+ 
+ 		callParticipantModels(models) {
+@@ -524,6 +556,8 @@
+ 	},
+ 
+ 	beforeUnmount() {
++		// Call ended or view replaced: the tiles must unmount so they release their visibility counts
++		this.pip.close()
+ 		this.debounceFetchPeers.clear?.()
+ 		this.callViewStore.setIsEmptyCallView(true)
+ 		EventBus.off('refresh-peer-list', this.debounceFetchPeers)
+@@ -535,6 +569,13 @@
+ 
+ 	methods: {
+ 		t,
++		async openPipFromPrompt() {
++			// Called straight from the click, so the browser sees the user activation
++			if (await this.pip.open({ forShare: true }) === 'opened') {
++				this.pip.state.promptVisible = false
++			}
++		},
++
+ 		// Placeholder data for devMode and screenshotMode
+ 		placeholderImage,
+ 		placeholderName,
+@@ -855,6 +896,33 @@
+ 	--sidebar-container-height: calc(56.25% + var(--top-bar-height) + var(--bottom-bar-height));
+ }
+ 
++.pip-prompt {
++	position: absolute;
++	inset-block-start: var(--default-grid-baseline);
++	inset-inline: 0;
++	margin-inline: auto;
++	width: max-content;
++	max-width: 90%;
++	z-index: 5;
++	min-height: var(--default-clickable-area);
++	padding-inline: calc(var(--default-grid-baseline) * 3);
++	border: 0;
++	border-radius: var(--border-radius-element);
++	background: var(--color-primary-element);
++	color: var(--color-primary-element-text);
++	font: inherit;
++	cursor: pointer;
++
++	&:hover {
++		background: var(--color-primary-element-hover);
++	}
++
++	&:focus-visible {
++		outline: 2px solid var(--color-main-text);
++		outline-offset: 2px;
++	}
++}
++
+ #videos {
+ 	position: absolute;
+ 	width: 100%;
+diff --git a/src/components/CallView/ParticipantsPip.vue b/src/components/CallView/ParticipantsPip.vue
+new file mode 100644
+index 0000000..be9381a
+--- /dev/null
++++ b/src/components/CallView/ParticipantsPip.vue
+@@ -0,0 +1,173 @@
++<!--
++  - SPDX-License-Identifier: AGPL-3.0-or-later
++  Plinth patch 0020: content of the floating participants window. Teleported into the
++  Picture-in-Picture document by CallView. Plain buttons and inline SVG only: Nc* popovers,
++  tooltips and hotkey directives bind to the opener's document. No document.* lookups.
++-->
++
++<template>
++	<div class="plinth-pip__content">
++		<div class="plinth-pip__grid" :data-count="tiles.length || 1">
++			<ParticipantsPipTile
++				v-for="entry in tiles"
++				:key="entry.model.attributes.peerId"
++				:model="entry.model"
++				:sharedData="entry.sharedData"
++				:name="entry.name" />
++			<div v-if="!tiles.length" class="plinth-pip__empty">
++				{{ t('spreed', 'No other participants yet') }}
++			</div>
++			<div v-if="overflow > 0" class="plinth-pip__more">
++				{{ t('spreed', '+{count} more', { count: overflow }) }}
++			</div>
++		</div>
++		<div class="plinth-pip__controls">
++			<button
++				v-if="canPublishAudio"
++				type="button"
++				class="plinth-pip__button"
++				:disabled="!audioAvailable"
++				:aria-pressed="audioEnabled ? 'false' : 'true'"
++				:title="muteLabel"
++				:aria-label="muteLabel"
++				@click="toggleAudio">
++				<svg class="plinth-pip__icon" viewBox="0 0 24 24" aria-hidden="true">
++					<path v-if="audioEnabled" d="M12,2A3,3 0 0,1 15,5V11A3,3 0 0,1 12,14A3,3 0 0,1 9,11V5A3,3 0 0,1 12,2M19,11C19,14.53 16.39,17.44 13,17.93V21H11V17.93C7.61,17.44 5,14.53 5,11H7A5,5 0 0,0 12,16A5,5 0 0,0 17,11H19Z" />
++					<path v-else d="M19,11C19,12.19 18.66,13.3 18.1,14.28L16.87,13.05C17.14,12.43 17.3,11.74 17.3,11H19M15,11.16L9,5.18V5A3,3 0 0,1 12,2A3,3 0 0,1 15,5V11L15,11.16M4.27,3L21,19.73L19.73,21L15.54,16.81C14.77,17.27 13.91,17.58 13,17.72V21H11V17.72C7.72,17.23 5,14.41 5,11H6.7C6.7,14 9.24,16.1 12,16.1C12.81,16.1 13.6,15.91 14.31,15.58L12.65,13.92L12,14A3,3 0 0,1 9,11V10.28L3,4.27L4.27,3Z" />
++				</svg>
++				<span>{{ muteLabel }}</span>
++			</button>
++			<button
++				v-if="isSharing"
++				type="button"
++				class="plinth-pip__button plinth-pip__button--danger"
++				@click="stopSharing">
++				{{ t('spreed', 'Stop sharing') }}
++			</button>
++			<button
++				type="button"
++				class="plinth-pip__button"
++				@click="$emit('returnToCall')">
++				{{ t('spreed', 'Return to call') }}
++			</button>
++		</div>
++	</div>
++</template>
++
++<script>
++import { t } from '@nextcloud/l10n'
++import ParticipantsPipTile from './ParticipantsPipTile.vue'
++import { ATTENDEE, PARTICIPANT } from '../../constants.ts'
++import { getDisplayNameWithFallback } from '../../utils/getDisplayName.ts'
++import { pickPipTiles, PIP_TILE_CAP } from '../../utils/participantsPip.js'
++
++export default {
++	name: 'ParticipantsPip',
++
++	components: {
++		ParticipantsPipTile,
++	},
++
++	props: {
++		token: {
++			type: String,
++			required: true,
++		},
++
++		// The models the main call grid lists (never the local user)
++		callParticipantModels: {
++			type: Array,
++			required: true,
++		},
++
++		sharedDatas: {
++			type: Object,
++			required: true,
++		},
++
++		// CallView's speakers list, most recent speaker first
++		speakers: {
++			type: Array,
++			default: () => [],
++		},
++
++		localMediaModel: {
++			type: Object,
++			required: true,
++		},
++	},
++
++	emits: ['returnToCall'],
++
++	computed: {
++		picked() {
++			// Models without shared data have not been registered by CallView yet
++			const models = this.callParticipantModels.filter((model) => this.sharedDatas[model.attributes.peerId])
++			return pickPipTiles(models, this.speakers, PIP_TILE_CAP)
++		},
++
++		tiles() {
++			return this.picked.tiles.map((model) => ({
++				model,
++				sharedData: this.sharedDatas[model.attributes.peerId],
++				name: this.nameFor(model),
++			}))
++		},
++
++		overflow() {
++			return this.picked.overflow
++		},
++
++		conversation() {
++			return this.$store.getters.conversation(this.token) || this.$store.getters.dummyConversation
++		},
++
++		canPublishAudio() {
++			return !!(this.conversation.permissions & PARTICIPANT.PERMISSIONS.PUBLISH_AUDIO)
++		},
++
++		audioAvailable() {
++			return !!this.localMediaModel.attributes.audioAvailable
++		},
++
++		audioEnabled() {
++			return this.audioAvailable && !!this.localMediaModel.attributes.audioEnabled
++		},
++
++		muteLabel() {
++			return this.audioEnabled ? t('spreed', 'Mute audio') : t('spreed', 'Unmute audio')
++		},
++
++		isSharing() {
++			return !!this.localMediaModel.attributes.localScreen
++		},
++	},
++
++	methods: {
++		t,
++
++		nameFor(model) {
++			const sessionId = model.attributes.nextcloudSessionId
++			const participant = this.$store.getters.findParticipant(this.token, { sessionId }) || {}
++			const name = model.attributes.name || participant.displayName || ''
++			const actorType = model.attributes.actorType || participant.actorType || (model.attributes.userId ? ATTENDEE.ACTOR_TYPE.USERS : ATTENDEE.ACTOR_TYPE.GUESTS)
++			return getDisplayNameWithFallback(name, actorType)
++		},
++
++		toggleAudio() {
++			if (!this.canPublishAudio || !this.audioAvailable) {
++				return
++			}
++			if (this.audioEnabled) {
++				this.localMediaModel.disableAudio()
++			} else {
++				this.localMediaModel.enableAudio()
++			}
++		},
++
++		stopSharing() {
++			this.localMediaModel.stopSharingScreen()
++		},
++	},
++}
++</script>
+diff --git a/src/components/CallView/ParticipantsPipTile.vue b/src/components/CallView/ParticipantsPipTile.vue
+new file mode 100644
+index 0000000..5c70d70
+--- /dev/null
++++ b/src/components/CallView/ParticipantsPipTile.vue
+@@ -0,0 +1,192 @@
++<!--
++  - SPDX-License-Identifier: AGPL-3.0-or-later
++  Plinth patch 0020: one tile of the floating participants window.
++  Rendered into another document: plain elements only, no Nc* popovers, no hotkey
++  directives, no scoped styles (the window gets PIP_CSS), no document.* lookups.
++-->
++
++<template>
++	<div
++		class="plinth-pip__tile"
++		:data-speaking="isSpeaking ? 'true' : 'false'"
++		role="group"
++		:aria-label="name">
++		<video
++			v-if="hasVideo"
++			ref="video"
++			class="plinth-pip__video"
++			autoplay
++			playsinline
++			muted
++			disablePictureInPicture />
++		<div
++			v-else
++			class="plinth-pip__avatar"
++			:style="{ '--plinth-pip-avatar': avatarColor }"
++			aria-hidden="true">
++			{{ initials }}
++		</div>
++		<div class="plinth-pip__label">
++			<span class="plinth-pip__name">{{ name }}</span>
++			<svg
++				v-if="!audioAvailable"
++				class="plinth-pip__icon"
++				viewBox="0 0 24 24"
++				role="img"
++				:aria-label="t('spreed', 'Microphone off')">
++				<title>{{ t('spreed', 'Microphone off') }}</title>
++				<path d="M19,11C19,12.19 18.66,13.3 18.1,14.28L16.87,13.05C17.14,12.43 17.3,11.74 17.3,11H19M15,11.16L9,5.18V5A3,3 0 0,1 12,2A3,3 0 0,1 15,5V11L15,11.16M4.27,3L21,19.73L19.73,21L15.54,16.81C14.77,17.27 13.91,17.58 13,17.72V21H11V17.72C7.72,17.23 5,14.41 5,11H6.7C6.7,14 9.24,16.1 12,16.1C12.81,16.1 13.6,15.91 14.31,15.58L12.65,13.92L12,14A3,3 0 0,1 9,11V10.28L3,4.27L4.27,3Z" />
++			</svg>
++		</div>
++	</div>
++</template>
++
++<script>
++import { t } from '@nextcloud/l10n'
++import attachMediaStream from '../../utils/attachmediastream.js'
++
++export default {
++	name: 'ParticipantsPipTile',
++
++	props: {
++		model: {
++			type: Object,
++			required: true,
++		},
++
++		sharedData: {
++			type: Object,
++			required: true,
++		},
++
++		name: {
++			type: String,
++			required: true,
++		},
++	},
++
++	data() {
++		return {
++			// The blocker this tile raised the visibility counter on, or null. The only
++			// place the counter is touched: one increase is always paired with one decrease.
++			holdingBlocker: null,
++		}
++	},
++
++	computed: {
++		isSpeaking() {
++			return !!this.model.attributes.speaking
++		},
++
++		audioAvailable() {
++			return !!this.model.attributes.audioAvailable
++		},
++
++		// Whether a video could exist at all. Decides whether the counter is touched.
++		videoAvailable() {
++			return !!this.model.attributes.videoAvailable
++		},
++
++		// Same conditions as VideoVue's hasVideo.
++		hasVideo() {
++			return !this.model.attributes.videoBlocked
++				&& this.videoAvailable
++				&& this.sharedData.remoteVideoBlocker.isVideoEnabled()
++				&& (typeof this.model.attributes.stream === 'object')
++				&& !!this.model.attributes.stream
++		},
++
++		initials() {
++			const words = this.name.trim().split(/\s+/).filter(Boolean)
++			if (!words.length) {
++				return '?'
++			}
++			const first = Array.from(words[0])[0]
++			const last = words.length > 1 ? Array.from(words[words.length - 1])[0] : ''
++			return (first + last).toUpperCase()
++		},
++
++		avatarColor() {
++			let hash = 0
++			for (const char of this.name) {
++				hash = (hash * 31 + char.charCodeAt(0)) % 360
++			}
++			return `hsl(${hash}, 35%, 40%)`
++		},
++	},
++
++	watch: {
++		videoAvailable(available) {
++			if (available) {
++				this.acquire()
++			} else {
++				this.release()
++			}
++		},
++
++		hasVideo() {
++			this.$nextTick(() => this.attach())
++		},
++
++		'model.attributes.stream': function() {
++			this.$nextTick(() => this.attach())
++		},
++	},
++
++	mounted() {
++		if (this.videoAvailable) {
++			this.acquire()
++		}
++		this.attach()
++	},
++
++	beforeUnmount() {
++		this.release()
++		if (this.$refs.video) {
++			this.$refs.video.srcObject = null
++		}
++	},
++
++	methods: {
++		t,
++
++		/**
++		 * Ask the SFU for this participant's video again (low simulcast layer). It does not
++		 * unblock a video the local user disabled.
++		 */
++		acquire() {
++			if (this.holdingBlocker) {
++				return
++			}
++			const blocker = this.sharedData.remoteVideoBlocker
++			blocker.increaseVisibleCounter()
++			this.holdingBlocker = blocker
++		},
++
++		release() {
++			if (!this.holdingBlocker) {
++				return
++			}
++			const blocker = this.holdingBlocker
++			this.holdingBlocker = null
++			blocker.decreaseVisibleCounter()
++		},
++
++		attach() {
++			const video = this.$refs.video
++			const stream = this.model.attributes.stream
++			if (!video || !stream) {
++				return
++			}
++
++			attachMediaStream(stream, video)
++			// Audio is played by the model's own audio element.
++			video.muted = true
++			if (video.style.transform === 'scaleX(1)') {
++				video.style.transform = ''
++			}
++			video.play?.()?.catch?.(() => {})
++		},
++	},
++}
++</script>
+diff --git a/src/components/TopBar/TopBarMediaControls.vue b/src/components/TopBar/TopBarMediaControls.vue
+index 3e2aea1..daa1abc 100644
+--- a/src/components/TopBar/TopBarMediaControls.vue
++++ b/src/components/TopBar/TopBarMediaControls.vue
+@@ -109,6 +109,16 @@
+ 				</template>
+ 				{{ t('spreed', 'Stop screensharing') }}
+ 			</NcActionButton>
++			<NcActionButton
++				closeAfterClick
++				:disabled="!pipSupported"
++				:title="pipSupported ? undefined : pipUnsupportedTitle"
++				@click="showParticipantsWindow">
++				<template #icon>
++					<IconPictureInPictureBottomRight :size="20" />
++				</template>
++				{{ t('spreed', 'Show participants') }}
++			</NcActionButton>
+ 		</NcActions>
+ 		<NcButton
+ 			v-else
+@@ -138,10 +148,12 @@
+ import IconMonitorOff from 'vue-material-design-icons/MonitorOff.vue'
+ import IconMonitorShare from 'vue-material-design-icons/MonitorShare.vue'
+ import IconNetworkStrength2Alert from 'vue-material-design-icons/NetworkStrength2Alert.vue'
++import IconPictureInPictureBottomRight from 'vue-material-design-icons/PictureInPictureBottomRight.vue'
+ import LocalAudioControlButton from '../CallView/shared/LocalAudioControlButton.vue'
+ import LocalVideoControlButton from '../CallView/shared/LocalVideoControlButton.vue'
+ import IconBackground from '../../../img/material-icons/replace-background.svg?raw'
+ import { useIsInCall } from '../../composables/useIsInCall.js'
++import { useParticipantsPip } from '../../composables/useParticipantsPip.ts'
+ import { PARTICIPANT } from '../../constants.ts'
+ import { CONNECTION_QUALITY } from '../../utils/webrtc/analyzers/PeerConnectionAnalyzer.js'
+ import { callAnalyzer } from '../../utils/webrtc/index.js'
+@@ -164,6 +176,7 @@
+ 		IconMonitorOff,
+ 		IconMonitorShare,
+ 		IconNetworkStrength2Alert,
++		IconPictureInPictureBottomRight,
+ 	},
+ 
+ 	props: {
+@@ -198,6 +211,7 @@
+ 			IconBackground,
+ 			isInCall: useIsInCall(),
+ 			callAnalyzer,
++			pip: useParticipantsPip(),
+ 		}
+ 	},
+ 
+@@ -216,6 +230,14 @@
+ 			return this.$store.getters.conversation(this.token) || this.$store.getters.dummyConversation
+ 		},
+ 
++		pipSupported() {
++			return this.pip.supported()
++		},
++
++		pipUnsupportedTitle() {
++			return t('spreed', 'Floating participants window needs Chrome or Edge.')
++		},
++
+ 		isScreensharingAllowed() {
+ 			return this.conversation.permissions & PARTICIPANT.PERMISSIONS.PUBLISH_SCREEN
+ 		},
+@@ -433,9 +455,24 @@
+ 			this.model.stopSharingScreen()
+ 		},
+ 
++		showParticipantsWindow() {
++			this.pip.open({ forShare: false })
++		},
++
++		async openPipForShare() {
++			if (!this.pip.supported()) {
++				return
++			}
++			// requestWindow() needs transient user activation; the screen picker can outlast it
++			if (await this.pip.open({ forShare: true }) === 'blocked') {
++				this.pip.state.promptVisible = true
++			}
++		},
++
+ 		startShareScreen(mode) {
+-			this.model.shareScreen(mode, function(err) {
++			this.model.shareScreen(mode, (err) => {
+ 				if (!err) {
++					this.openPipForShare()
+ 					return
+ 				}
+ 
+diff --git a/src/composables/useParticipantsPip.ts b/src/composables/useParticipantsPip.ts
+new file mode 100644
+index 0000000..4e1a2c1
+--- /dev/null
++++ b/src/composables/useParticipantsPip.ts
+@@ -0,0 +1,179 @@
++/**
++ * SPDX-License-Identifier: AGPL-3.0-or-later
++ *
++ * Plinth patch 0020: floating participants window (Document Picture-in-Picture).
++ *
++ * State is module-level so CallView, BottomBar and TopBarMediaControls share one window.
++ * `open()` must reach `requestWindow()` synchronously (it needs transient user activation),
++ * so nothing is awaited before that call.
++ */
++
++import { shallowReactive } from 'vue'
++import { copyTokens, PIP_CSS, pipSupported } from '../utils/participantsPip.js'
++
++type PipWindow = Window & { documentPictureInPicture?: { requestWindow: (options?: { width?: number, height?: number }) => Promise<Window> } }
++
++export type PipOpenResult = 'opened' | 'blocked' | 'failed'
++
++const state = shallowReactive<{
++	window: Window | null
++	container: HTMLElement | null
++	openedForShare: boolean
++	promptVisible: boolean
++}>({
++	window: null,
++	container: null,
++	openedForShare: false,
++	promptVisible: false,
++})
++
++let tokenSource: HTMLElement | null = null
++// Bumped by close() so an open() still waiting on requestWindow() can tell it was cancelled.
++let generation = 0
++let opening = false
++
++/**
++ * The element whose computed style carries the dark call theme (the in-call bottom bar).
++ *
++ * @param element the bottom bar element, or null when it unmounts
++ */
++function setTokenSource(element: HTMLElement | null) {
++	tokenSource = element
++}
++
++/**
++ * Whether the browser can open the window at all.
++ */
++function supported(): boolean {
++	return pipSupported(window)
++}
++
++/**
++ * Clears the shared refs so Vue unmounts the tiles (which releases their visibility counts).
++ */
++function reset() {
++	state.container = null
++	state.window = null
++	state.openedForShare = false
++}
++
++/**
++ * Closes the window and clears the shared refs. Safe to call when nothing is open.
++ */
++function close() {
++	generation++
++	const win = state.window
++	reset()
++	state.promptVisible = false
++	try {
++		win?.close()
++	} catch {
++		// already gone
++	}
++}
++
++/**
++ * Opens the window.
++ *
++ * @param options
++ * @param options.forShare true when screen sharing triggered it, so stopping the share closes it
++ */
++async function open({ forShare = false }: { forShare?: boolean } = {}): Promise<PipOpenResult> {
++	if (!supported()) {
++		return 'failed'
++	}
++	if (state.window) {
++		return 'opened'
++	}
++	if (opening) {
++		return 'failed'
++	}
++
++	const myGeneration = ++generation
++	opening = true
++	state.openedForShare = forShare
++	let pipWindow: Window
++	try {
++		// Synchronous with the caller: no await before this line.
++		pipWindow = await (window as PipWindow).documentPictureInPicture!.requestWindow({ width: 320, height: 240 })
++	} catch (error) {
++		opening = false
++		if (myGeneration === generation) {
++			state.openedForShare = false
++		}
++		return (error as Error)?.name === 'NotAllowedError' ? 'blocked' : 'failed'
++	}
++	opening = false
++
++	if (myGeneration !== generation) {
++		// close() ran while the browser was opening the window.
++		try {
++			pipWindow.close()
++		} catch {
++			// ignore
++		}
++		return 'failed'
++	}
++
++	try {
++		const doc = pipWindow.document
++		const style = doc.createElement('style')
++		style.textContent = PIP_CSS
++		doc.head.appendChild(style)
++
++		const tokens = copyTokens(getComputedStyle(tokenSource ?? document.documentElement))
++		for (const [name, value] of Object.entries(tokens)) {
++			doc.documentElement.style.setProperty(name, value)
++		}
++
++		const container = doc.createElement('div')
++		container.className = 'plinth-pip'
++		doc.body.appendChild(container)
++
++		pipWindow.addEventListener('pagehide', () => {
++			if (state.window === pipWindow) {
++				generation++
++				reset()
++			}
++		})
++
++		state.promptVisible = false
++		state.window = pipWindow
++		state.container = container
++		return 'opened'
++	} catch {
++		state.openedForShare = false
++		try {
++			pipWindow.close()
++		} catch {
++			// ignore
++		}
++		return 'failed'
++	}
++}
++
++/**
++ * Focuses the call tab and closes the window.
++ */
++function returnToCall() {
++	try {
++		window.focus()
++	} catch {
++		// focus may be refused; the window still closes
++	}
++	close()
++}
++
++/**
++ * Shared handle on the floating participants window.
++ */
++export function useParticipantsPip() {
++	return {
++		state,
++		supported,
++		open,
++		close,
++		returnToCall,
++		setTokenSource,
++	}
++}
+diff --git a/src/utils/webrtc/simplewebrtc/getscreenmedia.js b/src/utils/webrtc/simplewebrtc/getscreenmedia.js
+index 69dfcef..d36be19 100644
+--- a/src/utils/webrtc/simplewebrtc/getscreenmedia.js
++++ b/src/utils/webrtc/simplewebrtc/getscreenmedia.js
+@@ -61,7 +61,18 @@
+ 			.then((stream) => callback(null, stream))
+ 			.catch((error) => callback(error))
+ 	} else if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
+-		navigator.mediaDevices.getDisplayMedia({
++		// Plinth patch 0020: Conditional Focus API (Chrome 109+) to keep focus on Talk when a
++		// browser tab is shared. Where it does not exist this stays null and nothing changes.
++		let controller = null
++		try {
++			if (typeof window.CaptureController === 'function') {
++				controller = new window.CaptureController()
++			}
++		} catch (e) {
++			controller = null
++		}
++
++		const options = {
+ 			video: true,
+ 			// Disable default audio optimizations, as they are meant to be used
+ 			// with a microphone input.
+@@ -70,7 +81,25 @@
+ 				autoGainControl: false,
+ 				noiseSuppression: false,
+ 			},
+-		}).then(function(stream) {
++		}
++		if (controller) {
++			options.controller = controller
++		}
++
++		navigator.mediaDevices.getDisplayMedia(options).then(function(stream) {
++			try {
++				const track = stream.getVideoTracks()[0]
++				if (controller && typeof controller.setFocusBehavior === 'function'
++					&& track && track.getSettings().displaySurface === 'browser') {
++					// Must be called right after the promise resolves; the returned promise is ignored on purpose.
++					const focusResult = controller.setFocusBehavior('no-focus-change')
++					if (focusResult && typeof focusResult.catch === 'function') {
++						focusResult.catch(function() {})
++					}
++				}
++			} catch (e) {
++				// Never let a focus preference break screen sharing
++			}
+ 			callback(null, stream)
+ 		}).catch(function(error) {
+ 			callback(error, null)

@@ -1,0 +1,22 @@
+diff --git a/src/components/RightSidebar/Participants/ParticipantsTab.vue b/src/components/RightSidebar/Participants/ParticipantsTab.vue
+index 9898c9a..e0f81bf 100644
+--- a/src/components/RightSidebar/Participants/ParticipantsTab.vue
++++ b/src/components/RightSidebar/Participants/ParticipantsTab.vue
+@@ -121,6 +121,7 @@ import { EventBus } from '../../../services/EventBus.ts'
+ import { addParticipant } from '../../../services/participantsService.js'
+ import { useSidebarStore } from '../../../stores/sidebar.ts'
+ import CancelableRequest from '../../../utils/CancelableRequest.ts'
++import { filterSidebarParticipants } from '../../../utils/projectTierVisibility.js'
+ 
+ const isFederationEnabled = getTalkConfig('local', 'federation', 'enabled')
+ 
+@@ -196,7 +197,8 @@ export default {
+ 		},
+ 
+ 		participants() {
+-			return this.$store.getters.participantsList(this.token).slice().sort(this.sortParticipants)
++			const list = this.$store.getters.participantsList(this.token).slice().sort(this.sortParticipants)
++			return filterSidebarParticipants(this.$store.getters.conversation(this.token), list)
+ 		},
+ 
+ 		filteredParticipants() {

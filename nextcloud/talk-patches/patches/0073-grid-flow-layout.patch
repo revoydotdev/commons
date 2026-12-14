@@ -1,0 +1,162 @@
+diff --git a/src/components/CallView/CallView.vue b/src/components/CallView/CallView.vue
+index 0073b75..f2d9113 100644
+--- a/src/components/CallView/CallView.vue
++++ b/src/components/CallView/CallView.vue
+@@ -123,7 +123,7 @@
+ 					:token="token"
+ 					:hasPagination="true"
+ 					:plinthTileOrder="plinthTileOrder"
+-					@reorder="plinthOnTileReorder"
++					:plinthFlow="plinthFlow"
+ 					:isOverlap="showFullPage"
+ 					:callParticipantModels="callParticipantModels"
+ 					:screens="screens"
+@@ -132,6 +132,7 @@
+ 					:sharedDatas="sharedDatas"
+ 					:plinthMainPeerId="plinthMainPeerId"
+ 					v-bind="$attrs"
++					@reorder="plinthOnTileReorder"
+ 					@selectVideo="handleSelectVideo"
+ 					@clickLocalVideo="handleClickLocalVideo" />
+ 
+@@ -220,12 +221,12 @@
+ import { FIREFOX_NOTICE_TEXT, markFirefoxNoticeShown, shouldShowFirefoxNotice } from '../../utils/firefoxNotice.js'
+ import { createScreenLayerGovernor, hasScreeningPublisherScreen, initialScreenLayer, isScreeningPublisherUid, GOVERNOR as PLINTH_SCREEN_GOVERNOR, screenStatsDelta, setScreeningServiceUid } from '../../utils/screeningBackend.js'
+ import { cameraLayersDuringScreening, isScreeningConversation, micDuplicationRisk, setScreeningRoom } from '../../utils/screeningProfile.js'
++// Plinth 0069: the viewer's own drag-to-swap tile order, per room token
++import { loadTileOrder, saveTileOrder } from '../../utils/tileOrder.js'
+ import { callParticipantCollection, localCallParticipantModel, localMediaModel } from '../../utils/webrtc/index.js'
+ import { initialLevel as plinthInitialReceiveLevel, spatialFor as plinthSpatialFor, startGovernor as plinthStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
+ import RemoteVideoBlocker from '../../utils/webrtc/RemoteVideoBlocker.js'
+ import { placeholderImage, placeholderModel, placeholderName, placeholderSharedData } from './Grid/gridPlaceholders.ts'
+-// Plinth 0069: the viewer's own drag-to-swap tile order, per room token
+-import { loadTileOrder, saveTileOrder } from '../../utils/tileOrder.js'
+ import { useWakeLock } from './useWakeLock.ts'
+ 
+ const serverVersion = loadState('core', 'config', {}).version ?? '29.0.0.0'
+@@ -236,6 +237,7 @@
+ 	components: {
+ 		BottomBar,
+ 		EmptyCallView,
++		LargeMeetingGrid,
+ 		ParticipantsPip,
+ 		VideosGrid,
+ 		LiveTranscriptionRenderer,
+@@ -363,6 +365,12 @@
+ 			})
+ 		},
+ 
++		// Plinth 0073: the balanced grid shape for the grid view (null for upstream's fit and for large meetings)
++		plinthFlow() {
++			const layout = this.plinthLayout
++			return layout.mode === 'grid' && layout.perRow ? { columns: layout.columns, rows: layout.rows } : null
++		},
++
+ 		plinthLargeMeetingActive() {
+ 			return this.isGrid && !this.devMode && this.plinthStageSize.width > 0 && this.plinthLayout.mode === 'large'
+ 		},
+diff --git a/src/components/CallView/Grid/VideosGrid.vue b/src/components/CallView/Grid/VideosGrid.vue
+index d37ccd8..90d4db4 100644
+--- a/src/components/CallView/Grid/VideosGrid.vue
++++ b/src/components/CallView/Grid/VideosGrid.vue
+@@ -42,7 +42,7 @@
+ 					<div
+ 						ref="grid"
+ 						class="grid"
+-						:class="{ stripe: isStripe }"
++						:class="{ stripe: isStripe, 'plinth-flow': plinthFlowActive }"
+ 						:style="gridStyle"
+ 						@mousemove="handleMovement"
+ 						@wheel="debounceHandleWheelEvent"
+@@ -224,6 +224,13 @@
+ 			default: () => [],
+ 		},
+ 
++		// Plinth 0073: balanced grid shape from callTiling.js flowLayout ({ columns, rows }), or null for
++		// upstream's own fit. Every row is full except a centred last row; no cell is left empty.
++		plinthFlow: {
++			type: Object,
++			default: null,
++		},
++
+ 		plinthMainPeerId: {
+ 			type: String,
+ 			default: null,
+@@ -514,10 +521,22 @@
+ 		},
+ 
+ 		// Computed css to reactively style the grid
++		// Plinth 0073
++		plinthFlowActive() {
++			return !!this.plinthFlow && !this.isStripe && this.plinthFlow.columns > 0
++		},
++
+ 		gridStyle() {
+ 			let columns = this.columns
+ 			let rows = this.rows
+ 
++			if (this.plinthFlowActive) {
++				return {
++					'--plinth-flow-columns': columns,
++					'--plinth-flow-rows': rows,
++				}
++			}
++
+ 			// If there are no other videos the empty call view is shown above
+ 			// the local video.
+ 			if (this.videos.length === 0 && !this.isStripe) {
+@@ -638,6 +657,14 @@
+ 			this.makeGrid()
+ 		},
+ 
++		plinthFlow: {
++			handler() {
++				this.makeGrid()
++			},
++
++			deep: true,
++		},
++
+ 		isStripe() {
+ 			this.rebuildGrid()
+ 
+@@ -781,6 +808,13 @@
+ 				return
+ 			}
+ 
++			// Plinth 0073: the flow layout decides the shape; every tile it counts fits by construction
++			if (this.plinthFlowActive) {
++				this.columns = this.plinthFlow.columns
++				this.rows = this.plinthFlow.rows
++				return
++			}
++
+ 			if (this.devMode) {
+ 				console.debug('Recreating grid: videos: ', this.videos.length, 'columns: ', this.columnsMax + ', rows: ' + this.rowsMax)
+ 			}
+@@ -1086,6 +1120,25 @@
+ 	&.stripe {
+ 		padding: var(--grid-gap) var(--grid-gap) 0 0;
+ 	}
++
++	// Plinth 0073: balanced grid. Full rows, then a centred last row; every tile is the same size.
++	&.plinth-flow {
++		display: flex;
++		flex-wrap: wrap;
++		align-content: center;
++		justify-content: center;
++		row-gap: var(--grid-gap, 8px);
++		column-gap: var(--grid-gap, 8px);
++
++		> .video {
++			flex: 0 0 auto;
++			box-sizing: border-box;
++			min-width: 0;
++			min-height: 0;
++			width: calc((100% - (var(--plinth-flow-columns) - 1) * var(--grid-gap, 8px)) / var(--plinth-flow-columns));
++			height: calc((100% - (var(--plinth-flow-rows) - 1) * var(--grid-gap, 8px)) / var(--plinth-flow-rows));
++		}
++	}
+ }
+ 
+ .grid-wrapper {

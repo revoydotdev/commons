@@ -1,0 +1,181 @@
+diff --git a/src/components/TopBar/RecordingButton.vue b/src/components/TopBar/RecordingButton.vue
+new file mode 100644
+index 0000000..1b27dcd
+--- /dev/null
++++ b/src/components/TopBar/RecordingButton.vue
+@@ -0,0 +1,146 @@
++<!--
++  - Plinth: "Recording" for a group's Talk room (global admins and working group chairs only).
++  - A small pane with two checkboxes: record automatically, transcribe automatically.
++  - Backed by ProjectHub: /apps/projecthub/api/recording (status, save).
++-->
++
++<script setup lang="ts">
++import axios from '@nextcloud/axios'
++import { showError, showSuccess } from '@nextcloud/dialogs'
++import { t } from '@nextcloud/l10n'
++import { generateUrl } from '@nextcloud/router'
++import { onMounted, ref, watch } from 'vue'
++import NcButton from '@nextcloud/vue/components/NcButton'
++import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
++import NcDialog from '@nextcloud/vue/components/NcDialog'
++import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
++import IconCheck from 'vue-material-design-icons/Check.vue'
++import IconRecord from 'vue-material-design-icons/RecordCircleOutline.vue'
++
++const props = defineProps<{
++	token: string
++}>()
++
++const api = () => generateUrl('/apps/projecthub/api/recording')
++
++const canManage = ref(false)
++const open = ref(false)
++const busy = ref(false)
++const record = ref(false)
++const transcribe = ref(false)
++// Server-side prerequisites ProjectHub reports (archive, consent, transcription); null when fine.
++const problem = ref<string | null>(null)
++const transcribeProblem = ref<string | null>(null)
++
++/**
++ * Ask ProjectHub whether this user may manage recording here, and what is set.
++ */
++async function load() {
++	canManage.value = false
++	try {
++		const { data } = await axios.get(api(), { params: { token: props.token } })
++		canManage.value = data?.canManage === true
++		record.value = data?.record === true
++		transcribe.value = data?.transcribe === true
++		problem.value = typeof data?.problem === 'string' ? data.problem : null
++		transcribeProblem.value = typeof data?.transcribeProblem === 'string' ? data.transcribeProblem : null
++	} catch {
++		// ProjectHub unavailable or not a group chat: no button.
++	}
++}
++
++/**
++ * Save both choices and close the pane.
++ */
++async function save() {
++	busy.value = true
++	try {
++		const { data } = await axios.post(api(), { token: props.token, record: record.value, transcribe: transcribe.value })
++		record.value = data?.record === true
++		transcribe.value = data?.transcribe === true
++		showSuccess(t('spreed', 'Recording settings saved'))
++		open.value = false
++	} catch (error) {
++		// ProjectHub answers 4xx with a human-readable reason (e.g. the archive is not set up).
++		const reason = (error as { response?: { data?: { error?: unknown } } })?.response?.data?.error
++		showError(typeof reason === 'string' && reason !== ''
++			? reason
++			: t('spreed', 'Could not save the recording settings'))
++	} finally {
++		busy.value = false
++	}
++}
++
++onMounted(load)
++watch(() => props.token, load)
++watch(record, (enabled) => {
++	if (!enabled) {
++		transcribe.value = false
++	}
++})
++watch(transcribe, (enabled) => {
++	if (enabled) {
++		record.value = true
++	}
++})
++</script>
++
++<template>
++	<template v-if="canManage">
++		<NcButton
++			class="top-bar__recording"
++			variant="tertiary"
++			:title="t('spreed', 'Recording')"
++			:aria-label="t('spreed', 'Recording')"
++			@click="open = true">
++			<template #icon>
++				<IconRecord :size="20" />
++			</template>
++			{{ t('spreed', 'Recording') }}
++		</NcButton>
++
++		<NcDialog
++			v-model:open="open"
++			:name="t('spreed', 'Recording')"
++			size="small"
++			closeOnClickOutside>
++			<div class="recording-pane">
++				<NcCheckboxRadioSwitch v-model="record">
++					{{ t('spreed', 'Automatically record') }}
++				</NcCheckboxRadioSwitch>
++				<NcCheckboxRadioSwitch v-model="transcribe">
++					{{ t('spreed', 'Automatically transcribe') }}
++				</NcCheckboxRadioSwitch>
++				<p v-if="problem || (transcribe && transcribeProblem)" class="recording-help" role="alert">
++					{{ problem || transcribeProblem }}
++				</p>
++				<p class="recording-help">
++					{{ t('spreed', 'Enabling transcription also enables recording.') }}
++				</p>
++			</div>
++			<template #actions>
++				<NcButton variant="primary" :disabled="busy" @click="save">
++					<template #icon>
++						<NcLoadingIcon v-if="busy" :size="20" />
++						<IconCheck v-else :size="20" />
++					</template>
++					{{ t('spreed', 'Save') }}
++				</NcButton>
++			</template>
++		</NcDialog>
++	</template>
++</template>
++
++<style lang="scss" scoped>
++.recording-pane {
++	display: flex;
++	flex-direction: column;
++	gap: var(--default-grid-baseline);
++	padding-block-end: calc(var(--default-grid-baseline) * 2);
++}
++
++.recording-help {
++	margin: 0;
++	color: var(--color-text-maxcontrast);
++}
++</style>
+diff --git a/src/components/TopBar/TopBar.vue b/src/components/TopBar/TopBar.vue
+index cb0d760..cb3c6b5 100644
+--- a/src/components/TopBar/TopBar.vue
++++ b/src/components/TopBar/TopBar.vue
+@@ -136,6 +136,8 @@
+ 			<div v-if="!isSidebar && projectChat" class="top-bar__menu">
+ 				<!-- Plinth: public link for this group (global admins only; renders nothing otherwise) -->
+ 				<PublicLinkButton v-if="!isInCall" :token="token" />
++				<!-- Plinth: recording preferences (admins and working group chairs only; renders nothing otherwise) -->
++				<RecordingButton v-if="!isInCall" :token="token" />
+ 				<NcButton
+ 					v-if="!isInCall"
+ 					class="top-bar__fullscreen"
+@@ -191,6 +193,7 @@
+ import CallButton from './CallButton.vue'
+ import CallTime from './CallTime.vue'
+ import PublicLinkButton from './PublicLinkButton.vue'
++import RecordingButton from './RecordingButton.vue'
+ import TasksCounter from './TasksCounter.vue'
+ import TopBarMenu from './TopBarMenu.vue'
+ import { toggleFullscreen, useDocumentFullscreen } from '../../composables/useDocumentFullscreen.ts'
+@@ -212,6 +215,7 @@
+ 
+ 	components: {
+ 		PublicLinkButton,
++		RecordingButton,
+ 		// Components
+ 		BreakoutRoomsEditor,
+ 		CalendarEventsDialog,

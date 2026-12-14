@@ -1,0 +1,40 @@
+{
+  "name": "@plinth/core",
+  "version": "0.1.0",
+  "description": "Org-agnostic policy, configuration validation, and health aggregation kernel for Plinth.",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.mjs"
+    },
+    "./config": {
+      "import": "./src/config.mjs"
+    },
+    "./policy": {
+      "import": "./src/policy.mjs"
+    },
+    "./health": {
+      "import": "./src/health.mjs"
+    },
+    "./plugin": {
+      "types": "./src/plugin.d.ts"
+    }
+  },
+  "files": [
+    "src"
+  ],
+  "dependencies": {
+    "@plinth/contracts": "0.1.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "sideEffects": false
+}

@@ -1,0 +1,16 @@
+{
+  "name": "Open Civic Research Network",
+  "slug": "civicnet",
+  "domain": "example.org",
+  "policy": {
+    "roleGroups": {
+      "admins": "org-admins",
+      "members": "org-members"
+    },
+    "siloPrefix": "proj-",
+    "capabilityPrefix": "cap-",
+    "superAdmins": [
+      "admin@example.org"
+    ]
+  }
+}

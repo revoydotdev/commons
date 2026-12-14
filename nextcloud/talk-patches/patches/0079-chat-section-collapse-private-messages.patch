@@ -1,0 +1,450 @@
+diff --git a/src/components/ChatView.vue b/src/components/ChatView.vue
+index 81859b7..1491341 100644
+--- a/src/components/ChatView.vue
++++ b/src/components/ChatView.vue
+@@ -33,7 +33,9 @@
+ 				:canSearch="participantsCanSearch"
+ 				:canAdd="participantsCanAdd" />
+ 
++			<!-- Plinth 0079: a collapsed Chat section (sidebar chat) hides the messages and the composer -->
+ 			<MessagesList
++				v-show="plinthChatOpen"
+ 				v-model:isChatScrolledToBottom="isChatScrolledToBottom"
+ 				role="region"
+ 				:aria-label="t('spreed', 'Conversation messages')"
+@@ -41,7 +43,7 @@
+ 				:isVisible="isVisible" />
+ 		</div>
+ 
+-		<div class="scroll-to-bottom">
++		<div v-show="plinthChatOpen" class="scroll-to-bottom">
+ 			<TransitionWrapper name="fade">
+ 				<NcButton
+ 					v-show="!isChatScrolledToBottom && !isLoadingChat"
+@@ -57,8 +59,12 @@
+ 			</TransitionWrapper>
+ 		</div>
+ 
+-		<!-- Input field -->
++		<!-- Plinth 0079: "To: Everyone" or a private recipient (members' group and public rooms) -->
++		<PlinthPrivateChat v-if="plinthPrivateChat" v-show="plinthChatOpen" :token="token" />
++
++		<!-- Input field (a private recipient uses PlinthPrivateChat's composer instead) -->
+ 		<NewMessage
++			v-show="plinthChatOpen && !plinthPrivateTarget"
+ 			role="region"
+ 			:token="token"
+ 			hasTypingIndicator
+@@ -80,6 +86,7 @@ import IconAlertOctagonOutline from 'vue-material-design-icons/AlertOctagonOutli
+ import IconChevronDoubleDown from 'vue-material-design-icons/ChevronDoubleDown.vue'
+ // Plinth 0071: participants drawer inside the Chat tab
+ import ChatParticipantsDrawer from './ChatParticipantsDrawer.vue'
++import PlinthPrivateChat from './PlinthPrivateChat.vue'
+ import GuestWelcomeWindow from './GuestWelcomeWindow.vue'
+ import MessagesList from './MessagesList/MessagesList.vue'
+ import NewMessage from './NewMessage/NewMessage.vue'
+@@ -89,6 +96,8 @@ import TransitionWrapper from './UIShared/TransitionWrapper.vue'
+ import IconFileUpload from '../../img/material-icons/file-upload.svg?raw'
+ import { useGetThreadId } from '../composables/useGetThreadId.ts'
+ import { useGetToken } from '../composables/useGetToken.ts'
++import { usePlinthChatSections } from '../composables/usePlinthChatSections.js'
++import { privateChatState } from '../composables/usePlinthPrivateChat.js'
+ import { CONVERSATION, PARTICIPANT } from '../constants.ts'
+ import { getTalkConfig } from '../services/CapabilitiesManager.ts'
+ import { EventBus } from '../services/EventBus.ts'
+@@ -97,6 +106,7 @@ import { useChatExtrasStore } from '../stores/chatExtras.ts'
+ import { useSettingsStore } from '../stores/settings.ts'
+ import { useUploadStore } from '../stores/upload.ts'
+ import { chatDrawerVisible } from '../utils/chatDrawer.js'
++import { privateChatAvailable } from '../utils/privateChat.js'
+ 
+ export default {
+ 
+@@ -104,6 +114,7 @@ export default {
+ 
+ 	components: {
+ 		ChatParticipantsDrawer,
++		PlinthPrivateChat,
+ 		ThreadHeader,
+ 		NcButton,
+ 		NcEmptyContent,
+@@ -156,6 +167,7 @@ export default {
+ 			threadId: useGetThreadId(),
+ 			chatExtrasStore: useChatExtrasStore(),
+ 			actorStore: useActorStore(),
++			plinthChatSections: usePlinthChatSections(),
+ 			settingsStore: useSettingsStore(),
+ 			uploadStore: useUploadStore(),
+ 		}
+@@ -170,6 +182,20 @@ export default {
+ 
+ 	computed: {
+ 		// Plinth 0074: the drawer shows where chat is shown, and never in a thread
++		// Plinth 0079: only the sidebar chat's Chat section collapses
++		plinthChatOpen() {
++			return !this.isSidebar || !this.showChatDrawer || this.plinthChatSections.chatOpen
++		},
++
++		// Private messages wherever the participants drawer is shown (one chat on screen), not in threads
++		plinthPrivateChat() {
++			return this.showChatDrawer && privateChatAvailable(this.$store.getters.conversation(this.token), this.actorStore.userId)
++		},
++
++		plinthPrivateTarget() {
++			return this.plinthPrivateChat ? privateChatState(this.token).target : null
++		},
++
+ 		showChatDrawer() {
+ 			return chatDrawerVisible({
+ 				isSidebar: this.isSidebar,
+diff --git a/src/components/MessagesList/MessagesGroup/Message/MessageButtonsBar/MessageButtonsBar.vue b/src/components/MessagesList/MessagesGroup/Message/MessageButtonsBar/MessageButtonsBar.vue
+index 306ae8d..37a48e8 100644
+--- a/src/components/MessagesList/MessagesGroup/Message/MessageButtonsBar/MessageButtonsBar.vue
++++ b/src/components/MessagesList/MessagesGroup/Message/MessageButtonsBar/MessageButtonsBar.vue
+@@ -455,6 +455,7 @@ import IconTranslate from 'vue-material-design-icons/Translate.vue'
+ import IconTrashCanOutline from 'vue-material-design-icons/TrashCanOutline.vue'
+ import MessageTranslateDialog from './MessageTranslateDialog.vue'
+ import IconFileDownload from '../../../../../../img/material-icons/file-download.svg?raw'
++import { privateChatEnabled, setPrivateTarget } from '../../../../../composables/usePlinthPrivateChat.js'
+ import { useGetThreadId } from '../../../../../composables/useGetThreadId.ts'
+ import { useMessageInfo } from '../../../../../composables/useMessageInfo.ts'
+ import { ATTENDEE, CONVERSATION, MESSAGE, PARTICIPANT } from '../../../../../constants.ts'
+@@ -810,6 +811,11 @@ export default {
+ 		},
+ 
+ 		async handlePrivateReply() {
++			// Plinth 0079: where the room's chat offers private messages, reply there instead of leaving the room
++			if (privateChatEnabled(this.message.token)) {
++				setPrivateTarget(this.message.token, { userId: this.message.actorId, displayName: this.message.actorDisplayName })
++				return
++			}
+ 			// open the 1:1 conversation
+ 			const conversation = await this.$store.dispatch('createOneToOneConversation', this.message.actorId)
+ 			if (hasTalkFeature(conversation.token, 'private-reply') && hasTalkFeature(this.message.token, 'private-reply')) {
+diff --git a/src/components/MessagesList/MessagesGroup/MessagesGroup.vue b/src/components/MessagesList/MessagesGroup/MessagesGroup.vue
+index 992483f..d8818b3 100644
+--- a/src/components/MessagesList/MessagesGroup/MessagesGroup.vue
++++ b/src/components/MessagesList/MessagesGroup/MessagesGroup.vue
+@@ -21,7 +21,18 @@
+ 		</div>
+ 		<div class="messages__content" :class="{ 'small-view': isSmallMobile || isSidebar }">
+ 			<li v-if="showAuthor" class="messages__author" aria-level="4">
+-				{{ actorInfo }}
++				<!-- Plinth 0079: a member's name sends them a private message from the room's chat -->
++				<button
++					v-if="plinthCanMessagePrivately"
++					type="button"
++					class="messages__author-button"
++					:title="t('spreed', 'Message {name} privately', { name: actorDisplayName })"
++					@click="plinthMessagePrivately">
++					{{ actorInfo }}
++				</button>
++				<template v-else>
++					{{ actorInfo }}
++				</template>
+ 			</li>
+ 			<ul class="messages" :class="{ 'messages-bubble': isSplitViewEnabled }">
+ 				<MessageItem
+@@ -46,6 +57,7 @@ import { useIsSmallMobile } from '@nextcloud/vue/composables/useIsMobile'
+ import { computed, inject, toRefs } from 'vue'
+ import AvatarWrapper from '../../AvatarWrapper/AvatarWrapper.vue'
+ import MessageItem from './Message/MessageItem.vue'
++import { privateChatEnabled, setPrivateTarget } from '../../../composables/usePlinthPrivateChat.js'
+ import { useMessageInfo } from '../../../composables/useMessageInfo.ts'
+ import { ATTENDEE, AVATAR } from '../../../constants.ts'
+ import { useActorStore } from '../../../stores/actor.ts'
+@@ -120,6 +132,12 @@ export default {
+ 	},
+ 
+ 	computed: {
++		plinthCanMessagePrivately() {
++			return this.actorType === ATTENDEE.ACTOR_TYPE.USERS
++				&& !this.isSelfActor
++				&& privateChatEnabled(this.token)
++		},
++
+ 		actorId() {
+ 			return this.messages[0].actorId
+ 		},
+@@ -148,6 +166,10 @@ export default {
+ 	},
+ 
+ 	methods: {
++		plinthMessagePrivately() {
++			setPrivateTarget(this.token, { userId: this.actorId, displayName: this.actorDisplayName })
++		},
++
+ 		t,
+ 	},
+ }
+@@ -156,6 +178,21 @@ export default {
+ <style lang="scss" scoped>
+ @use '../../../assets/variables.scss' as *;
+ 
++// Plinth 0079: the author's name is a button only to send a private message; it reads as the plain name
++.messages__author-button {
++	all: unset;
++	cursor: pointer;
++	border-radius: var(--border-radius-small, 4px);
++
++	&:hover {
++		text-decoration: underline;
++	}
++
++	&:focus-visible {
++		outline: 2px solid var(--color-main-text);
++	}
++}
++
+ .wrapper {
+ 	position: relative;
+ 	width: 100%;
+diff --git a/src/components/RightSidebar/Participants/ParticipantItem.vue b/src/components/RightSidebar/Participants/ParticipantItem.vue
+index 705d212..5ffb91e 100644
+--- a/src/components/RightSidebar/Participants/ParticipantItem.vue
++++ b/src/components/RightSidebar/Participants/ParticipantItem.vue
+@@ -12,7 +12,8 @@
+ 		:aria-label="participantAriaLabel"
+ 		:actions-aria-label="participantSettingsAriaLabel"
+ 		forceDisplayActions
+-		forceMenu>
++		forceMenu
++		@click="plinthOnRowClick">
+ 		<!-- Participant's avatar -->
+ 		<template #icon>
+ 			<AvatarWrapper
+@@ -123,6 +124,17 @@
+ 			<component :is="actionIcon" :size="20" />
+ 		</template>
+ 		<template v-if="showParticipantActions" #actions>
++			<!-- Plinth 0079: send this member a private message from the room's chat -->
++			<NcActionButton
++				v-if="plinthCanMessagePrivately"
++				key="plinth-message-privately"
++				closeAfterClick
++				@click="plinthMessagePrivately">
++				<template #icon>
++					<IconLockOutline :size="20" />
++				</template>
++				{{ t('spreed', 'Message privately') }}
++			</NcActionButton>
+ 			<!-- Information and rights -->
+ 			<NcActionText v-if="attendeePin" :name="t('spreed', 'Dial-in PIN')">
+ 				<template #icon>
+@@ -376,6 +388,7 @@ import DialpadPanel from '../../UIShared/DialpadPanel.vue'
+ import ParticipantPermissionsEditor from './ParticipantPermissionsEditor.vue'
+ import IconMicrophoneOffOutline from '../../../../img/material-icons/microphone-off-outline.svg?raw'
+ import { useGetToken } from '../../../composables/useGetToken.ts'
++import { privateChatEnabled, setPrivateTarget } from '../../../composables/usePlinthPrivateChat.js'
+ import { useIsInCall } from '../../../composables/useIsInCall.js'
+ import { ATTENDEE, CONVERSATION, PARTICIPANT, WEBINAR } from '../../../constants.ts'
+ import {
+@@ -769,7 +782,14 @@ export default {
+ 		},
+ 
+ 		showParticipantActions() {
+-			return this.canBeModerated || this.canSendCallNotification
++			return this.canBeModerated || this.canSendCallNotification || this.plinthCanMessagePrivately
++		},
++
++		// Plinth 0079: signed-in members other than yourself, where the room's chat offers private messages
++		plinthCanMessagePrivately() {
++			return this.participant.actorType === ATTENDEE.ACTOR_TYPE.USERS
++				&& !this.isSelf
++				&& privateChatEnabled(this.token)
+ 		},
+ 
+ 		preloadedUserStatus() {
+@@ -827,6 +847,19 @@ export default {
+ 	},
+ 
+ 	methods: {
++		// Plinth 0079: clicking a member's row (not its menu) or "Message privately" picks them as the
++		// private recipient in the room's chat
++		plinthOnRowClick(event) {
++			if (!this.plinthCanMessagePrivately || event?.target?.closest?.('.action-item, .list-item-content__actions, .list-item__extra-actions, button')) {
++				return
++			}
++			this.plinthMessagePrivately()
++		},
++
++		plinthMessagePrivately() {
++			setPrivateTarget(this.token, { userId: this.participant.actorId, displayName: this.computedName })
++		},
++
+ 		t,
+ 
+ 		formattedTime,
+diff --git a/src/components/RightSidebar/RightSidebar.vue b/src/components/RightSidebar/RightSidebar.vue
+index 5e265e6..3747414 100644
+--- a/src/components/RightSidebar/RightSidebar.vue
++++ b/src/components/RightSidebar/RightSidebar.vue
+@@ -14,13 +14,21 @@
+ 		:title="conversation.displayName"
+ 		:class="'active-tab-' + activeTab"
+ 		:style="sidebarStyle"
+-		:toggleClasses="{ 'chat-button-sidebar-toggle': isInCall }"
+-		:toggleAttrs="isInCall ? inCallToggleAttrs : undefined"
++		:toggleClasses="{ 'chat-button-sidebar-toggle': isInCall || chatTabShown, 'plinth-expand-chat-toggle': chatTabShown }"
++		:toggleAttrs="chatTabShown ? expandChatToggleAttrs : (isInCall ? inCallToggleAttrs : undefined)"
+ 		@update:open="handleUpdateOpen"
+ 		@update:active="handleUpdateActive"
+ 		@closed="handleClosed">
+ 		<!-- Use a custom icon when sidebar is used for chat messages during the call -->
+-		<template v-if="isInCall" #toggle-icon>
++		<!-- Plinth 0079: the folded sidebar's reopen button reads "Expand Chat" beside its arrow -->
++		<template v-if="chatTabShown" #toggle-icon>
++			<span class="plinth-expand-chat">
++				<span class="plinth-expand-chat__label">{{ t('spreed', 'Expand Chat') }}</span>
++				<IconArrowCollapseLeft :size="20" />
++			</span>
++			<span v-if="unreadMessagesCounter > 0" class="chat-button-unread-marker" />
++		</template>
++		<template v-else-if="isInCall" #toggle-icon>
+ 			<IconMessageTextOutline :size="20" />
+ 			<span v-if="unreadMessagesCounter > 0" class="chat-button-unread-marker" />
+ 		</template>
+@@ -132,6 +140,7 @@ import NcAppSidebarTab from '@nextcloud/vue/components/NcAppSidebarTab'
+ import NcButton from '@nextcloud/vue/components/NcButton'
+ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+ import IconCogOutline from 'vue-material-design-icons/CogOutline.vue'
++import IconArrowCollapseLeft from 'vue-material-design-icons/ArrowCollapseLeft.vue'
+ import IconDotsCircle from 'vue-material-design-icons/DotsCircle.vue'
+ import IconInformationOutline from 'vue-material-design-icons/InformationOutline.vue'
+ import IconMessageOutline from 'vue-material-design-icons/MessageOutline.vue'
+@@ -156,6 +165,7 @@ import { CONVERSATION, PARTICIPANT, WEBINAR } from '../../constants.ts'
+ import { getTalkConfig, hasTalkFeature } from '../../services/CapabilitiesManager.ts'
+ import { useActorStore } from '../../stores/actor.ts'
+ import { useSidebarStore } from '../../stores/sidebar.ts'
++import { CHAT_SECTIONS_FOLD_EVENT } from '../../utils/chatSections.js'
+ import { CHAT_DRAWER_SECTION_PARTICIPANTS, CHAT_DRAWER_SECTION_SEARCH, PLINTH_SHOW_THREADS_EVENT, requestChatDrawerOpen } from '../../utils/chatDrawer.js'
+ import { clampSidebarWidth, resolveSidebarWidth } from '../../utils/sidebarWidth.js'
+ 
+@@ -186,6 +196,7 @@ export default {
+ 		IconInformationOutline,
+ 		IconMessageOutline,
+ 		IconMessageTextOutline,
++		IconArrowCollapseLeft,
+ 	},
+ 
+ 	props: {
+@@ -272,6 +283,8 @@ export default {
+ 			viewportWidth: window.innerWidth,
+ 			unreadNotificationHandle: null,
+ 			contentState: 'default',
++			// Plinth 0079: the user folded a project room's sidebar (it is open there by default)
++			plinthFolded: false,
+ 			previousActiveTab: this.isInCall ? 'chat' : 'participants',
+ 		}
+ 	},
+@@ -295,8 +308,9 @@ export default {
+ 		},
+ 
+ 		opened() {
+-			// Plinth: the chat lives here in a project room, so the sidebar cannot be collapsed
+-			return this.isSidebarAvailable && (this.show || this.chatInSidebar)
++			// Plinth: the chat lives here in a project room, so the sidebar is open there by default.
++			// Plinth 0079: it can still be folded (collapse arrow, or both chat sections collapsed), as in any room.
++			return this.isSidebarAvailable && (this.show || (this.chatInSidebar && !this.plinthFolded))
+ 		},
+ 
+ 		conversation() {
+@@ -408,6 +422,14 @@ export default {
+ 			return this.conversation.unreadMention
+ 		},
+ 
++		expandChatToggleAttrs() {
++			return {
++				'data-theme-dark': this.isInCall ? true : undefined,
++				'aria-label': t('spreed', 'Expand Chat'),
++				title: t('spreed', 'Expand Chat'),
++			}
++		},
++
+ 		inCallToggleAttrs() {
+ 			return {
+ 				'data-theme-dark': true,
+@@ -495,6 +517,8 @@ export default {
+ 		},
+ 
+ 		isInCall(newValue) {
++			// Plinth 0079: a project room's sidebar opens again when a call starts or ends
++			this.plinthFolded = false
+ 			if (newValue) {
+ 				// Set 'chat' tab as active, and switch to it if sidebar is open
+ 				this.contentState = 'default'
+@@ -523,6 +547,8 @@ export default {
+ 
+ 		token: {
+ 			handler() {
++				// Plinth 0079: a fold applies to the room it was made in
++				this.plinthFolded = false
+ 				if (this.$refs.participantsTab) {
+ 					this.$refs.participantsTab.$el.scrollTop = 0
+ 				}
+@@ -561,12 +587,14 @@ export default {
+ 		subscribe('spreed:select-active-sidebar-tab', this.handleUpdateActive)
+ 		// Plinth 0078: "Show threads" in the Shared items pop-up opens the sidebar on the threads list
+ 		window.addEventListener(PLINTH_SHOW_THREADS_EVENT, this.handleShowThreads)
++		window.addEventListener(CHAT_SECTIONS_FOLD_EVENT, this.handleSectionsFold)
+ 		window.addEventListener('resize', this.onWindowResize)
+ 	},
+ 
+ 	beforeUnmount() {
+ 		unsubscribe('spreed:select-active-sidebar-tab', this.handleUpdateActive)
+ 		window.removeEventListener(PLINTH_SHOW_THREADS_EVENT, this.handleShowThreads)
++		window.removeEventListener(CHAT_SECTIONS_FOLD_EVENT, this.handleSectionsFold)
+ 		window.removeEventListener('resize', this.onWindowResize)
+ 	},
+ 
+@@ -578,6 +606,8 @@ export default {
+ 		t,
+ 
+ 		handleUpdateOpen(open) {
++			// Plinth 0079: folding works in project rooms too (their sidebar is otherwise kept open)
++			this.plinthFolded = !open
+ 			if (open) {
+ 				// In call ('Open chat') by default
+ 				if (this.isInCall) {
+@@ -593,6 +623,11 @@ export default {
+ 			this.activeTab = active
+ 		},
+ 
++		// Plinth 0079: both chat sections were collapsed, so the sidebar folds to the side
++		handleSectionsFold() {
++			this.handleUpdateOpen(false)
++		},
++
+ 		handleShowThreads() {
+ 			this.sidebarStore.showSidebar()
+ 			this.handleUpdateState('threads')
+@@ -733,4 +768,29 @@ export default {
+ 	// Allow unread counter to overflow rounded button
+ 	overflow: visible !important;
+ }
++
++// Plinth 0079: the folded sidebar's reopen button carries a label, "Expand Chat", beside its arrow.
++// The class is ours (toggleClasses above), so these global rules touch nothing else.
++.plinth-expand-chat-toggle.button-vue {
++	width: auto !important;
++	padding-inline: 12px 8px !important;
++
++	.button-vue__wrapper,
++	.button-vue__icon {
++		width: auto !important;
++	}
++}
++
++.plinth-expand-chat {
++	display: inline-flex;
++	align-items: center;
++	gap: 6px;
++	font-weight: bold;
++	white-space: nowrap;
++}
++
++// Content beside the toggle keeps clear of the wider button (NcAppSidebar sets this for an icon-only toggle)
++body:has(.app-sidebar__toggle.plinth-expand-chat-toggle) {
++	--app-sidebar-offset: calc(var(--app-sidebar-padding, 8px) + 150px);
++}
+ </style>

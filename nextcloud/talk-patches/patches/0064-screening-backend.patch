@@ -1,0 +1,585 @@
+diff --git a/lib/Service/RoomFormatter.php b/lib/Service/RoomFormatter.php
+index 37f49dc..c57665f 100644
+--- a/lib/Service/RoomFormatter.php
++++ b/lib/Service/RoomFormatter.php
+@@ -12,6 +12,7 @@
+ use OCA\Talk\Chat\MessageParser;
+ use OCA\Talk\Config;
+ use OCA\Talk\Plinth\EventRooms;
++use OCA\Talk\Plinth\ScreeningBackend;
+ use OCA\Talk\Plinth\ScreeningRooms;
+ use OCA\Talk\Plinth\ProjectTierResolver;
+ use OCA\Talk\Model\Attendee;
+@@ -123,6 +124,7 @@
+ 			'plinthProjectRoom' => false,
+ 			'plinthEventRooms' => [],
+ 			'plinthScreening' => false,
++			'plinthScreeningBackend' => ['enabled' => false, 'serviceUid' => ScreeningBackend::DEFAULT_UID, 'canStart' => false],
+ 			'lastActivity' => 0,
+ 			'lastReadMessage' => 0,
+ 			'unreadMessages' => 0,
+@@ -398,6 +400,8 @@
+ 		$roomData['plinthEventRooms'] = EventRooms::payloadFor($room);
+ 		// Plinth 0046: screening profile (client-side media settings) for rooms in plinth_screening_rooms.
+ 		$roomData['plinthScreening'] = ScreeningRooms::isScreening($room);
++		// Plinth 0064: server-played films ("Screen a film"); viewers recognise the service account's screen.
++		$roomData['plinthScreeningBackend'] = ScreeningBackend::payloadFor($room, $currentParticipant);
+ 		$roomData['canStartCall'] = $currentParticipant->canStartCall($this->serverConfig)
+ 			|| ($room->getType() === Room::TYPE_PUBLIC
+ 				&& $room->getObjectType() === Room::OBJECT_TYPE_VIDEO_VERIFICATION);
+diff --git a/src/components/CallView/CallView.vue b/src/components/CallView/CallView.vue
+index 7e34061..10e9915 100644
+--- a/src/components/CallView/CallView.vue
++++ b/src/components/CallView/CallView.vue
+@@ -207,6 +207,7 @@
+ import { initialLevel as plinthInitialReceiveLevel, spatialFor as plinthSpatialFor, startGovernor as plinthStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
+ import RemoteVideoBlocker from '../../utils/webrtc/RemoteVideoBlocker.js'
+ import { cameraLayersDuringScreening, isScreeningConversation, micDuplicationRisk, setScreeningRoom } from '../../utils/screeningProfile.js'
++import { createScreenLayerGovernor, GOVERNOR as PLINTH_SCREEN_GOVERNOR, hasScreeningPublisherScreen, initialScreenLayer, isScreeningPublisherUid, screenStatsDelta, setScreeningServiceUid } from '../../utils/screeningBackend.js'
+ import { placeholderImage, placeholderModel, placeholderName, placeholderSharedData } from './Grid/gridPlaceholders.ts'
+ import { useWakeLock } from './useWakeLock.ts'
+ 
+@@ -382,8 +383,25 @@
+ 		},
+ 
+ 		// Plinth 0046: the room is in plinth_screening_rooms.
++		// Plinth 0064: or the screening service account is showing a film here (any room).
+ 		plinthScreening() {
+-			return isScreeningConversation(this.$store.getters.conversation(this.token))
++			return isScreeningConversation(this.$store.getters.conversation(this.token)) || this.plinthBackendScreenActive
++		},
++
++		// Plinth 0064: user id of the screening service account, from the room payload.
++		plinthScreeningServiceUid() {
++			return this.$store.getters.conversation(this.token)?.plinthScreeningBackend?.serviceUid
++		},
++
++		// Plinth 0064: participants whose screen is a server-played film.
++		plinthScreeningScreenModels() {
++			// Read the uid so this recomputes when it changes (the registry itself is not reactive).
++			const uid = this.plinthScreeningServiceUid
++			return this.callParticipantModelsWithScreen.filter((model) => uid !== null && isScreeningPublisherUid(model.attributes.userId))
++		},
++
++		plinthBackendScreenActive() {
++			return hasScreeningPublisherScreen(this.plinthScreeningScreenModels)
+ 		},
+ 
+ 		// Plinth 0046: a screen share (ours or anyone's) is running in a screening room.
+@@ -485,6 +503,14 @@
+ 	},
+ 
+ 	watch: {
++		// Plinth 0064: before plinthScreening, so the publisher is recognised by the right uid.
++		plinthScreeningServiceUid: {
++			immediate: true,
++			handler(value) {
++				setScreeningServiceUid(value)
++			},
++		},
++
+ 		plinthScreening: {
+ 			immediate: true,
+ 			handler(value) {
+@@ -492,6 +518,14 @@
+ 			},
+ 		},
+ 
++		// Plinth 0064: one receive-side layer governor per film screen.
++		plinthScreeningScreenModels: {
++			immediate: true,
++			handler(models) {
++				this._plinthSyncScreenGovernors(models)
++			},
++		},
++
+ 		plinthScreeningShareActive(value) {
+ 			console.info('[Plinth] screening: cameras ' + (value ? 'yield to the screen share' : 'back to normal'))
+ 			this.adjustSimulcastQuality()
+@@ -639,6 +673,7 @@
+ 
+ 	beforeUnmount() {
+ 		this.plinthReceiveGovernor?.stop()
++		this._plinthSyncScreenGovernors([])
+ 		// Call ended or view replaced: the tiles must unmount so they release their visibility counts
+ 		this.pip.close()
+ 		this.debounceFetchPeers.clear?.()
+@@ -942,6 +977,61 @@
+ 			}
+ 		},
+ 
++		/**
++		 * Plinth 0064: Janus never switches simulcast layers by itself, so each viewer picks the layer of a
++		 * server-played film from its own stats: 720p first on a phone-sized window, one layer down on
++		 * sustained loss, freezes or dropped frames, one back up after 20 s clean. Cameras are not touched
++		 * (0031/0045 own them; their governor only samples camera peers).
++		 *
++		 * @param {Array} models participant models showing a film screen
++		 */
++		_plinthSyncScreenGovernors(models) {
++			this.plinthScreenGovernors ??= new Map()
++			const wanted = new Set(models.map((model) => model.attributes.peerId))
++			for (const [peerId, entry] of this.plinthScreenGovernors) {
++				if (!wanted.has(peerId)) {
++					clearInterval(entry.timer)
++					this.plinthScreenGovernors.delete(peerId)
++				}
++			}
++			for (const model of models) {
++				const peerId = model.attributes.peerId
++				if (this.plinthScreenGovernors.has(peerId)) {
++					continue
++				}
++				const start = initialScreenLayer(typeof window !== 'undefined' ? window.innerWidth : 0)
++				const entry = { governor: createScreenLayerGovernor({ startLayer: start, maxLayer: start, now: Date.now() }), memory: new Map(), peer: null, busy: false, timer: null }
++				const apply = (peer, layer) => peer?.selectSimulcastStream?.(layer, SIMULCAST.HIGH)
++				entry.timer = setInterval(async () => {
++					const peer = model.get('screenPeer')
++					if (!peer?.pc || entry.busy || (typeof document !== 'undefined' && document.hidden)) {
++						return
++					}
++					if (peer !== entry.peer) {
++						// New (or renegotiated) subscriber: request the current layer on it.
++						entry.peer = peer
++						entry.memory.clear()
++						apply(peer, entry.governor.layer)
++						return
++					}
++					entry.busy = true
++					try {
++						const delta = screenStatsDelta(await peer.pc.getStats(), entry.memory)
++						const change = entry.governor.ingest(delta, Date.now())
++						if (change) {
++							console.info('[Plinth] screening film layer -> ' + change.layer + ' (' + change.reason + ')', delta)
++							apply(peer, change.layer)
++						}
++					} catch (e) {
++						// Stats are best-effort; never let them disturb the call.
++					} finally {
++						entry.busy = false
++					}
++				}, PLINTH_SCREEN_GOVERNOR.sampleMs)
++				this.plinthScreenGovernors.set(peerId, entry)
++			}
++		},
++
+ 		adjustSimulcastQuality() {
+ 			this.callParticipantModels.forEach((callParticipantModel) => {
+ 				this.adjustSimulcastQualityForParticipant(callParticipantModel)
+diff --git a/src/components/CallView/shared/ScreenShare.vue b/src/components/CallView/shared/ScreenShare.vue
+index 75716b1..9634d17 100644
+--- a/src/components/CallView/shared/ScreenShare.vue
++++ b/src/components/CallView/shared/ScreenShare.vue
+@@ -14,6 +14,20 @@
+ 			:disablePictureInPicture="!isBig ? 'true' : 'false'"
+ 			class="screen"
+ 			:class="screenClass" />
++		<!-- Plinth 0064: a server-played film gets its own full-screen button (phones included). -->
++		<NcButton
++			v-if="isBig && plinthScreening"
++			class="screen__plinth-fullscreen"
++			variant="secondary"
++			:aria-label="plinthFullscreenLabel"
++			:title="plinthFullscreenLabel"
++			@click.stop="plinthToggleFullscreen">
++			<template #icon>
++				<IconFullscreenExit v-if="plinthIsFullscreen" :size="20" />
++				<IconFullscreen v-else :size="20" />
++			</template>
++			{{ plinthFullscreenLabel }}
++		</NcButton>
+ 		<VideoBottomBar
+ 			v-if="isBig"
+ 			:token="token"
+@@ -31,9 +45,13 @@
+ import SHA1 from 'crypto-js/sha1.js'
+ import panzoom from 'panzoom'
+ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
++import NcButton from '@nextcloud/vue/components/NcButton'
++import IconFullscreen from 'vue-material-design-icons/Fullscreen.vue'
++import IconFullscreenExit from 'vue-material-design-icons/FullscreenExit.vue'
+ import VideoBottomBar from './VideoBottomBar.vue'
+ import { useGuestNameStore } from '../../../stores/guestName.ts'
+ import attachMediaStream from '../../../utils/attachmediastream.js'
++import { isScreeningPublisherUid } from '../../../utils/screeningBackend.js'
+ 
+ const ZOOM_MIN = 1
+ const ZOOM_FACTOR = 4
+@@ -44,6 +62,9 @@
+ 	name: 'ScreenShare',
+ 
+ 	components: {
++		IconFullscreen,
++		IconFullscreenExit,
++		NcButton,
+ 		VideoBottomBar,
+ 	},
+ 
+@@ -154,7 +175,22 @@
+ 		}
+ 	},
+ 
++	data() {
++		return {
++			plinthIsFullscreen: false,
++		}
++	},
++
+ 	computed: {
++		// Plinth 0064: this screen is a film played by the screening service account.
++		plinthScreening() {
++			return !!this.callParticipantModel && isScreeningPublisherUid(this.callParticipantModel.attributes.userId)
++		},
++
++		plinthFullscreenLabel() {
++			return this.plinthIsFullscreen ? t('spreed', 'Exit full screen') : t('spreed', 'Full screen')
++		},
++
+ 		model() {
+ 			if (this.callParticipantModel) {
+ 				return this.callParticipantModel
+@@ -183,6 +219,11 @@
+ 				return t('spreed', 'You')
+ 			}
+ 
++			// Plinth 0064: the film is labelled as what it is, not as the service account.
++			if (this.plinthScreening) {
++				return t('spreed', 'Screening')
++			}
++
+ 			let remoteParticipantName = this.callParticipantModel.attributes.name
+ 
+ 			// The name is undefined and not shown until a connection is made
+@@ -211,7 +252,14 @@
+ 
+ 	},
+ 
++	beforeUnmount() {
++		document.removeEventListener('fullscreenchange', this.plinthOnFullscreenChange)
++		document.removeEventListener('webkitfullscreenchange', this.plinthOnFullscreenChange)
++	},
++
+ 	mounted() {
++		document.addEventListener('fullscreenchange', this.plinthOnFullscreenChange)
++		document.addEventListener('webkitfullscreenchange', this.plinthOnFullscreenChange)
+ 		// Set initial state
+ 		if (this.localMediaModel) {
+ 			this._setScreen(this.localMediaModel.attributes.localScreen)
+@@ -223,6 +271,30 @@
+ 	methods: {
+ 		t,
+ 
++		plinthOnFullscreenChange() {
++			this.plinthIsFullscreen = !!(document.fullscreenElement || document.webkitFullscreenElement)
++		},
++
++		/**
++		 * Plinth 0064: full screen for the film. The container where the browser allows it (keeps the
++		 * zoom and the caption overlay), else the <video> itself (iPhone Safari only allows that).
++		 */
++		plinthToggleFullscreen() {
++			if (document.fullscreenElement || document.webkitFullscreenElement) {
++				(document.exitFullscreen || document.webkitExitFullscreen)?.call(document)
++				return
++			}
++			const container = this.$el
++			const video = this.$refs.screen
++			if (container?.requestFullscreen) {
++				container.requestFullscreen().catch(() => video?.webkitEnterFullscreen?.())
++			} else if (container?.webkitRequestFullscreen) {
++				container.webkitRequestFullscreen()
++			} else {
++				video?.webkitEnterFullscreen?.()
++			}
++		},
++
+ 		_setScreen(screen) {
+ 			if (!screen) {
+ 				this.$refs.screen.srcObject = null
+@@ -248,6 +320,14 @@
+ 	height: 100%;
+ }
+ 
++// Plinth 0064
++.screen__plinth-fullscreen {
++	position: absolute;
++	top: 8px;
++	inset-inline-end: 8px;
++	z-index: 2;
++}
++
+ .screen {
+ 	width: 100%;
+ 	height: 100%;
+diff --git a/src/components/TopBar/TopBar.vue b/src/components/TopBar/TopBar.vue
+index b9cfe06..52cceb7 100644
+--- a/src/components/TopBar/TopBar.vue
++++ b/src/components/TopBar/TopBar.vue
+@@ -162,20 +162,28 @@
+ 				<TopBarMenu
+ 					:token="token"
+ 					projectChat
+-					@openBreakoutRoomsEditor="showBreakoutRoomsEditor = true" />
++					@openBreakoutRoomsEditor="showBreakoutRoomsEditor = true"
++					@openPlinthScreening="showPlinthScreening = true" />
+ 			</div>
+ 
+ 			<!-- TopBar menu -->
+ 			<TopBarMenu
+ 				v-else-if="!isSidebar"
+ 				:token="token"
+-				@openBreakoutRoomsEditor="showBreakoutRoomsEditor = true" />
++				@openBreakoutRoomsEditor="showBreakoutRoomsEditor = true"
++				@openPlinthScreening="showPlinthScreening = true" />
+ 
+ 			<!-- Breakout rooms editor -->
+ 			<BreakoutRoomsEditor
+ 				v-if="showBreakoutRoomsEditor"
+ 				:token="token"
+ 				@close="showBreakoutRoomsEditor = false" />
++
++			<!-- Plinth 0064: Screen a film -->
++			<PlinthScreeningDialog
++				v-if="showPlinthScreening"
++				:token="token"
++				@close="showPlinthScreening = false" />
+ 		</div>
+ 	</div>
+ </template>
+@@ -195,6 +203,7 @@
+ import IconFullscreen from 'vue-material-design-icons/Fullscreen.vue'
+ import IconFullscreenExit from 'vue-material-design-icons/FullscreenExit.vue'
+ import BreakoutRoomsEditor from '../BreakoutRoomsEditor/BreakoutRoomsEditor.vue'
++import PlinthScreeningDialog from '../PlinthScreening/ScreeningDialog.vue'
+ import CalendarEventsDialog from '../CalendarEventsDialog.vue'
+ import ConversationIcon from '../ConversationIcon.vue'
+ import ExtendOneToOneDialog from '../ExtendOneToOneDialog.vue'
+@@ -229,6 +238,7 @@
+ 		RecordingButton,
+ 		// Components
+ 		BreakoutRoomsEditor,
++		PlinthScreeningDialog,
+ 		CalendarEventsDialog,
+ 		CallButton,
+ 		CallRecordingNotice,
+@@ -295,6 +305,7 @@
+ 	data: () => {
+ 		return {
+ 			showBreakoutRoomsEditor: false,
++			showPlinthScreening: false,
+ 			boundaryElement: document.querySelector('.main-view'),
+ 		}
+ 	},
+diff --git a/src/components/TopBar/TopBarMediaControls.vue b/src/components/TopBar/TopBarMediaControls.vue
+index d6c8f99..5d5682b 100644
+--- a/src/components/TopBar/TopBarMediaControls.vue
++++ b/src/components/TopBar/TopBarMediaControls.vue
+@@ -120,6 +120,33 @@
+ 				{{ t('spreed', 'Show participants') }}
+ 			</NcActionButton>
+ 		</NcActions>
++		<!-- Plinth 0064: in screening rooms an admin chooses between their own screen and a server-played film. -->
++		<NcActions
++			v-else-if="canScreenFilm"
++			id="screensharing-button"
++			v-model:open="screenSharingMenuOpen"
++			:title="screenSharingButtonTitle"
++			variant="tertiary"
++			:aria-label="screenSharingButtonAriaLabel"
++			class="app-navigation-entry-utils-menu-button"
++			:boundariesElement="boundaryElement"
++			:disabled="!isScreensharingAllowed">
++			<template #icon>
++				<IconMonitorShare :size="20" />
++			</template>
++			<NcActionButton closeAfterClick @click="toggleScreenSharingMenu">
++				<template #icon>
++					<IconMonitor :size="20" />
++				</template>
++				{{ t('spreed', 'Share your screen') }}
++			</NcActionButton>
++			<NcActionButton closeAfterClick @click="showPlinthScreening = true">
++				<template #icon>
++					<IconMovieOpenOutline :size="20" />
++				</template>
++				{{ t('spreed', 'Screen a film') }}
++			</NcActionButton>
++		</NcActions>
+ 		<NcButton
+ 			v-else
+ 			:title="screenSharingButtonTitle"
+@@ -131,6 +158,12 @@
+ 				<IconMonitorShare :size="20" />
+ 			</template>
+ 		</NcButton>
++
++		<!-- Plinth 0064: Screen a film -->
++		<PlinthScreeningDialog
++			v-if="showPlinthScreening"
++			:token="token"
++			@close="showPlinthScreening = false" />
+ 	</div>
+ </template>
+ 
+@@ -147,10 +180,12 @@
+ import IconMonitor from 'vue-material-design-icons/Monitor.vue'
+ import IconMonitorOff from 'vue-material-design-icons/MonitorOff.vue'
+ import IconMonitorShare from 'vue-material-design-icons/MonitorShare.vue'
++import IconMovieOpenOutline from 'vue-material-design-icons/MovieOpenOutline.vue'
+ import IconNetworkStrength2Alert from 'vue-material-design-icons/NetworkStrength2Alert.vue'
+ import IconPictureInPictureBottomRight from 'vue-material-design-icons/PictureInPictureBottomRight.vue'
+ import LocalAudioControlButton from '../CallView/shared/LocalAudioControlButton.vue'
+ import LocalVideoControlButton from '../CallView/shared/LocalVideoControlButton.vue'
++import PlinthScreeningDialog from '../PlinthScreening/ScreeningDialog.vue'
+ import IconBackground from '../../../img/material-icons/replace-background.svg?raw'
+ import { useIsInCall } from '../../composables/useIsInCall.js'
+ import { useParticipantsPip } from '../../composables/useParticipantsPip.ts'
+@@ -165,6 +200,7 @@
+ 	components: {
+ 		LocalAudioControlButton,
+ 		LocalVideoControlButton,
++		PlinthScreeningDialog,
+ 		NcActionButton,
+ 		NcActions,
+ 		NcButton,
+@@ -175,6 +211,7 @@
+ 		IconMonitor,
+ 		IconMonitorOff,
+ 		IconMonitorShare,
++		IconMovieOpenOutline,
+ 		IconNetworkStrength2Alert,
+ 		IconPictureInPictureBottomRight,
+ 	},
+@@ -218,6 +255,7 @@
+ 	data() {
+ 		return {
+ 			screenSharingMenuOpen: false,
++			showPlinthScreening: false,
+ 			boundaryElement: document.querySelector('.main-view'),
+ 			mouseover: false,
+ 			qualityWarningInGracePeriodTimeout: null,
+@@ -238,6 +276,11 @@
+ 			return t('spreed', 'Floating participants window needs Chrome or Edge.')
+ 		},
+ 
++		// Plinth 0064: the server decides (screening room, backend configured, moderator or admin).
++		canScreenFilm() {
++			return this.isInCall && this.conversation.plinthScreeningBackend?.canStart === true
++		},
++
+ 		isScreensharingAllowed() {
+ 			return this.conversation.permissions & PARTICIPANT.PERMISSIONS.PUBLISH_SCREEN
+ 		},
+diff --git a/src/components/TopBar/TopBarMenu.vue b/src/components/TopBar/TopBarMenu.vue
+index de6b3b6..be2073e 100644
+--- a/src/components/TopBar/TopBarMenu.vue
++++ b/src/components/TopBar/TopBarMenu.vue
+@@ -70,6 +70,17 @@
+ 			{{ t('spreed', 'Set up breakout rooms') }}
+ 		</NcActionButton>
+ 
++		<!-- Plinth 0064: play a film from Files into this call (moderators and global admins). -->
++		<NcActionButton
++			v-if="canScreenFilm"
++			closeAfterClick
++			@click="$emit('openPlinthScreening')">
++			<template #icon>
++				<IconMovieOpenOutline :size="20" />
++			</template>
++			{{ t('spreed', 'Screen a film') }}
++		</NcActionButton>
++
+ 		<NcActionLink
+ 			v-if="isInCall && canDownloadCallParticipants"
+ 			:href="downloadCallParticipantsLink"
+@@ -119,6 +130,7 @@
+ import IconFileOutline from 'vue-material-design-icons/FileOutline.vue'
+ import IconFullscreen from 'vue-material-design-icons/Fullscreen.vue'
+ import IconFullscreenExit from 'vue-material-design-icons/FullscreenExit.vue'
++import IconMovieOpenOutline from 'vue-material-design-icons/MovieOpenOutline.vue'
+ import IconVideoOutline from 'vue-material-design-icons/VideoOutline.vue'
+ import IconFileDownload from '../../../img/material-icons/file-download.svg?raw'
+ import IconMicrophoneOffOutline from '../../../img/material-icons/microphone-off-outline.svg?raw'
+@@ -153,6 +165,7 @@
+ 		IconFileOutline,
+ 		IconFullscreen,
+ 		IconFullscreenExit,
++		IconMovieOpenOutline,
+ 		IconVideoOutline,
+ 	},
+ 
+@@ -175,7 +188,7 @@
+ 		},
+ 	},
+ 
+-	emits: ['openBreakoutRoomsEditor'],
++	emits: ['openBreakoutRoomsEditor', 'openPlinthScreening'],
+ 
+ 	setup(props) {
+ 		return {
+@@ -199,6 +212,11 @@
+ 			return this.$store.getters.conversation(this.token) || this.$store.getters.dummyConversation
+ 		},
+ 
++		// Plinth 0064: the server decides (enabled + moderator or global admin); see ScreeningBackend::payloadFor.
++		canScreenFilm() {
++			return this.isInCall && this.conversation.plinthScreeningBackend?.canStart === true
++		},
++
+ 		labelFullscreen() {
+ 			return this.isFullscreen
+ 				? t('spreed', 'Exit full screen (F)')
+diff --git a/src/utils/webrtc/simplewebrtc/peer.js b/src/utils/webrtc/simplewebrtc/peer.js
+index d207041..08f1d91 100644
+--- a/src/utils/webrtc/simplewebrtc/peer.js
++++ b/src/utils/webrtc/simplewebrtc/peer.js
+@@ -8,8 +8,9 @@
+ import webrtcSupport from 'webrtcsupport'
+ import WildEmitter from 'wildemitter'
+ import { isAndroid, isSafari } from '../../browserCheck.ts'
+-import { RID_BITRATE_KEY, SIMULCAST_ENCODING_COUNT, videoSendPlan } from '../firefoxSendProfile.js'
++import { isScreeningPublisherScreenPeer } from '../../screeningBackend.js'
+ import { applyScreenSenderParameters, isScreeningRoom, mungeOpusFmtp, opusMungeFor, screenVideoMaxBitrate } from '../../screeningProfile.js'
++import { RID_BITRATE_KEY, SIMULCAST_ENCODING_COUNT, videoSendPlan } from '../firefoxSendProfile.js'
+ 
+ /**
+  * @param {object} stream the stream object.
+@@ -512,7 +513,8 @@
+ Peer.prototype.answer = function() {
+ 	this.pc.createAnswer().then(function(answer) {
+ 		// Plinth 0046: a viewer decodes a screening-room screen's audio in stereo.
+-		const plinthAnswerOpus = opusMungeFor(this, 'answer', isScreeningRoom())
++		// Plinth 0064: and the screening service account's screen in any room.
++		const plinthAnswerOpus = opusMungeFor(this, 'answer', isScreeningRoom() || isScreeningPublisherScreenPeer(this))
+ 		if (plinthAnswerOpus) {
+ 			answer = { type: answer.type, sdp: mungeOpusFmtp(answer.sdp, plinthAnswerOpus) }
+ 		}
+diff --git a/src/utils/webrtc/webrtc.js b/src/utils/webrtc/webrtc.js
+index 6c14753..c8c13df 100644
+--- a/src/utils/webrtc/webrtc.js
++++ b/src/utils/webrtc/webrtc.js
+@@ -15,6 +15,7 @@
+ import { useActorStore } from '../../stores/actor.ts'
+ import pinia from '../../stores/pinia.ts'
+ import { useTokenStore } from '../../stores/token.ts'
++import { forgetSession, noteSessionUser } from '../screeningBackend.js'
+ import { Sounds } from '../sounds.js'
+ import { LocalStateBroadcasterMcu } from './LocalStateBroadcasterMcu.ts'
+ import { LocalStateBroadcasterNoMcu } from './LocalStateBroadcasterNoMcu.ts'
+@@ -242,6 +243,8 @@
+ 		}
+ 		callParticipantModel.setActor(user.actorType, user.actorId)
+ 		callParticipantModel.setUserId(userId)
++		// Plinth 0064: lets a screen offer from the screening service account be recognised at once.
++		noteSessionUser(sessionId, userId)
+ 		callParticipantModel.setNextcloudSessionId(nextcloudSessionId)
+ 		if (user.internal) {
+ 			callParticipantModel.set('internal', true)
+@@ -331,6 +334,7 @@
+ 	disconnectedSessionIds.forEach(function(sessionId) {
+ 		console.debug('Remove disconnected peer', sessionId)
+ 		webrtc.removePeers(sessionId)
++		forgetSession(sessionId)
+ 
+ 		// Plinth 0041: no leave chime for internal clients (see above).
+ 		const isInternal = !!callParticipantCollection.get(sessionId)?.get('internal')

@@ -1,0 +1,15 @@
+node_modules/
+# built at deploy (npm ci && npm run build); never committed
+js/projecthub-home.js
+js/projecthub-home.mjs
+# code-split chunks of the home entry (content-hashed names)
+js/chunks/
+css/chunks/
+js/projecthub-collectives-redirect.js
+js/projecthub-bar.js
+js/projecthub-search.js
+css/projecthub-home.css
+js/projecthub-options.js
+css/projecthub-options.css
+# root .gitignore ignores lockfiles; npm ci at deploy needs this one
+!package-lock.json

@@ -1,0 +1,341 @@
+diff --git a/src/components/CallView/CallView.vue b/src/components/CallView/CallView.vue
+index 9d0797b..10eca0d 100644
+--- a/src/components/CallView/CallView.vue
++++ b/src/components/CallView/CallView.vue
+@@ -201,7 +201,7 @@ import { EventBus } from '../../services/EventBus.ts'
+ import { useCallViewStore } from '../../stores/callView.ts'
+ import { useSettingsStore } from '../../stores/settings.ts'
+ import { callParticipantCollection, localCallParticipantModel, localMediaModel } from '../../utils/webrtc/index.js'
+-import { initialLevel as plinthInitialReceiveLevel, startGovernor as plinthStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
++import { initialLevel as plinthInitialReceiveLevel, spatialFor as plinthSpatialFor, startGovernor as plinthStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
+ import RemoteVideoBlocker from '../../utils/webrtc/RemoteVideoBlocker.js'
+ import { placeholderImage, placeholderModel, placeholderName, placeholderSharedData } from './Grid/gridPlaceholders.ts'
+ import { useWakeLock } from './useWakeLock.ts'
+@@ -579,11 +579,14 @@ export default {
+ 		subscribe('switch-screen-to-id', this._switchScreenToId)
+ 
+ 		// Plinth 0031: adapt received layers to this viewer's connection and device.
+-		this.plinthReceiveLevel = plinthInitialReceiveLevel(this.callParticipantModels.length, navigator.connection)
++		// Plinth 0045: the governor is keyed by the call, so a remount resumes its level and backoff;
++		// our own publishing connection is sampled too (its outbound stats show CPU saturation).
+ 		this.plinthReceiveGovernor = plinthStartReceiveGovernor({
+-			level: this.plinthReceiveLevel,
++			key: this.token,
++			level: plinthInitialReceiveLevel(this.callParticipantModels.length, navigator.connection),
+ 			getPeerConnections: () => this.callParticipantModels
+ 				.map((model) => model.get('peer')?.pc)
++				.concat([localCallParticipantModel.get('peer')?.pc])
+ 				.filter(Boolean),
+ 			onLevelChange: (level, reason, sample) => {
+ 				console.info('[Plinth] received video level ' + this.plinthReceiveLevel + ' -> ' + level + ' (' + reason + ')', sample)
+@@ -591,6 +594,8 @@ export default {
+ 				this.adjustSimulcastQuality()
+ 			},
+ 		})
++		this.plinthReceiveLevel = this.plinthReceiveGovernor.level
++		console.info('[Plinth] received video level ' + this.plinthReceiveLevel + (this.plinthReceiveGovernor.resumed ? ' (resumed)' : ' (start)'))
+ 		this.adjustSimulcastQuality()
+ 	},
+ 
+@@ -894,18 +899,10 @@ export default {
+ 			// stretched low layer showed for 5-10 s). The receive governor steps this viewer down when
+ 			// their own stats show trouble: 1 = other tiles medium, 2 = other tiles low, 3 = main medium too.
+ 			// Always use the high temporal layer, as a low frame rate looks bad.
+-			const level = this.plinthReceiveLevel
++			// Camera layers only: screen shares (screenPeer) are never stepped down.
+ 			const peerId = callParticipantModel.attributes.peerId
+ 			const isMain = !this.isGrid && (this.sharedDatas[peerId]?.promoted || this.selectedVideoPeerId === peerId)
+-			let spatial
+-			if (level <= 0) {
+-				spatial = SIMULCAST.HIGH
+-			} else if (isMain) {
+-				spatial = level >= 3 ? SIMULCAST.MEDIUM : SIMULCAST.HIGH
+-			} else {
+-				spatial = level === 1 ? SIMULCAST.MEDIUM : SIMULCAST.LOW
+-			}
+-			callParticipantModel.setSimulcastVideoQuality(spatial, SIMULCAST.HIGH)
++			callParticipantModel.setSimulcastVideoQuality(plinthSpatialFor(this.plinthReceiveLevel, isMain, SIMULCAST), SIMULCAST.HIGH)
+ 		},
+ 
+ 		isModelWithVideo(callParticipantModel) {
+diff --git a/src/utils/webrtc/ReceivedVideoQualityGovernor.js b/src/utils/webrtc/ReceivedVideoQualityGovernor.js
+index a0fdc91..0929068 100644
+--- a/src/utils/webrtc/ReceivedVideoQualityGovernor.js
++++ b/src/utils/webrtc/ReceivedVideoQualityGovernor.js
+@@ -14,6 +14,13 @@
+  *   2  main tile top, other tiles low
+  *   3  main tile medium, other tiles low
+  *
++ * Plinth 0045: the state lives in a module-level registry keyed by the call (room token), so a
++ * CallView remount (signaling reconnect, MainView <-> floating overlay) resumes the level and the
++ * oscillation backoff instead of jumping back to the top layer. The sample also reads the
++ * viewer-side stutter signals (freezes, jitter-buffer delay, frames received but never decoded) and
++ * local CPU saturation (outbound qualityLimitationDurations.cpu). Screen shares are never touched:
++ * only camera layers are mapped (spatialFor); screens keep the layer Talk requests for them.
++ *
+  * No imports on purpose: the decision logic is unit-tested in plain Node.
+  */
+ 
+@@ -32,10 +39,33 @@ export const DEFAULTS = Object.freeze({
+ 	// Samples ignored right after any level change: the layer switch itself causes a keyframe burst
+ 	// and a short stats disturbance.
+ 	settleSamples: 1,
+-	bad: { loss: 0.04, dropped: 0.15, decodeMs: 28, rttMs: 700 },
+-	good: { loss: 0.01, dropped: 0.03, decodeMs: 14, rttMs: 350 },
++	// freeze: share of stream time frozen; jitterMs: jitter-buffer delay per emitted frame in the
++	// interval; shortfall: frames received but neither decoded nor dropped; cpu: share of the
++	// interval the local camera encoder was CPU-limited. A metric the browser does not report is neutral.
++	bad: { loss: 0.04, dropped: 0.15, decodeMs: 28, rttMs: 700, freeze: 0.08, jitterMs: 500, shortfall: 0.25, cpu: 0.5 },
++	good: { loss: 0.01, dropped: 0.03, decodeMs: 14, rttMs: 350, freeze: 0.02, jitterMs: 300, shortfall: 0.08, cpu: 0.1 },
++	// A session paused (CallView unmounted) for longer than this starts fresh.
++	resumeTtlMs: 10 * 60 * 1000,
+ })
+ 
++/**
++ * Camera layer for a tile at a level (CallView passes SIMULCAST). Screen shares never go through this.
++ *
++ * @param {number} level 0..MAX_LEVEL
++ * @param {boolean} isMain the tile in the main (speaker) view
++ * @param {{HIGH:number, MEDIUM:number, LOW:number}} layers
++ * @return {number}
++ */
++export function spatialFor(level, isMain, layers) {
++	if (level <= 0) {
++		return layers.HIGH
++	}
++	if (isMain) {
++		return level >= 3 ? layers.MEDIUM : layers.HIGH
++	}
++	return level === 1 ? layers.MEDIUM : layers.LOW
++}
++
+ /**
+  * Starting level. Large calls start one step down (tiles are small anyway) and earn their way up;
+  * Save-Data starts two steps down.
+@@ -71,10 +101,16 @@ export class LevelController {
+ 		}
+ 		const { bad, good } = this.options
+ 		const rtt = sample.rttMs ?? 0
+-		if (sample.loss > bad.loss || sample.dropped > bad.dropped || sample.decodeMs > bad.decodeMs || rtt > bad.rttMs) {
++		const freeze = sample.freeze ?? 0
++		const jitter = sample.jitterMs ?? 0
++		const shortfall = sample.shortfall ?? 0
++		const cpu = sample.cpu ?? 0
++		if (sample.loss > bad.loss || sample.dropped > bad.dropped || sample.decodeMs > bad.decodeMs || rtt > bad.rttMs
++			|| freeze > bad.freeze || jitter > bad.jitterMs || shortfall > bad.shortfall || cpu > bad.cpu) {
+ 			return 'bad'
+ 		}
+-		if (sample.loss <= good.loss && sample.dropped <= good.dropped && sample.decodeMs <= good.decodeMs && rtt <= good.rttMs) {
++		if (sample.loss <= good.loss && sample.dropped <= good.dropped && sample.decodeMs <= good.decodeMs && rtt <= good.rttMs
++			&& freeze <= good.freeze && jitter <= good.jitterMs && shortfall <= good.shortfall && cpu <= good.cpu) {
+ 			return 'good'
+ 		}
+ 		return 'fair'
+@@ -130,7 +166,8 @@ export class LevelController {
+  *
+  * @param {Array<Iterable<object>>} reportsPerPc one RTCStatsReport (or array of stats) per connection
+  * @param {Map<string, object>} memory carried between calls
+- * @return {{loss:number, dropped:number, decodeMs:number, rttMs:number|undefined, framesTotal:number}}
++ * @return {{loss:number, dropped:number, decodeMs:number, rttMs:number|undefined, framesTotal:number,
++ *   freeze:number|undefined, jitterMs:number|undefined, shortfall:number|undefined, cpu:number|undefined}}
+  */
+ export function aggregateSample(reportsPerPc, memory) {
+ 	let received = 0
+@@ -138,6 +175,13 @@ export function aggregateSample(reportsPerPc, memory) {
+ 	let decoded = 0
+ 	let dropped = 0
+ 	let decodeSec = 0
++	let freezeSec = 0
++	let freezeStreamSec = 0
++	let jitterSec = 0
++	let jitterEmitted = 0
++	let framesReceived = 0
++	let framesHandled = 0
++	let cpu
+ 	const rtts = []
+ 	const seen = new Set()
+ 
+@@ -154,6 +198,11 @@ export function aggregateSample(reportsPerPc, memory) {
+ 					framesDecoded: s.framesDecoded ?? 0,
+ 					framesDropped: s.framesDropped ?? 0,
+ 					totalDecodeTime: s.totalDecodeTime ?? 0,
++					timestamp: s.timestamp ?? 0,
++					totalFreezesDuration: s.totalFreezesDuration,
++					jitterBufferDelay: s.jitterBufferDelay,
++					jitterBufferEmittedCount: s.jitterBufferEmittedCount,
++					framesReceived: s.framesReceived,
+ 				}
+ 				memory.set(key, cur)
+ 				if (!prev) {
+@@ -165,6 +214,37 @@ export function aggregateSample(reportsPerPc, memory) {
+ 				decoded += d('framesDecoded')
+ 				dropped += d('framesDropped')
+ 				decodeSec += d('totalDecodeTime')
++				const dtSec = d('timestamp') / 1000
++				if (cur.totalFreezesDuration !== undefined && prev.totalFreezesDuration !== undefined && dtSec > 0) {
++					freezeSec += Math.min(dtSec, d('totalFreezesDuration'))
++					freezeStreamSec += dtSec
++				}
++				if (cur.jitterBufferDelay !== undefined && prev.jitterBufferDelay !== undefined) {
++					jitterSec += d('jitterBufferDelay')
++					jitterEmitted += d('jitterBufferEmittedCount')
++				}
++				if (cur.framesReceived !== undefined && prev.framesReceived !== undefined) {
++					framesReceived += d('framesReceived')
++					framesHandled += d('framesDecoded') + d('framesDropped')
++				}
++			} else if (s.type === 'outbound-rtp' && (s.kind === 'video' || s.mediaType === 'video')) {
++				// This viewer's own camera encoder: CPU-limited means the whole machine is saturated.
++				const key = pcIndex + ':' + s.id
++				seen.add(key)
++				const prev = memory.get(key)
++				const cur = { timestamp: s.timestamp ?? 0, cpuSec: s.qualityLimitationDurations?.cpu }
++				memory.set(key, cur)
++				let share
++				if (cur.cpuSec !== undefined) {
++					if (prev && prev.cpuSec !== undefined && cur.timestamp > prev.timestamp) {
++						share = Math.min(1, Math.max(0, cur.cpuSec - prev.cpuSec) / ((cur.timestamp - prev.timestamp) / 1000))
++					}
++				} else if (s.qualityLimitationReason !== undefined) {
++					share = s.qualityLimitationReason === 'cpu' ? 1 : 0
++				}
++				if (share !== undefined) {
++					cpu = Math.max(cpu ?? 0, share)
++				}
+ 			} else if (s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded' && typeof s.currentRoundTripTime === 'number') {
+ 				rtts.push(s.currentRoundTripTime * 1000)
+ 			}
+@@ -184,23 +264,95 @@ export function aggregateSample(reportsPerPc, memory) {
+ 		decodeMs: decoded > 0 ? (decodeSec * 1000) / decoded : 0,
+ 		rttMs: rtts.length ? rtts.sort((a, b) => a - b)[Math.floor(rtts.length / 2)] : undefined,
+ 		framesTotal: frames,
++		freeze: freezeStreamSec > 0 ? freezeSec / freezeStreamSec : undefined,
++		jitterMs: jitterEmitted > 0 ? (jitterSec * 1000) / jitterEmitted : undefined,
++		shortfall: framesReceived > 0 ? Math.max(0, framesReceived - framesHandled) / framesReceived : undefined,
++		cpu,
++	}
++}
++
++// Per-call governor state, outliving any one CallView. key -> { controller, stoppedAt, owner }
++const sessions = new Map()
++
++/**
++ * The controller for a call: resumed when the same call was governed within resumeTtlMs (a CallView
++ * remount), fresh otherwise. Pure apart from the registry, so it is unit-tested.
++ *
++ * @param {string} key the call (room token)
++ * @param {number} level starting level for a fresh session
++ * @param {number} now ms
++ * @return {{controller: LevelController, resumed: boolean}}
++ */
++export function acquireController(key, level, now = Date.now()) {
++	const existing = sessions.get(key)
++	if (existing && (existing.stoppedAt === null || now - existing.stoppedAt <= DEFAULTS.resumeTtlMs)) {
++		existing.stoppedAt = null
++		// The new view's first stats interval has no baseline; treat it like a layer switch.
++		existing.controller.settle = Math.max(existing.controller.settle, DEFAULTS.settleSamples)
++		existing.controller.badStreak = 0
++		existing.controller.goodStreak = 0
++		return { controller: existing.controller, resumed: true }
++	}
++	const controller = new LevelController(level)
++	sessions.set(key, { controller, stoppedAt: null, owner: null })
++	return { controller, resumed: false }
++}
++
++/**
++ * Marks a call's session paused (kept for resumeTtlMs).
++ *
++ * @param {string} key the call
++ * @param {number} now ms
++ */
++export function releaseController(key, now = Date.now()) {
++	const existing = sessions.get(key)
++	if (existing) {
++		existing.stoppedAt = now
++	}
++	for (const [k, v] of sessions) {
++		if (v.stoppedAt !== null && now - v.stoppedAt > DEFAULTS.resumeTtlMs) {
++			sessions.delete(k)
++		}
++	}
++}
++
++function publish(readout) {
++	if (typeof window !== 'undefined') {
++		window.__plinthVideoLevel = readout
+ 	}
+ }
+ 
+ /**
+- * Runs the sampling loop.
++ * Runs the sampling loop for a call. A second start for the same key (a new CallView mounted before
++ * the old one unmounted) takes over: the older loop stops sampling and its stop() leaves the session alone.
+  *
+  * @param {object} args
+- * @param {() => RTCPeerConnection[]} args.getPeerConnections receiving connections of remote cameras
++ * @param {string} args.key the call (room token)
++ * @param {() => RTCPeerConnection[]} args.getPeerConnections receiving connections of remote cameras, plus
++ *   this viewer's own publishing connection (its outbound stats carry the CPU-limitation signal)
+  * @param {(level:number, reason:string, sample:object) => void} args.onLevelChange
+- * @param {number} args.level starting level
++ * @param {number} args.level starting level for a fresh session
++ * @return {{level:number, resumed:boolean, stop:() => void}}
+  */
+-export function startGovernor({ getPeerConnections, onLevelChange, level }) {
+-	const controller = new LevelController(level)
++export function startGovernor({ key = 'default', getPeerConnections, onLevelChange, level }) {
++	const { controller, resumed } = acquireController(key, level)
++	const owner = {}
++	sessions.get(key).owner = owner
+ 	const memory = new Map()
++	const readout = { key, level: controller.level, resumed, reason: resumed ? 'resumed' : 'start', verdict: null, sample: null, ticks: 0, skippedHidden: 0, at: Date.now() }
++	publish(readout)
+ 	let busy = false
+ 	const timer = setInterval(async () => {
+-		if (busy || (typeof document !== 'undefined' && document.hidden)) {
++		if (sessions.get(key)?.owner !== owner) {
++			clearInterval(timer)
++			return
++		}
++		if (busy) {
++			return
++		}
++		if (typeof document !== 'undefined' && document.hidden) {
++			readout.skippedHidden++
++			publish(readout)
+ 			return
+ 		}
+ 		busy = true
+@@ -211,10 +363,17 @@ export function startGovernor({ getPeerConnections, onLevelChange, level }) {
+ 			}
+ 			const reports = await Promise.all(pcs.map((pc) => pc.getStats().catch(() => [])))
+ 			const sample = aggregateSample(reports, memory)
++			readout.verdict = controller.settle > 0 ? 'settling' : controller.classify(sample)
+ 			const change = controller.ingest(sample)
++			readout.ticks++
++			readout.sample = sample
++			readout.at = Date.now()
+ 			if (change) {
++				readout.level = change.level
++				readout.reason = change.reason
+ 				onLevelChange(change.level, change.reason, sample)
+ 			}
++			publish(readout)
+ 		} catch (e) {
+ 			// Stats are best-effort; never let them disturb the call.
+ 		} finally {
+@@ -226,8 +385,13 @@ export function startGovernor({ getPeerConnections, onLevelChange, level }) {
+ 		get level() {
+ 			return controller.level
+ 		},
++		resumed,
+ 		stop() {
+ 			clearInterval(timer)
++			if (sessions.get(key)?.owner === owner) {
++				sessions.get(key).owner = null
++				releaseController(key)
++			}
+ 		},
+ 	}
+ }

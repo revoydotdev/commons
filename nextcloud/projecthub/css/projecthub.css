@@ -1,0 +1,448 @@
+/**
+ * Project Hub: Plinth palette on Nextcloud, plus the hub page.
+ *
+ * Depends on tokens.css (loaded globally first by LoadAssetsListener). No hex
+ * literals live here; every colour, size, space and radius is a --ph-* token,
+ * so light, dark and system-default themes all resolve through tokens.css.
+ *
+ * SCOPE. Collectives keeps its own page tree, sidebar and landing page: this
+ * file never hides or relocates any of them (the Vue project home at
+ * /apps/projecthub/p/{id} is the hub). On Collectives it only re-skins prose
+ * and hosts the groupfolder browser on the Files page.
+ *
+ * Rules key on server-rendered markup (`#content.app-<appid>`, `#body-user`),
+ * never on classes JS adds after mount, so there is no unstyled first paint.
+ *
+ * LOADED BY: LoadAssetsListener (collectives), HomeController (hub landing,
+ * followed by projecthub-landing.css) and OptionsController (Group options).
+ * The landing's own card layout lives in projecthub-landing.css so Collectives
+ * pages do not download it.
+ *
+ * No important-flag overrides anywhere. Breakpoints: sm 480, md 640, lg 960 (tokens.css).
+ */
+
+/* Runtime-marked hides: the editor body that the file browser replaces. */
+#body-user [data-ph-hide] {
+    display: none;
+}
+
+/* ============================================
+   1. COLLECTIVES: PROSE, TASKS, TABLES
+   ============================================
+   Colours, borders and type only. Layout, widths and navigation are
+   Collectives' own. */
+
+#content.app-collectives .page-title {
+    font-family: var(--ph-font-display);
+    letter-spacing: -0.02em;
+    color: var(--ph-color-text);
+}
+
+#content.app-collectives .text-editor__wrapper .ProseMirror :is(h1, h2) {
+    letter-spacing: -0.01em;
+    color: var(--ph-color-text);
+}
+
+/* Section labels ("MESSAGE BOARD", "SCHEDULE", ...) */
+#content.app-collectives .text-editor__wrapper .ProseMirror h3 {
+    font-size: var(--ph-text-xs);
+    font-weight: 700;
+    color: var(--ph-color-link);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+#content.app-collectives .text-editor__wrapper .ProseMirror a {
+    color: var(--ph-color-link);
+}
+
+#content.app-collectives .text-editor__wrapper .ProseMirror blockquote {
+    border-left: 4px solid var(--ph-color-primary);
+    padding: var(--ph-space-3) var(--ph-space-4);
+    background: var(--ph-color-bg);
+    border-radius: 0 var(--ph-radius-md) var(--ph-radius-md) 0;
+}
+
+/* Reference widgets render as cards */
+#content.app-collectives .text-editor__wrapper :is(.widget-custom, .widget-default, .widget-access) {
+    border: 1px solid var(--ph-color-border);
+    border-radius: var(--ph-radius-md);
+    box-shadow: none;
+    overflow: hidden;
+    background: var(--ph-color-surface);
+    transition: box-shadow var(--ph-transition), border-color var(--ph-transition);
+}
+
+#content.app-collectives .text-editor__wrapper :is(.widget-custom, .widget-default):hover {
+    box-shadow: var(--ph-shadow-raised);
+    border-color: var(--ph-color-primary);
+}
+
+/* Tasks (Basecamp to-do style) */
+#content.app-collectives .text-editor__wrapper .ProseMirror li.task-list-item {
+    border-radius: var(--ph-radius-md);
+    border: 1px solid var(--ph-color-border);
+    background: var(--ph-color-surface);
+}
+
+#content.app-collectives .text-editor__wrapper .ProseMirror li.task-list-item input[type="checkbox"] {
+    accent-color: var(--ph-color-primary);
+}
+
+#content.app-collectives .text-editor__wrapper .ProseMirror li.task-list-item:has(input:checked) {
+    opacity: 0.6;
+    background: var(--ph-color-bg);
+}
+
+/* Tables */
+#content.app-collectives .text-editor__wrapper .ProseMirror table th {
+    background: var(--ph-color-bg);
+    color: var(--ph-color-text-muted);
+}
+
+/* Section headings on the Collectives landing (Members, Recent pages): one
+   purple pill. */
+#content.app-collectives .widget-heading {
+    display: inline-block;
+    box-sizing: border-box;
+    width: fit-content;
+    min-height: 34px;
+    margin: 0 0 var(--ph-space-4);
+    padding: 6px var(--ph-space-4);
+    border-radius: var(--ph-radius-pill);
+    background: var(--ph-color-primary);
+    color: var(--ph-color-primary-contrast);
+    font-family: var(--ph-font-display);
+    font-size: var(--ph-text-xl);
+    font-weight: 800;
+    line-height: 1.25;
+    vertical-align: middle;
+}
+
+/* Landing widgets: no extra outer padding or rule; sections own their rhythm. */
+#content.app-collectives .landing-page-widgets {
+    padding: 0;
+    border-bottom: 0;
+}
+
+/* Members and Recent pages share one gutter and 28px section rhythm. Recent
+   pages is a row of fixed-width tiles: scroll inside the row, never widen
+   the page. */
+#content.app-collectives :is(.members-widget, .recent-pages-widget) {
+    box-sizing: border-box;
+    padding-inline: var(--ph-space-6);
+    margin: 0 0 28px;
+    min-width: 0;
+    max-width: 100%;
+}
+
+#content.app-collectives .recent-pages-widget-pages {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin-bottom: 0;
+}
+
+/* Collectives' legacy label buttons beside the page title and its emoji: the
+   project home carries navigation, so the title bar stays plain. */
+#content.app-collectives .page-title-container :is(a, button)[aria-label*="Collective" i],
+#content.app-collectives .page-title-container :is(a, button)[title*="Collective" i],
+#content.app-collectives .page-title-container > .page-title-icon,
+#content.app-collectives .page-title-container .button-emoji-page {
+    display: none;
+}
+
+/* Editor: a centred 900px reading column on the surface colour, under a title
+   bar with a hairline rule. The file browser uses the same width. */
+#content.app-collectives .text-editor__wrapper {
+    background: var(--ph-color-surface);
+}
+
+#content.app-collectives .text-editor__wrapper .text-editor__main .ProseMirror {
+    max-width: var(--ph-editor-max-width);
+    margin: 0 auto;
+    padding: var(--ph-space-5) var(--ph-space-6);
+}
+
+#content.app-collectives .page-title-container {
+    /* Block padding only: Collectives reserves the inline start on phones for
+       its back arrow, and a shorthand here would zero it and overlap the title. */
+    padding-block: var(--ph-space-4) var(--ph-space-2);
+    border-bottom: 1px solid var(--ph-color-border);
+    margin-bottom: var(--ph-space-5);
+}
+
+/* The embedded "Files" link is replaced by the file browser above the editor. */
+#content.app-collectives .ProseMirror :is(a[href*="apps/files/files/?dir=/.Collectives"], p:has(> a[href*="apps/files/files/?dir=/.Collectives"])) {
+    display: none;
+}
+
+@media (max-width: 640px) {
+    #content.app-collectives :is(.members-widget, .recent-pages-widget) {
+        padding-inline: var(--ph-space-4);
+    }
+}
+
+/* Inserted by the script right after .page-title-container, so it starts at
+   the same left edge as the page title. Width follows the editor's text
+   column (the variable Collectives and Text both use), never wider than the
+   space available, so it also fits a 390px phone. */
+#content.app-collectives #projecthub-file-browser {
+    box-sizing: border-box;
+    /* .page-container is a column flexbox; without flex:none the box shrinks
+       to fit and overflow:hidden clips the last row. */
+    flex: none;
+    /* Same text column Collectives gives the editor and title, centred the
+       same way, so the left edges line up at every width. */
+    width: var(--text-editor-max-width, min(80ch, 100%));
+    max-width: 100%;
+    margin: var(--ph-space-4) auto var(--ph-space-5);
+    border: 1px solid var(--ph-color-border);
+    border-radius: var(--ph-radius-lg);
+    overflow: hidden;
+    background: var(--ph-color-surface);
+    color: var(--ph-color-text);
+    font-family: var(--ph-font-body);
+}
+
+#content.app-collectives .phfb-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px var(--ph-space-4);
+    background: var(--ph-color-bg);
+    border-bottom: 1px solid var(--ph-color-border);
+    gap: var(--ph-space-3);
+}
+
+#content.app-collectives .phfb-crumbs {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--ph-space-1);
+    font-size: var(--ph-text-sm);
+    font-weight: 600;
+    min-width: 0;
+    flex: 1;
+}
+
+#content.app-collectives .phfb-crumb {
+    cursor: pointer;
+    color: var(--ph-color-link);
+    text-decoration: none;
+    padding: 2px var(--ph-space-1);
+    border-radius: var(--ph-radius-sm);
+}
+
+#content.app-collectives .phfb-crumb:hover {
+    background: var(--ph-color-primary-soft);
+    text-decoration: underline;
+}
+
+#content.app-collectives .phfb-crumb-current {
+    color: var(--ph-color-text);
+    cursor: default;
+}
+
+#content.app-collectives .phfb-crumb-sep {
+    color: var(--ph-color-text-muted);
+    user-select: none;
+}
+
+/* .ProseMirror a (above) is (1,3,1); these need to beat its border/colour. */
+#content.app-collectives .phfb-head a.phfb-link {
+    font-size: var(--ph-text-xs);
+    color: var(--ph-color-link);
+    text-decoration: none;
+    border: none;
+    flex-shrink: 0;
+}
+
+#content.app-collectives .phfb-head a.phfb-link:hover {
+    text-decoration: underline;
+}
+
+#content.app-collectives .phfb-list {
+    padding: var(--ph-space-1) 0;
+    max-height: 460px;
+    overflow-y: auto;
+}
+
+#content.app-collectives .phfb-row {
+    display: flex;
+    align-items: center;
+    padding: var(--ph-space-2) var(--ph-space-4);
+    gap: var(--ph-space-3);
+    border-bottom: 1px solid var(--ph-color-border);
+    cursor: pointer;
+    text-decoration: none;
+    color: inherit;
+}
+
+#content.app-collectives .phfb-row:last-child {
+    border-bottom: none;
+}
+
+#content.app-collectives .phfb-row:hover {
+    background: var(--ph-color-primary-soft);
+}
+
+#content.app-collectives .phfb-folder {
+    font-weight: 500;
+}
+
+#content.app-collectives .phfb-icon,
+#content.app-collectives .phfb-crumb-icon {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    background-color: var(--ph-color-primary);
+    -webkit-mask: var(--ph-icon-file) center / contain no-repeat;
+    mask: var(--ph-icon-file) center / contain no-repeat;
+}
+
+#content.app-collectives .phfb-icon--folder,
+#content.app-collectives .phfb-crumb-icon {
+    -webkit-mask-image: var(--ph-icon-folder);
+    mask-image: var(--ph-icon-folder);
+}
+
+#content.app-collectives .phfb-crumb-icon {
+    width: 18px;
+    height: 18px;
+    vertical-align: -4px;
+    margin-right: var(--ph-space-1);
+}
+
+#content.app-collectives .phfb-icon--file {
+    background-color: var(--ph-color-text-muted);
+}
+
+#content.app-collectives .phfb-icon--pdf { -webkit-mask-image: url('../img/icons/file-pdf.svg'); mask-image: url('../img/icons/file-pdf.svg'); }
+#content.app-collectives .phfb-icon--image { -webkit-mask-image: url('../img/icons/file-image.svg'); mask-image: url('../img/icons/file-image.svg'); }
+#content.app-collectives .phfb-icon--audio { -webkit-mask-image: url('../img/icons/file-audio.svg'); mask-image: url('../img/icons/file-audio.svg'); }
+#content.app-collectives .phfb-icon--video { -webkit-mask-image: url('../img/icons/file-video.svg'); mask-image: url('../img/icons/file-video.svg'); }
+#content.app-collectives .phfb-icon--spreadsheet { -webkit-mask-image: url('../img/icons/file-spreadsheet.svg'); mask-image: url('../img/icons/file-spreadsheet.svg'); }
+#content.app-collectives .phfb-icon--presentation { -webkit-mask-image: url('../img/icons/file-presentation.svg'); mask-image: url('../img/icons/file-presentation.svg'); }
+#content.app-collectives .phfb-icon--archive { -webkit-mask-image: url('../img/icons/file-archive.svg'); mask-image: url('../img/icons/file-archive.svg'); }
+#content.app-collectives .phfb-icon--document { -webkit-mask-image: url('../img/icons/document.svg'); mask-image: url('../img/icons/document.svg'); }
+
+#content.app-collectives .phfb-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--ph-text-sm);
+}
+
+/* Collectives page info bar ("Last changed by <user> <when>"). Collectives dims
+   the item to 50% opacity, which drops the black text to 3.98:1 on white.
+   Contrast is a colour decision, not an opacity one: use the theme's own
+   max-contrast grey at full opacity so it is >= 4.5:1 in light and dark. */
+#content.app-collectives .infobar-item {
+    opacity: 1;
+    color: var(--color-text-maxcontrast);
+}
+
+#content.app-collectives :is(.phfb-size, .phfb-date) {
+    font-size: var(--ph-text-xs);
+    color: var(--ph-color-text-muted);
+    flex-shrink: 0;
+    text-align: right;
+}
+
+#content.app-collectives .phfb-size {
+    min-width: 60px;
+}
+
+#content.app-collectives .phfb-date {
+    min-width: 90px;
+}
+
+#content.app-collectives .phfb-empty {
+    padding: var(--ph-space-5) var(--ph-space-4);
+    text-align: center;
+    color: var(--ph-color-text-muted);
+    font-size: var(--ph-text-sm);
+}
+
+#content.app-collectives .phfb-nofolder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--ph-space-2);
+}
+
+#content.app-collectives .phfb-nofolder-icon {
+    width: 40px;
+    height: 40px;
+    background-color: var(--ph-color-text-muted);
+    -webkit-mask: var(--ph-icon-folder) center / contain no-repeat;
+    mask: var(--ph-icon-folder) center / contain no-repeat;
+}
+
+/* Loading skeleton: same row height as .phfb-row so the box never resizes. */
+#content.app-collectives .phfb-skel-row {
+    display: flex;
+    align-items: center;
+    gap: var(--ph-space-3);
+    padding: var(--ph-space-3) var(--ph-space-4);
+}
+
+#content.app-collectives :is(.phfb-skel-dot, .phfb-skel-bar, .phfb-skel-crumb) {
+    display: block;
+    border-radius: var(--ph-radius-sm);
+    background: var(--ph-color-border);
+    opacity: 0.6;
+}
+
+#content.app-collectives .phfb-skel-dot { width: 22px; height: 22px; flex-shrink: 0; }
+#content.app-collectives .phfb-skel-bar { height: 12px; width: 40%; }
+#content.app-collectives .phfb-skel-crumb { height: 14px; width: 140px; }
+
+@media (prefers-reduced-motion: no-preference) {
+    #content.app-collectives :is(.phfb-skel-dot, .phfb-skel-bar, .phfb-skel-crumb) {
+        animation: phfb-pulse 1.4s ease-in-out infinite;
+    }
+}
+
+@keyframes phfb-pulse { 50% { opacity: 0.3; } }
+@keyframes ph-cal-pulse { 50% { opacity: 0.3; } }
+@keyframes ph-cal-spin { to { transform: rotate(360deg); } }
+
+/* Phone: drop the size and date columns, let the name use the row, and let the
+   header wrap so "Open in Files" never pushes the box wider than the screen. */
+@media (max-width: 640px) {
+    #content.app-collectives #projecthub-file-browser {
+        margin-inline: 0;
+    }
+
+    #content.app-collectives .phfb-head {
+        flex-wrap: wrap;
+        padding: var(--ph-space-3);
+    }
+
+    #content.app-collectives .phfb-row {
+        padding: var(--ph-space-2) var(--ph-space-3);
+    }
+
+    #content.app-collectives :is(.phfb-size, .phfb-date) {
+        display: none;
+    }
+}
+
+/* ============================================
+   5. PROJECT HUB PAGES: shared surface
+   ============================================
+   The hub landing (HomeController) and Group options (OptionsController) both
+   load this file; this is the only hub rule that matches the options page.
+   Everything else for the landing lives in projecthub-landing.css, which only
+   HomeController loads, immediately after this file, so the cascade order is
+   the same as when it was one file. */
+
+#content.app-projecthub #app-content,
+#content.app-projecthub #app-content-vue,
+#app-content:has(> #projecthub-app),
+#app-content-vue:has(> #projecthub-app) {
+    background: var(--ph-color-bg);
+}

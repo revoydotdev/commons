@@ -1,0 +1,348 @@
+diff --git a/lib/Controller/RoomController.php b/lib/Controller/RoomController.php
+index c7659df..deaff32 100644
+--- a/lib/Controller/RoomController.php
++++ b/lib/Controller/RoomController.php
+@@ -3274,6 +3274,8 @@ class RoomController extends AEnvironmentAwareOCSController {
+ 	 * @param ?int $end Unix timestamp when the meeting ends, falls back to 60 minutes after start
+ 	 * @param ?string $title Title or summary of the event, falling back to the conversation name if none is given
+ 	 * @param ?string $description Description of the event, falling back to the conversation description if none is given
++	 * @param ?string $recurrence Plinth: 'daily'|'weekly'|'biweekly'|'monthly', or null for a single event
++	 * @param ?int $recurrenceUntil Plinth: Unix timestamp of the last possible occurrence (inclusive), or null for no end
+ 	 * @return DataResponse<Http::STATUS_OK, null, array{}>|DataResponse<Http::STATUS_BAD_REQUEST, array{error: 'calendar'|'conversation'|'email'|'end'|'start'}, array{}>
+ 	 *
+ 	 * 200: Meeting scheduled
+@@ -3285,7 +3287,28 @@ class RoomController extends AEnvironmentAwareOCSController {
+ 		'apiVersion' => '(v4)',
+ 		'token' => '[a-z0-9]{4,30}',
+ 	])]
+-	public function scheduleMeeting(string $calendarUri, int $start, ?array $attendeeIds = null, ?int $end = null, ?string $title = null, ?string $description = null): DataResponse {
++	public function scheduleMeeting(string $calendarUri, int $start, ?array $attendeeIds = null, ?int $end = null, ?string $title = null, ?string $description = null, ?string $recurrence = null, ?int $recurrenceUntil = null): DataResponse {
++		// Plinth: optional recurrence. Validated before anything is built.
++		$plinthRrule = null;
++		if ($recurrence !== null && $recurrence !== '') {
++			$plinthRrule = match ($recurrence) {
++				'daily' => 'FREQ=DAILY',
++				'weekly' => 'FREQ=WEEKLY',
++				'biweekly' => 'FREQ=WEEKLY;INTERVAL=2',
++				'monthly' => 'FREQ=MONTHLY',
++				default => null,
++			};
++			if ($plinthRrule === null) {
++				return new DataResponse(['error' => 'start'], Http::STATUS_BAD_REQUEST);
++			}
++			if ($recurrenceUntil !== null) {
++				if ($recurrenceUntil < $start) {
++					return new DataResponse(['error' => 'end'], Http::STATUS_BAD_REQUEST);
++				}
++				$plinthRrule .= ';UNTIL=' . gmdate('Ymd\THis\Z', $recurrenceUntil);
++			}
++		}
++
+ 		if ($this->room->getType() === Room::TYPE_ONE_TO_ONE_FORMER) {
+ 			return new DataResponse(['error' => 'conversation'], Http::STATUS_BAD_REQUEST);
+ 		}
+@@ -3377,8 +3400,17 @@ class RoomController extends AEnvironmentAwareOCSController {
+ 		}
+ 
+ 		try {
+-			$eventBuilder->createInCalendar($calendar);
+-		} catch (\InvalidArgumentException|CalendarException $e) {
++			if ($plinthRrule === null) {
++				$eventBuilder->createInCalendar($calendar);
++			} else {
++				// Plinth: the builder has no recurrence setter, so add the RRULE to its ICS and store that.
++				// DTSTART already carries the organizer's zone (above), so repeats keep their local time.
++				$vcalendar = \Sabre\VObject\Reader::read($eventBuilder->toIcs());
++				$vevent = $vcalendar->VEVENT;
++				$vevent->add('RRULE', $plinthRrule);
++				$calendar->createFromString((string)$vevent->UID . '.ics', $vcalendar->serialize());
++			}
++		} catch (\InvalidArgumentException|CalendarException|\Sabre\VObject\ParseException $e) {
+ 			$this->logger->debug('Failed to get calendar to schedule a meeting', ['exception' => $e]);
+ 			return new DataResponse(['error' => 'calendar'], Http::STATUS_BAD_REQUEST);
+ 		}
+diff --git a/src/components/CalendarEventsDialog.vue b/src/components/CalendarEventsDialog.vue
+index 9efb187..3e4e8f0 100644
+--- a/src/components/CalendarEventsDialog.vue
++++ b/src/components/CalendarEventsDialog.vue
+@@ -6,8 +6,10 @@
+ <script setup lang="ts">
+ import type { Conversation, Participant } from '../types/index.ts'
+ 
++import axios from '@nextcloud/axios'
+ import { showSuccess } from '@nextcloud/dialogs'
+ import { n, t } from '@nextcloud/l10n'
++import { generateUrl } from '@nextcloud/router'
+ import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
+ import { usernameToColor } from '@nextcloud/vue/functions/usernameToColor'
+ import debounce from 'debounce'
+@@ -100,11 +102,41 @@ const upcomingEventTime = computed(() => {
+ })
+ 
+ type CalendarOption = { value: string, label: string, color: string }
+-const calendarOptions = computed<CalendarOption[]>(() => groupwareStore.writeableCalendars.map((calendar) => ({
+-	value: calendar.uri,
+-	label: calendar.displayname,
+-	color: calendar.color ?? usernameToColor(calendar.uri).color,
+-})))
++// Plinth: no Personal calendar, and no calendar of an archived group (ProjectHub knows which
++// those are, and which calendar belongs to this room's group, which is preselected).
++const hiddenCalendarUris = ref<string[]>([])
++const projectCalendarUri = ref<string | null>(null)
++const matchesCalendarUri = (uri: string, base: string) => uri === base || uri.startsWith(base + '_shared_by_')
++const calendarOptions = computed<CalendarOption[]>(() => groupwareStore.writeableCalendars
++	.filter((calendar) => calendar.uri !== 'personal' && !hiddenCalendarUris.value.some((base) => matchesCalendarUri(calendar.uri, base)))
++	.map((calendar) => ({
++		value: calendar.uri,
++		label: calendar.displayname,
++		color: calendar.color ?? usernameToColor(calendar.uri).color,
++	})))
++/**
++ * Ask ProjectHub which calendars to hide and which to preselect; without it only Personal is hidden.
++ */
++async function loadProjectCalendars() {
++	try {
++		const { data } = await axios.get(generateUrl('/apps/projecthub/api/talk-calendars'), { params: { token: props.token } })
++		hiddenCalendarUris.value = Array.isArray(data?.archived) ? data.archived : []
++		projectCalendarUri.value = typeof data?.project === 'string' ? data.project : null
++	} catch {
++		// ProjectHub missing or the request failed: keep the stock list minus Personal.
++	}
++}
++
++// Plinth: Repeat options. The server adds the RRULE (RoomController::scheduleMeeting patch).
++const RECURRENCE_OPTIONS = [
++	{ value: '', label: t('spreed', 'Does not repeat') },
++	{ value: 'daily', label: t('spreed', 'Daily') },
++	{ value: 'weekly', label: t('spreed', 'Weekly') },
++	{ value: 'biweekly', label: t('spreed', 'Every 2 weeks') },
++	{ value: 'monthly', label: t('spreed', 'Monthly') },
++] as const
++const recurrence = ref<'' | 'daily' | 'weekly' | 'biweekly' | 'monthly'>('')
++const recurrenceUntil = ref<Date | null>(null)
+ const canScheduleMeeting = computed(() => {
+ 	return hasTalkFeature(props.token, 'schedule-meeting') && store.getters.isModerator && calendarOptions.value.length !== 0
+ 		&& conversation.value?.type !== CONVERSATION.TYPE.ONE_TO_ONE_FORMER
+@@ -226,13 +258,14 @@ onBeforeMount(() => {
+ 	getCalendars()
+ })
+ 
+-watch(isFormOpen, (value) => {
++watch(isFormOpen, async (value) => {
+ 	if (!value) {
+ 		return
+ 	}
+ 
+ 	// Reset the default form values
+-	selectedCalendar.value = calendarOptions.value.find((o) => o.value === groupwareStore.defaultCalendarUri) ?? null
++	recurrence.value = ''
++	recurrenceUntil.value = null
+ 	selectedDateTimeStart.value = getCurrentDateInStartOfNthHour(1)
+ 	selectedDateTimeEnd.value = getCurrentDateInStartOfNthHour(2)
+ 	newMeetingTitle.value = ''
+@@ -241,6 +274,15 @@ watch(isFormOpen, (value) => {
+ 	searchText.value = ''
+ 	selectAll.value = true
+ 	invalid.value = null
++	// Plinth: preselect this group's calendar (ProjectHub), else the default, else the first.
++	selectedCalendar.value = calendarOptions.value.find((o) => o.value === groupwareStore.defaultCalendarUri) ?? calendarOptions.value[0] ?? null
++	await loadProjectCalendars()
++	const project = projectCalendarUri.value
++	const preferred = (project ? calendarOptions.value.find((o) => matchesCalendarUri(o.value, project)) : undefined)
++		?? calendarOptions.value.find((o) => o.value === groupwareStore.defaultCalendarUri)
++		?? calendarOptions.value[0]
++		?? null
++	selectedCalendar.value = preferred
+ })
+ 
+ watch([selectedCalendar, selectedDateTimeStart, selectedDateTimeEnd], () => {
+@@ -274,6 +316,48 @@ function adjustCurrentTimeRange(direction: 'start' | 'end') {
+ 	}
+ }
+ 
++/**
++ * Plinth: From/To are edited as separate date and time fields. Each setter replaces only its
++ * part of the stored Date (the native date input yields local midnight, the time input today).
++ *
++ * @param target the start or end ref
++ */
++function datePart(target: typeof selectedDateTimeStart) {
++	return computed<Date>({
++		get: () => target.value,
++		set: (value) => {
++			if (!value || Number.isNaN(value.getTime())) {
++				return
++			}
++			const next = new Date(target.value)
++			next.setFullYear(value.getFullYear(), value.getMonth(), value.getDate())
++			target.value = next
++		},
++	})
++}
++
++/**
++ * @param target the start or end ref
++ */
++function timePart(target: typeof selectedDateTimeStart) {
++	return computed<Date>({
++		get: () => target.value,
++		set: (value) => {
++			if (!value || Number.isNaN(value.getTime())) {
++				return
++			}
++			const next = new Date(target.value)
++			next.setHours(value.getHours(), value.getMinutes(), 0, 0)
++			target.value = next
++		},
++	})
++}
++
++const startDate = datePart(selectedDateTimeStart)
++const startTime = timePart(selectedDateTimeStart)
++const endDate = datePart(selectedDateTimeEnd)
++const endTime = timePart(selectedDateTimeEnd)
++
+ /**
+  * Returns Date object with N hours from now at the start of hour
+  *
+@@ -349,6 +433,11 @@ async function submitNewMeeting() {
+ 			title: newMeetingTitle.value || null,
+ 			description: newMeetingDescription.value || null,
+ 			attendeeIds: selectAll.value ? null : selectedAttendeeIds.value,
++			recurrence: recurrence.value || null,
++			// Inclusive: repeat through the end of the chosen day.
++			recurrenceUntil: recurrence.value && recurrenceUntil.value
++				? convertToUnix(new Date(recurrenceUntil.value.getFullYear(), recurrenceUntil.value.getMonth(), recurrenceUntil.value.getDate(), 23, 59, 59))
++				: null,
+ 		})
+ 		showSuccess(t('spreed', 'Meeting created'))
+ 		isFormOpen.value = false
+@@ -443,23 +532,52 @@ async function submitNewMeeting() {
+ 					v-model="newMeetingDescription"
+ 					resize="vertical"
+ 					labelOutside />
++				<!-- Plinth: separate date and time fields, and a Repeat option. -->
+ 				<div class="calendar-meeting__flex-wrapper">
+ 					<NcDateTimePickerNative
+-						id="schedule_meeting_input"
+-						v-model="selectedDateTimeStart"
++						id="schedule_meeting_start_date"
++						v-model="startDate"
++						:class="{ 'invalid-time': invalid === 'start' }"
++						:label="t('spreed', 'From date')"
++						type="date" />
++					<NcDateTimePickerNative
++						id="schedule_meeting_start_time"
++						v-model="startTime"
+ 						:class="{ 'invalid-time': invalid === 'start' }"
+-						:min="new Date()"
+ 						:step="300"
+-						:label="t('spreed', 'From')"
+-						type="datetime-local" />
++						:label="t('spreed', 'From time')"
++						type="time" />
++				</div>
++				<div class="calendar-meeting__flex-wrapper">
++					<NcDateTimePickerNative
++						id="schedule_meeting_end_date"
++						v-model="endDate"
++						:class="{ 'invalid-time': invalid === 'end' }"
++						:label="t('spreed', 'To date')"
++						type="date" />
+ 					<NcDateTimePickerNative
+-						id="schedule_meeting_input"
+-						v-model="selectedDateTimeEnd"
++						id="schedule_meeting_end_time"
++						v-model="endTime"
+ 						:class="{ 'invalid-time': invalid === 'end' }"
+-						:min="new Date()"
+ 						:step="300"
+-						:label="t('spreed', 'To')"
+-						type="datetime-local" />
++						:label="t('spreed', 'To time')"
++						type="time" />
++				</div>
++				<div class="calendar-meeting__flex-wrapper">
++					<div class="calendar-meeting__repeat">
++						<label for="schedule_meeting_repeat" class="calendar-meeting__label">{{ t('spreed', 'Repeat') }}</label>
++						<select id="schedule_meeting_repeat" v-model="recurrence" class="calendar-meeting__repeat-select">
++							<option v-for="o in RECURRENCE_OPTIONS" :key="o.value" :value="o.value">
++								{{ o.label }}
++							</option>
++						</select>
++					</div>
++					<NcDateTimePickerNative
++						v-if="recurrence"
++						id="schedule_meeting_repeat_until"
++						v-model="recurrenceUntil"
++						:label="t('spreed', 'Repeat until (optional)')"
++						type="date" />
+ 				</div>
+ 				<NcSelect
+ 					id="schedule_meeting_select"
+@@ -584,6 +702,22 @@ async function submitNewMeeting() {
+ }
+ 
+ /* Plinth: the Attendees heading uses the same label style (an h5 otherwise renders smaller). */
++.calendar-meeting__repeat {
++	display: flex;
++	flex-direction: column;
++	flex: 1 1 0;
++}
++
++.calendar-meeting__repeat .calendar-meeting__label {
++	margin-block-start: 0;
++}
++
++.calendar-meeting__repeat-select {
++	width: 100%;
++	min-height: var(--default-clickable-area);
++	margin: 0;
++}
++
+ h5.calendar-meeting__label {
+ 	margin-block: calc(var(--default-grid-baseline) * 2) var(--default-grid-baseline);
+ 	line-height: inherit;
+diff --git a/src/services/groupwareService.ts b/src/services/groupwareService.ts
+index 930cfc9..a51482a 100644
+--- a/src/services/groupwareService.ts
++++ b/src/services/groupwareService.ts
+@@ -57,9 +57,11 @@ async function getMutualEvents(token: string): getMutualEventsResponse {
+  * @param payload.title Title or summary of the event, falling back to the conversation name if none is given
+  * @param payload.description Description of the event, falling back to the conversation description if none is given
+  * @param payload.attendeeIds List of attendee ids to invite (null - everyone, [] - only actor)
++ * @param payload.recurrence Plinth: 'daily' | 'weekly' | 'biweekly' | 'monthly', or null for one event
++ * @param payload.recurrenceUntil Plinth: Unix timestamp of the last possible occurrence, or null for no end
+  * @param [options] Axios request options
+  */
+-async function scheduleMeeting(token: string, { calendarUri, start, end, title, description, attendeeIds }: scheduleMeetingParams, options?: AxiosRequestConfig): scheduleMeetingResponse {
++async function scheduleMeeting(token: string, { calendarUri, start, end, title, description, attendeeIds, recurrence, recurrenceUntil }: scheduleMeetingParams, options?: AxiosRequestConfig): scheduleMeetingResponse {
+ 	return axios.post(generateOcsUrl('apps/spreed/api/v4/room/{token}/meeting', { token }), {
+ 		calendarUri,
+ 		start,
+@@ -67,6 +69,8 @@ async function scheduleMeeting(token: string, { calendarUri, start, end, title,
+ 		title,
+ 		description,
+ 		attendeeIds,
++		recurrence,
++		recurrenceUntil,
+ 	} as scheduleMeetingParams, options)
+ }
+ 
+diff --git a/src/types/index.ts b/src/types/index.ts
+index 41181d9..bc992c7 100644
+--- a/src/types/index.ts
++++ b/src/types/index.ts
+@@ -592,7 +592,11 @@ export type {
+ 
+ export type DashboardEvent = components['schemas']['DashboardEvent']
+ 
+-export type scheduleMeetingParams = Required<operations['room-schedule-meeting']>['requestBody']['content']['application/json']
++// Plinth: optional recurrence (see RoomController::scheduleMeeting patch).
++export type scheduleMeetingParams = Required<operations['room-schedule-meeting']>['requestBody']['content']['application/json'] & {
++	recurrence?: 'daily' | 'weekly' | 'biweekly' | 'monthly' | null
++	recurrenceUntil?: number | null
++}
+ export type scheduleMeetingResponse = ApiResponse<operations['room-schedule-meeting']['responses'][200]['content']['application/json']>
+ export type getMutualEventsResponse = ApiResponse<operations['calendar_integration-get-mutual-events']['responses'][200]['content']['application/json']>
+ 

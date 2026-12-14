@@ -1,0 +1,54 @@
+<?xml version="1.0"?>
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+    <id>projecthub</id>
+    <name>Project Hub</name>
+    <summary>Basecamp-style project hub for project groups</summary>
+    <description><![CDATA[Replaces the default dashboard with a Basecamp-style cards landing page listing each user's project groups, and injects file-browser widgets into group pages.]]></description>
+    <version>1.48.2</version>
+    <licence>agpl</licence>
+    <author>Plinth Contributors</author>
+    <website>https://github.com/revoydotdev/plinth</website>
+    <bugs>https://github.com/revoydotdev/plinth/issues</bugs>
+    <namespace>ProjectHub</namespace>
+    <category>customization</category>
+    <dependencies>
+        <nextcloud min-version="33" max-version="34"/>
+    </dependencies>
+    <background-jobs>
+        <job>OCA\ProjectHub\BackgroundJob\PurgeReplyTokens</job>
+        <job>OCA\ProjectHub\BackgroundJob\MeetingReminders</job>
+        <job>OCA\ProjectHub\BackgroundJob\SyncActiveContacts</job>
+        <job>OCA\ProjectHub\BackgroundJob\HideProfileEmail</job>
+    </background-jobs>
+    <types>
+        <dav/>
+    </types>
+    <navigations>
+        <navigation>
+            <name>Groups</name>
+            <route>projecthub.home.index</route>
+            <!-- Not app.svg: browsers cached that URL for 6 months before the
+                 nginx fix, so a new name is the only way to ship a changed icon.
+                 Rename again (and the test) if the icon changes. -->
+            <icon>projecthub.svg</icon>
+            <order>1</order>
+        </navigation>
+    </navigations>
+    <repair-steps>
+        <post-migration>
+            <step>OCA\ProjectHub\Migration\BackfillRecordingRoomMirror</step>
+        </post-migration>
+    </repair-steps>
+    <commands>
+        <command>OCA\ProjectHub\Command\MigrateUploads</command>
+        <command>OCA\ProjectHub\Command\ImportBoard</command>
+        <command>OCA\ProjectHub\Command\AttachBoardFiles</command>
+        <command>OCA\ProjectHub\Command\RelinkBoardLinks</command>
+        <command>OCA\ProjectHub\Command\RenameGroup</command>
+        <command>OCA\ProjectHub\Command\SyncActiveContacts</command>
+    </commands>
+    <contactsmenu>
+        <provider>OCA\ProjectHub\ContactsMenu\MessageProvider</provider>
+    </contactsmenu>
+</info>

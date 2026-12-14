@@ -1,0 +1,118 @@
+diff --git a/lib/AppInfo/Application.php b/lib/AppInfo/Application.php
+index 53e5148..16be4fe 100644
+--- a/lib/AppInfo/Application.php
++++ b/lib/AppInfo/Application.php
+@@ -114,6 +114,7 @@ use OCA\Talk\Profile\TalkCallAction;
+ use OCA\Talk\PublicShare\TemplateLoader as PublicShareTemplateLoader;
+ use OCA\Talk\PublicShareAuth\Listener as PublicShareAuthListener;
+ use OCA\Talk\PublicShareAuth\TemplateLoader as PublicShareAuthTemplateLoader;
++use OCA\Talk\Plinth\ProjectRoomMapListener;
+ use OCA\Talk\Recording\Listener as RecordingListener;
+ use OCA\Talk\Recording\AutoRecordingListener;
+ use OCA\Talk\Search\ConversationSearch;
+@@ -302,6 +303,12 @@ class Application extends App implements IBootstrap {
+ 		$context->registerEventListener(BeforeParticipantModifiedEvent::class, StatusListener::class);
+ 		$context->registerEventListener(CallEndedForEveryoneEvent::class, StatusListener::class);
+ 
++		// Plinth project tiers: keep the project-room map fresh
++		$context->registerEventListener(AttendeesAddedEvent::class, ProjectRoomMapListener::class);
++		$context->registerEventListener(AttendeesRemovedEvent::class, ProjectRoomMapListener::class);
++		$context->registerEventListener(AttendeeRemovedEvent::class, ProjectRoomMapListener::class);
++		$context->registerEventListener(RoomDeletedEvent::class, ProjectRoomMapListener::class);
++
+ 		// Recording listeners
+ 		$context->registerEventListener(CallStartedEvent::class, AutoRecordingListener::class, 50);
+ 		$context->registerEventListener(RoomDeletedEvent::class, RecordingListener::class);
+diff --git a/lib/Controller/RoomController.php b/lib/Controller/RoomController.php
+index e60ae44..c649f17 100644
+--- a/lib/Controller/RoomController.php
++++ b/lib/Controller/RoomController.php
+@@ -13,6 +13,7 @@ use OCA\DAV\CalDAV\TimezoneService;
+ use OCA\Talk\Authenticator;
+ use OCA\Talk\Capabilities;
+ use OCA\Talk\Config;
++use OCA\Talk\Plinth\ProjectTierResolver;
+ use OCA\Talk\Events\AAttendeeRemovedEvent;
+ use OCA\Talk\Events\BeforeRoomsFetchEvent;
+ use OCA\Talk\Events\RoomExtendedEvent;
+@@ -1314,6 +1315,7 @@ class RoomController extends AEnvironmentAwareOCSController {
+ 				'actorType' => $participant->getAttendee()->getActorType(),
+ 				'displayName' => $participant->getAttendee()->getActorId(),
+ 				'permissions' => $participant->getPermissions(),
++				'plinthTier' => ProjectTierResolver::sidebarTier($this->room, $participant->getAttendee()),
+ 				'attendeePermissions' => $participant->getAttendee()->getPermissions(),
+ 				'attendeePin' => '',
+ 				'phoneNumber' => '',
+diff --git a/lib/Participant.php b/lib/Participant.php
+index a1a424f..7a0607d 100644
+--- a/lib/Participant.php
++++ b/lib/Participant.php
+@@ -8,6 +8,7 @@ declare(strict_types=1);
+ 
+ namespace OCA\Talk;
+ 
++use OCA\Talk\Plinth\ProjectTierResolver;
+ use OCA\Talk\Model\Attendee;
+ use OCA\Talk\Model\Session;
+ use OCP\IConfig;
+@@ -77,7 +78,22 @@ class Participant {
+ 		return $this->attendee->getHasScheduledMessages();
+ 	}
+ 
++	private ?array $plinthDecision = null;
++	private bool $plinthResolved = false;
++
++	/** Plinth project tiers: null = upstream behaviour. */
++	private function plinthDecision(): ?array {
++		if (!$this->plinthResolved) {
++			$this->plinthResolved = true;
++			$this->plinthDecision = ProjectTierResolver::decisionFor($this->room, $this->attendee, fn (): int => $this->getPermissionsFromFallbackChain());
++		}
++		return $this->plinthDecision;
++	}
++
+ 	public function hasModeratorPermissions(bool $guestModeratorAllowed = true): bool {
++		if (($d = $this->plinthDecision()) !== null) {
++			return $d['moderator'];
++		}
+ 		$participantType = $this->attendee->getParticipantType();
+ 		if (!$guestModeratorAllowed) {
+ 			return \in_array($participantType, [self::OWNER, self::MODERATOR], true);
+@@ -117,6 +133,9 @@ class Participant {
+ 	}
+ 
+ 	public function getPermissions(): int {
++		if (($d = $this->plinthDecision()) !== null) {
++			return $d['permissions'];
++		}
+ 		$permissions = $this->getPermissionsFromFallbackChain();
+ 
+ 		if ($this->hasModeratorPermissions()) {
+diff --git a/lib/Service/RoomFormatter.php b/lib/Service/RoomFormatter.php
+index dc7b177..2e2920c 100644
+--- a/lib/Service/RoomFormatter.php
++++ b/lib/Service/RoomFormatter.php
+@@ -11,6 +11,7 @@ namespace OCA\Talk\Service;
+ use OCA\Talk\Chat\ChatManager;
+ use OCA\Talk\Chat\MessageParser;
+ use OCA\Talk\Config;
++use OCA\Talk\Plinth\ProjectTierResolver;
+ use OCA\Talk\Model\Attendee;
+ use OCA\Talk\Model\BreakoutRoom;
+ use OCA\Talk\Model\Session;
+@@ -117,6 +118,7 @@ class RoomFormatter {
+ 			'callStartTime' => 0,
+ 			'callRecording' => Room::RECORDING_NONE,
+ 			'canStartCall' => false,
++			'plinthProjectRoom' => false,
+ 			'lastActivity' => 0,
+ 			'lastReadMessage' => 0,
+ 			'unreadMessages' => 0,
+@@ -386,6 +388,7 @@ class RoomFormatter {
+ 			return $roomData;
+ 		}
+ 
++		$roomData['plinthProjectRoom'] = ProjectTierResolver::isEnforcedProjectRoom($room);
+ 		$roomData['canStartCall'] = $currentParticipant->canStartCall($this->serverConfig)
+ 			|| ($room->getType() === Room::TYPE_PUBLIC
+ 				&& $room->getObjectType() === Room::OBJECT_TYPE_VIDEO_VERIFICATION);

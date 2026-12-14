@@ -1,0 +1,186 @@
+diff --git a/src/components/RightSidebar/RightSidebar.vue b/src/components/RightSidebar/RightSidebar.vue
+index ab17be2..c304f38 100644
+--- a/src/components/RightSidebar/RightSidebar.vue
++++ b/src/components/RightSidebar/RightSidebar.vue
+@@ -14,7 +14,6 @@
+ 		:title="conversation.displayName"
+ 		:class="'active-tab-' + activeTab"
+ 		:style="sidebarStyle"
+-		:noToggle="plinthStripMode"
+ 		:toggleClasses="{ 'chat-button-sidebar-toggle': isInCall || chatTabShown, 'plinth-expand-chat-toggle': chatTabShown }"
+ 		:toggleAttrs="chatTabShown ? expandChatToggleAttrs : (isInCall ? inCallToggleAttrs : undefined)"
+ 		@update:open="handleUpdateOpen"
+@@ -22,7 +21,7 @@
+ 		@closed="handleClosed">
+ 		<!-- Use a custom icon when sidebar is used for chat messages during the call -->
+ 		<!-- Plinth 0079: the folded sidebar's reopen button reads "Expand Chat" beside its arrow.
+-			Plinth 0080: on desktop the top bar's drawer strip stands in for it (noToggle). -->
++			Plinth 0083: on desktop too (0080's top-bar drawer strip, which replaced it there, is gone). -->
+ 		<template v-if="chatTabShown" #toggle-icon>
+ 			<span class="plinth-expand-chat">
+ 				<span class="plinth-expand-chat__label">{{ t('spreed', 'Expand Chat') }}</span>
+@@ -162,13 +161,11 @@ import ThreadsTab from './Threads/ThreadsTab.vue'
+ import IconPermMediaOutline from '../../../img/material-icons/perm-media-outline.svg?raw'
+ import { useGetParticipants } from '../../composables/useGetParticipants.ts'
+ import { useGetToken } from '../../composables/useGetToken.ts'
+-import { usePlinthChatSections } from '../../composables/usePlinthChatSections.js'
+ import { useProjectRoom } from '../../composables/useProjectRoom.js'
+ import { CONVERSATION, PARTICIPANT, WEBINAR } from '../../constants.ts'
+ import { getTalkConfig, hasTalkFeature } from '../../services/CapabilitiesManager.ts'
+ import { useActorStore } from '../../stores/actor.ts'
+ import { useSidebarStore } from '../../stores/sidebar.ts'
+-import { CHAT_SECTIONS_FOLD_EVENT, CHAT_SECTIONS_UNFOLD_EVENT } from '../../utils/chatSections.js'
+ import { CHAT_DRAWER_SECTION_PARTICIPANTS, CHAT_DRAWER_SECTION_SEARCH, PLINTH_SHOW_THREADS_EVENT, requestChatDrawerOpen } from '../../utils/chatDrawer.js'
+ import { clampSidebarWidth, resolveSidebarWidth } from '../../utils/sidebarWidth.js'
+ 
+@@ -266,7 +263,6 @@ export default {
+ 		return {
+ 			IconPermMediaOutline,
+ 			chatInSidebar,
+-			plinthChatSections: usePlinthChatSections(),
+ 			isMobile,
+ 			activeTab,
+ 			CONTENT_MODES,
+@@ -341,19 +337,6 @@ export default {
+ 			return this.isInCall || this.chatInSidebar
+ 		},
+ 
+-		// Plinth 0080: on desktop, a folded chat sidebar becomes the black drawer strip at the end of the top bar
+-		plinthStripMode() {
+-			return this.chatTabShown && !this.isMobile
+-		},
+-
+-		plinthStripState() {
+-			return {
+-				shown: !!this.isSidebarAvailable && this.plinthStripMode && !this.opened,
+-				width: this.sidebarWidthPx,
+-				unread: this.unreadMessagesCounter,
+-			}
+-		},
+-
+ 		canAddParticipants() {
+ 			return this.canFullModerate && this.canSearchParticipants
+ 		},
+@@ -457,14 +440,6 @@ export default {
+ 	},
+ 
+ 	watch: {
+-		// Plinth 0080: the top bar's strip follows the sidebar (shown while folded, as wide as the sidebar)
+-		plinthStripState: {
+-			handler(value) {
+-				Object.assign(this.plinthChatSections.strip, value)
+-			},
+-			immediate: true,
+-		},
+-
+ 		// Plinth 0074: there is no Participants or Search tab; those requests open the chat drawer
+ 		activeTab: {
+ 			immediate: true,
+@@ -612,17 +587,12 @@ export default {
+ 		subscribe('spreed:select-active-sidebar-tab', this.handleUpdateActive)
+ 		// Plinth 0078: "Show threads" in the Shared items pop-up opens the sidebar on the threads list
+ 		window.addEventListener(PLINTH_SHOW_THREADS_EVENT, this.handleShowThreads)
+-		window.addEventListener(CHAT_SECTIONS_FOLD_EVENT, this.handleSectionsFold)
+-		window.addEventListener(CHAT_SECTIONS_UNFOLD_EVENT, this.handleSectionsUnfold)
+ 		window.addEventListener('resize', this.onWindowResize)
+ 	},
+ 
+ 	beforeUnmount() {
+ 		unsubscribe('spreed:select-active-sidebar-tab', this.handleUpdateActive)
+ 		window.removeEventListener(PLINTH_SHOW_THREADS_EVENT, this.handleShowThreads)
+-		window.removeEventListener(CHAT_SECTIONS_FOLD_EVENT, this.handleSectionsFold)
+-		window.removeEventListener(CHAT_SECTIONS_UNFOLD_EVENT, this.handleSectionsUnfold)
+-		this.plinthChatSections.strip.shown = false
+ 		window.removeEventListener('resize', this.onWindowResize)
+ 	},
+ 
+@@ -651,16 +621,6 @@ export default {
+ 			this.activeTab = active
+ 		},
+ 
+-		// Plinth 0079: both chat sections were collapsed, so the sidebar folds to the side
+-		handleSectionsFold() {
+-			this.handleUpdateOpen(false)
+-		},
+-
+-		// Plinth 0080: a drawer was picked from the top bar's strip (the sections are already set)
+-		handleSectionsUnfold() {
+-			this.handleUpdateOpen(true)
+-		},
+-
+ 		handleShowThreads() {
+ 			this.sidebarStore.showSidebar()
+ 			this.handleUpdateState('threads')
+@@ -804,7 +764,10 @@ export default {
+ 
+ // Plinth 0079: the folded sidebar's reopen button carries a label, "Expand Chat", beside its arrow.
+ // The class is ours (toggleClasses above), so these global rules touch nothing else.
+-.plinth-expand-chat-toggle.button-vue {
++// Plinth 0083: NcButton's icon-only rule (`.button-vue[data-v]:has(.button-vue__text:empty):not(.button-vue--wide)`,
++// width !important) outranked this one, so the button stayed 34 px and its label spilled over the top bar. The
++// `:not(#…)` only adds an id's weight; it matches every element.
++.plinth-expand-chat-toggle.button-vue:not(#plinth-expand-chat-specificity) {
+ 	width: auto !important;
+ 	padding-inline: 12px 8px !important;
+ 
+@@ -822,8 +785,11 @@ export default {
+ 	white-space: nowrap;
+ }
+ 
+-// Content beside the toggle keeps clear of the wider button (NcAppSidebar sets this for an icon-only toggle)
+-body:has(.app-sidebar__toggle.plinth-expand-chat-toggle) {
++// Content beside the toggle keeps clear of the wider button (NcAppSidebar sets this for an icon-only toggle).
++// Plinth 0083: NcContent sets it again on `.content:has(.app-sidebar__toggle)`, nearer the top bar than body, so
++// the wider value has to be set there too.
++body:has(.app-sidebar__toggle.plinth-expand-chat-toggle),
++.content:has(.app-sidebar__toggle.plinth-expand-chat-toggle) {
+ 	--app-sidebar-offset: calc(var(--app-sidebar-padding, 8px) + 150px);
+ }
+ </style>
+diff --git a/src/components/TopBar/TopBar.vue b/src/components/TopBar/TopBar.vue
+index 5eab299..8b11831 100644
+--- a/src/components/TopBar/TopBar.vue
++++ b/src/components/TopBar/TopBar.vue
+@@ -189,10 +189,6 @@
+ 				:token="token"
+ 				@close="showPlinthScreening = false" />
+ 		</div>
+-
+-		<!-- Plinth 0080: all chat drawers collapsed: the folded sidebar waits here as a black strip, flush with the
+-			end of the bar, with a drop-down for each drawer (RightSidebar sets strip.shown) -->
+-		<PlinthDrawerStrip v-if="!isSidebar && plinthChatSections.strip.shown" :token="token" />
+ 	</div>
+ </template>
+ 
+@@ -220,7 +216,6 @@ import CallButton from './CallButton.vue'
+ import CallRecordingNotice from './CallRecordingNotice.vue'
+ import CallTime from './CallTime.vue'
+ import EventRoomsMenu from './EventRoomsMenu.vue'
+-import PlinthDrawerStrip from './PlinthDrawerStrip.vue'
+ import PublicLinkButton from './PublicLinkButton.vue'
+ import RecordingButton from './RecordingButton.vue'
+ import TasksCounter from './TasksCounter.vue'
+@@ -228,7 +223,6 @@ import TopBarMenu from './TopBarMenu.vue'
+ import { toggleFullscreen, useDocumentFullscreen } from '../../composables/useDocumentFullscreen.ts'
+ import { useGetThreadId } from '../../composables/useGetThreadId.ts'
+ import { useGetToken } from '../../composables/useGetToken.ts'
+-import { usePlinthChatSections } from '../../composables/usePlinthChatSections.js'
+ import { AVATAR, CONVERSATION, PARTICIPANT } from '../../constants.ts'
+ import { getTalkConfig, hasTalkFeature } from '../../services/CapabilitiesManager.ts'
+ import { useActorStore } from '../../stores/actor.ts'
+@@ -252,7 +246,6 @@ export default {
+ 		BreakoutRoomsEditor,
+ 		PlinthScreeningDialog,
+ 		CalendarEventsDialog,
+-		PlinthDrawerStrip,
+ 		CallButton,
+ 		CallRecordingNotice,
+ 		CallTime,
+@@ -301,7 +294,6 @@ export default {
+ 
+ 	setup() {
+ 		return {
+-			plinthChatSections: usePlinthChatSections(),
+ 			AVATAR,
+ 			PARTICIPANT,
+ 			groupwareStore: useGroupwareStore(),

@@ -1,0 +1,45 @@
+diff --git a/src/components/TopBar/PublicLinkButton.vue b/src/components/TopBar/PublicLinkButton.vue
+index 603e880..898b79d 100644
+--- a/src/components/TopBar/PublicLinkButton.vue
++++ b/src/components/TopBar/PublicLinkButton.vue
+@@ -1,7 +1,7 @@
+ <!--
+   - Plinth: "Public link" for a group's Talk room (global admins only).
+-  - It opens a separate, password-protected public conversation for the group, so people
+-  - without an account can chat and join calls without seeing the group's own chat.
++  - Plinth 0036: it puts a password on the group's own chat, so people without an account
++  - join this conversation and its calls with the link and the password.
+   - Backed by ProjectHub: /apps/projecthub/api/public-room (status, create, password).
+ -->
+ 
+@@ -112,10 +112,10 @@ watch(() => props.token, load)
+ 			<div class="public-link">
+ 				<template v-if="!room">
+ 					<p>
+-						{{ t('spreed', 'Create a separate public conversation for {group}. People without an account join it with the link and a password, and can chat, react, vote in polls and join calls. This group\'s own chat stays private.', { group: projectName }) }}
++						{{ t('spreed', 'Let people without an account join {group}\'s chat and calls with a link and a password. They join this conversation itself, so they are in the same calls as the members.', { group: projectName }) }}
+ 					</p>
+ 					<p>
+-						{{ t('spreed', 'The group\'s members are added to it. Global admins moderate it. Everyone waits in the lobby until a moderator opens it.') }}
++						{{ t('spreed', 'Once in, guests can read this chat\'s history and see files shared in it. Members don\'t need the password.') }}
+ 					</p>
+ 					<NcButton variant="primary" :disabled="busy" @click="post('')">
+ 						<template #icon>
+@@ -166,16 +166,13 @@ watch(() => props.token, load)
+ 					</p>
+ 
+ 					<p class="public-link__hint">
+-						{{ t('spreed', 'Guests and members wait in the lobby until a moderator opens the conversation (its settings → Meeting → Lobby).') }}
++						{{ t('spreed', 'Anyone with the link and the password joins this conversation directly. Make a new password to lock out everyone who has the old one.') }}
+ 					</p>
+ 
+ 					<div class="public-link__actions">
+ 						<NcButton :disabled="busy" @click="post('/password')">
+ 							{{ t('spreed', 'New password') }}
+ 						</NcButton>
+-						<NcButton variant="primary" :href="room.url">
+-							{{ t('spreed', 'Open public conversation') }}
+-						</NcButton>
+ 					</div>
+ 				</template>
+ 			</div>

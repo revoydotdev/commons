@@ -1,0 +1,92 @@
+diff --git a/src/components/CalendarEventsDialog.vue b/src/components/CalendarEventsDialog.vue
+index 2273e9f..404d466 100644
+--- a/src/components/CalendarEventsDialog.vue
++++ b/src/components/CalendarEventsDialog.vue
+@@ -593,7 +593,8 @@ async function submitNewMeeting() {
+ 					v-model="newMeetingDescription"
+ 					resize="vertical"
+ 					labelOutside />
+-				<!-- Plinth: one Date line (a second date appears for Multi-Day) and one Time line (start to finish). -->
++				<!-- Plinth: one Date line (a second date appears for Multi-Day), then Start Time and End Time
++				     under their own bold labels (0052: no repeated "Date" under the heading, no "Time" heading). -->
+ 				<span id="calendar-meeting-date-label" class="calendar-meeting__label">{{ t('spreed', 'Date') }}</span>
+ 				<div class="calendar-meeting__line" role="group" aria-labelledby="calendar-meeting-date-label">
+ 					<NcDateTimePickerNative
+@@ -601,6 +602,7 @@ async function submitNewMeeting() {
+ 						v-model="startDate"
+ 						:class="{ 'invalid-time': invalid === 'start' }"
+ 						:label="multiDay ? t('spreed', 'Start date') : t('spreed', 'Date')"
++						:hideLabel="!multiDay"
+ 						type="date" />
+ 					<NcDateTimePickerNative
+ 						v-if="multiDay"
+@@ -613,23 +615,29 @@ async function submitNewMeeting() {
+ 				<NcCheckboxRadioSwitch v-model="multiDay">
+ 					{{ t('spreed', 'Multi-Day') }}
+ 				</NcCheckboxRadioSwitch>
+-				<span id="calendar-meeting-time-label" class="calendar-meeting__label">{{ t('spreed', 'Time') }}</span>
+-				<div class="calendar-meeting__line" role="group" aria-labelledby="calendar-meeting-time-label">
+-					<NcDateTimePickerNative
+-						id="schedule_meeting_start_time"
+-						v-model="startTime"
+-						:class="{ 'invalid-time': invalid === 'start' }"
+-						:step="300"
+-						:label="t('spreed', 'Start time')"
+-						type="time" />
+-					<span class="calendar-meeting__to" aria-hidden="true">{{ t('spreed', 'to') }}</span>
+-					<NcDateTimePickerNative
+-						id="schedule_meeting_end_time"
+-						v-model="endTime"
+-						:class="{ 'invalid-time': invalid === 'end' }"
+-						:step="300"
+-						:label="t('spreed', 'End time')"
+-						type="time" />
++				<div class="calendar-meeting__line calendar-meeting__line--times">
++					<div class="calendar-meeting__time-field">
++						<span class="calendar-meeting__label" aria-hidden="true">{{ t('spreed', 'Start Time') }}</span>
++						<NcDateTimePickerNative
++							id="schedule_meeting_start_time"
++							v-model="startTime"
++							:class="{ 'invalid-time': invalid === 'start' }"
++							:step="300"
++							:label="t('spreed', 'Start Time')"
++							hideLabel
++							type="time" />
++					</div>
++					<div class="calendar-meeting__time-field">
++						<span class="calendar-meeting__label" aria-hidden="true">{{ t('spreed', 'End Time') }}</span>
++						<NcDateTimePickerNative
++							id="schedule_meeting_end_time"
++							v-model="endTime"
++							:class="{ 'invalid-time': invalid === 'end' }"
++							:step="300"
++							:label="t('spreed', 'End Time')"
++							hideLabel
++							type="time" />
++					</div>
+ 				</div>
+ 				<div class="calendar-meeting__flex-wrapper">
+ 					<div class="calendar-meeting__repeat">
+@@ -867,9 +875,19 @@ h5.calendar-meeting__label {
+ 		}
+ 	}
+ 
+-	&__to {
+-		flex: none;
+-		color: var(--color-text-maxcontrast);
++	&__line--times {
++		align-items: flex-start;
++	}
++
++	&__time-field {
++		display: flex;
++		flex: 1 1 0;
++		flex-direction: column;
++		min-width: 0;
++
++		:deep(.native-datetime-picker) {
++			width: 100%;
++		}
+ 	}
+ 
+ 	&__custom-repeat {

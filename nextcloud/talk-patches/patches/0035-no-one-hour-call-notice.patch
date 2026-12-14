@@ -1,0 +1,20 @@
+diff --git a/src/components/TopBar/CallTime.vue b/src/components/TopBar/CallTime.vue
+index ce29f38..845cd96 100644
+--- a/src/components/TopBar/CallTime.vue
++++ b/src/components/TopBar/CallTime.vue
+@@ -167,11 +167,10 @@ export default {
+ 	},
+ 
+ 	watch: {
+-		callTime(value) {
+-			if (value > ONE_HOUR_MS && value < (ONE_HOUR_MS + 10000) && !this.isCallDurationHintShown) {
+-				this.showCallDurationHint()
+-			}
+-		},
++		// Plinth 0035: no "The call has been running for one hour." popup. Calls have no
++		// length limit here (max_call_duration is unset), and the notice read as a warning that
++		// people were about to be cut off.
++		callTime() {},
+ 	},
+ 
+ 	mounted() {

@@ -1,0 +1,116 @@
+diff --git a/src/components/RightSidebar/RightSidebar.vue b/src/components/RightSidebar/RightSidebar.vue
+index 651916d..80d6701 100644
+--- a/src/components/RightSidebar/RightSidebar.vue
++++ b/src/components/RightSidebar/RightSidebar.vue
+@@ -12,6 +12,7 @@
+ 		:name="conversation.displayName"
+ 		:title="conversation.displayName"
+ 		:class="'active-tab-' + activeTab"
++		:style="sidebarStyle"
+ 		:toggleClasses="{ 'chat-button-sidebar-toggle': isInCall }"
+ 		:toggleAttrs="isInCall ? inCallToggleAttrs : undefined"
+ 		@update:open="handleUpdateOpen"
+@@ -33,6 +34,8 @@
+ 		</template>
+ 		<template #description>
+ 			<InternalSignalingHint />
++			<!-- Plinth 0072: drag the left edge to resize; double-click resets -->
++			<SidebarResizeHandle v-if="!isMobile" :width="sidebarWidthPx" @resize="sidebarWidth = $event" />
+ 			<!-- Plinth 0054: no Turn off Waiting Room / Import email participants strip; the Waiting Room switch is in Settings → Meeting. -->
+ 		</template>
+ 		<NcAppSidebarTab
+@@ -142,9 +145,9 @@
+ import { showMessage } from '@nextcloud/dialogs'
+ import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
+ import { t } from '@nextcloud/l10n'
++import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
+ import { useEventListener } from '@vueuse/core'
+ import { computed, ref } from 'vue'
+-import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
+ import NcAppSidebar from '@nextcloud/vue/components/NcAppSidebar'
+ import NcAppSidebarTab from '@nextcloud/vue/components/NcAppSidebarTab'
+ import NcButton from '@nextcloud/vue/components/NcButton'
+@@ -158,6 +161,8 @@
+ import IconMessageTextOutline from 'vue-material-design-icons/MessageTextOutline.vue'
+ import ChatView from '../ChatView.vue'
+ import SetGuestUsername from '../SetGuestUsername.vue'
++// Plinth 0072: the sidebar's width is user-resizable (NcAppSidebar has no resize support)
++import SidebarResizeHandle from '../SidebarResizeHandle.vue'
+ import BreakoutRoomsTab from './BreakoutRooms/BreakoutRoomsTab.vue'
+ import InternalSignalingHint from './InternalSignalingHint.vue'
+ import LobbyStatus from './LobbyStatus.vue'
+@@ -175,6 +180,7 @@
+ import { getTalkConfig, hasTalkFeature } from '../../services/CapabilitiesManager.ts'
+ import { useActorStore } from '../../stores/actor.ts'
+ import { useSidebarStore } from '../../stores/sidebar.ts'
++import { clampSidebarWidth, resolveSidebarWidth } from '../../utils/sidebarWidth.js'
+ 
+ const canStartConversations = getTalkConfig('local', 'conversations', 'can-create')
+ const supportConversationCreationAll = hasTalkFeature('local', 'conversation-creation-all')
+@@ -184,11 +190,10 @@
+ export default {
+ 	name: 'RightSidebar',
+ 	components: {
+-		IconMagnify,
++		SidebarResizeHandle,
+ 		BreakoutRoomsTab,
+ 		ChatView,
+ 		InternalSignalingHint,
+-		LobbyStatus,
+ 		NcAppSidebar,
+ 		NcAppSidebarTab,
+ 		NcButton,
+@@ -273,6 +278,7 @@
+ 		return {
+ 			IconPermMediaOutline,
+ 			chatInSidebar,
++			isMobile,
+ 			activeTab,
+ 			CONTENT_MODES,
+ 			contentModeIndex,
+@@ -287,6 +293,9 @@
+ 	data() {
+ 		return {
+ 			contactsLoading: false,
++			// Plinth 0072: the width the user chose (saved per browser); clamped to the viewport on use
++			sidebarWidth: resolveSidebarWidth(window.localStorage, window.innerWidth),
++			viewportWidth: window.innerWidth,
+ 			unreadNotificationHandle: null,
+ 			contentState: 'default',
+ 			previousActiveTab: this.isInCall ? 'chat' : 'participants',
+@@ -294,6 +303,15 @@
+ 	},
+ 
+ 	computed: {
++		sidebarWidthPx() {
++			return clampSidebarWidth(this.sidebarWidth, this.viewportWidth)
++		},
++
++		// Desktop only: on a phone the sidebar is full width
++		sidebarStyle() {
++			return this.isMobile ? undefined : { width: `${this.sidebarWidthPx}px` }
++		},
++
+ 		isSidebarAvailable() {
+ 			return this.token && !this.isInLobby
+ 		},
+@@ -566,13 +584,19 @@
+ 
+ 	mounted() {
+ 		subscribe('spreed:select-active-sidebar-tab', this.handleUpdateActive)
++		window.addEventListener('resize', this.onWindowResize)
+ 	},
+ 
+ 	beforeUnmount() {
+ 		unsubscribe('spreed:select-active-sidebar-tab', this.handleUpdateActive)
++		window.removeEventListener('resize', this.onWindowResize)
+ 	},
+ 
+ 	methods: {
++		onWindowResize() {
++			this.viewportWidth = window.innerWidth
++		},
++
+ 		t,
+ 
+ 		handleUpdateOpen(open) {

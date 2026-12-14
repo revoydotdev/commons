@@ -1,0 +1,86 @@
+diff --git a/src/components/CalendarEventsDialog.vue b/src/components/CalendarEventsDialog.vue
+index 9f1cce3..1dfbfff 100644
+--- a/src/components/CalendarEventsDialog.vue
++++ b/src/components/CalendarEventsDialog.vue
+@@ -29,6 +29,7 @@ import IconAccountSearchOutline from 'vue-material-design-icons/AccountSearchOut
+ import IconCalendarBlankOutline from 'vue-material-design-icons/CalendarBlankOutline.vue'
+ import IconCheck from 'vue-material-design-icons/Check.vue'
+ import IconPlus from 'vue-material-design-icons/Plus.vue'
++import MeetingScheduled from './MeetingScheduled.vue'
+ import SelectableParticipant from './BreakoutRoomsEditor/SelectableParticipant.vue'
+ import CalendarEventSmall from './UIShared/CalendarEventSmall.vue'
+ import ContactSelectionBubble from './UIShared/ContactSelectionBubble.vue'
+@@ -36,6 +37,8 @@ import SearchBox from './UIShared/SearchBox.vue'
+ import TransitionWrapper from './UIShared/TransitionWrapper.vue'
+ import { ATTENDEE, CONVERSATION } from '../constants.ts'
+ import { useProjectRoom } from '../composables/useProjectRoom.js'
++import { rruleFor } from '../utils/calendarLinks.ts'
++import type { CalendarEvent } from '../utils/calendarLinks.ts'
+ import { pickMeetingCalendar } from '../utils/pickMeetingCalendar.ts'
+ import { hasTalkFeature, localCapabilities } from '../services/CapabilitiesManager.ts'
+ import { useGroupwareStore } from '../stores/groupware.ts'
+@@ -67,6 +70,9 @@ const isFormOpen = ref(false)
+ const isSelectorOpen = ref(false)
+ const loading = ref(Object.keys(groupwareStore.calendars).length === 0)
+ const submitting = ref(false)
++// Plinth: what was just scheduled; shows the confirmation (MeetingScheduled) instead of closing silently.
++const scheduled = ref<CalendarEvent | null>(null)
++const isScheduledOpen = ref(false)
+ 
+ const calendars = computed(() => groupwareStore.calendars)
+ const upcomingEvents = computed(() => {
+@@ -434,6 +440,10 @@ async function submitNewMeeting() {
+ 
+ 	try {
+ 		submitting.value = true
++		// Inclusive: repeat through the end of the chosen day.
++		const until = recurrence.value && recurrenceUntil.value
++			? new Date(recurrenceUntil.value.getFullYear(), recurrenceUntil.value.getMonth(), recurrenceUntil.value.getDate(), 23, 59, 59)
++			: null
+ 		await groupwareStore.scheduleMeeting(props.token, {
+ 			calendarUri: selectedCalendar.value.uri,
+ 			start: convertToUnix(selectedDateTimeStart.value),
+@@ -444,13 +454,26 @@ async function submitNewMeeting() {
+ 			recurrence: recurrence.value || null,
+ 			recurrenceInterval: recurrence.value === 'custom' ? customInterval.value : null,
+ 			recurrenceUnit: recurrence.value === 'custom' ? customUnit.value : null,
+-			// Inclusive: repeat through the end of the chosen day.
+-			recurrenceUntil: recurrence.value && recurrenceUntil.value
+-				? convertToUnix(new Date(recurrenceUntil.value.getFullYear(), recurrenceUntil.value.getMonth(), recurrenceUntil.value.getDate(), 23, 59, 59))
+-				: null,
++			recurrenceUntil: until ? convertToUnix(until) : null,
+ 		})
+ 		showSuccess(t('spreed', 'Meeting created'))
+ 		isFormOpen.value = false
++		// Same title / description / link the server put in the event.
++		scheduled.value = {
++			title: newMeetingTitle.value || conversation.value?.displayName || '',
++			start: selectedDateTimeStart.value,
++			end: selectedDateTimeEnd.value,
++			description: newMeetingDescription.value || conversation.value?.description || '',
++			url: new URL(generateUrl('/call/{token}', { token: props.token }), window.location.origin).href,
++			rrule: rruleFor({
++				recurrence: recurrence.value,
++				interval: customInterval.value,
++				unit: customUnit.value,
++				until,
++			}),
++			timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
++		}
++		isScheduledOpen.value = true
+ 	} catch (error) {
+ 		// scheduleMeetingResponse endpoint with 400 | 401 response
+ 		if (isAxiosErrorResponse<{ error: string } | null>(error)) {
+@@ -664,6 +687,12 @@ async function submitNewMeeting() {
+ 				</template>
+ 			</NcDialog>
+ 
++			<MeetingScheduled
++				v-if="scheduled"
++				v-model:open="isScheduledOpen"
++				:event="scheduled"
++				:container="container" />
++
+ 			<NcDialog
+ 				v-if="isSelectorOpen"
+ 				v-model:open="isSelectorOpen"

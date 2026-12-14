@@ -1,0 +1,366 @@
+diff --git a/lib/Service/RoomFormatter.php b/lib/Service/RoomFormatter.php
+index 92cf644..37f49dc 100644
+--- a/lib/Service/RoomFormatter.php
++++ b/lib/Service/RoomFormatter.php
+@@ -12,6 +12,7 @@ use OCA\Talk\Chat\ChatManager;
+ use OCA\Talk\Chat\MessageParser;
+ use OCA\Talk\Config;
+ use OCA\Talk\Plinth\EventRooms;
++use OCA\Talk\Plinth\ScreeningRooms;
+ use OCA\Talk\Plinth\ProjectTierResolver;
+ use OCA\Talk\Model\Attendee;
+ use OCA\Talk\Model\BreakoutRoom;
+@@ -121,6 +122,7 @@ class RoomFormatter {
+ 			'canStartCall' => false,
+ 			'plinthProjectRoom' => false,
+ 			'plinthEventRooms' => [],
++			'plinthScreening' => false,
+ 			'lastActivity' => 0,
+ 			'lastReadMessage' => 0,
+ 			'unreadMessages' => 0,
+@@ -394,6 +396,8 @@ class RoomFormatter {
+ 		// Sibling tokens only for a participant who is past the lobby (the lobby branch above returns first);
+ 		// the reduced non-participant and listable paths return earlier and keep the default [].
+ 		$roomData['plinthEventRooms'] = EventRooms::payloadFor($room);
++		// Plinth 0046: screening profile (client-side media settings) for rooms in plinth_screening_rooms.
++		$roomData['plinthScreening'] = ScreeningRooms::isScreening($room);
+ 		$roomData['canStartCall'] = $currentParticipant->canStartCall($this->serverConfig)
+ 			|| ($room->getType() === Room::TYPE_PUBLIC
+ 				&& $room->getObjectType() === Room::OBJECT_TYPE_VIDEO_VERIFICATION);
+diff --git a/src/components/CallView/CallView.vue b/src/components/CallView/CallView.vue
+index 10eca0d..e0ee31e 100644
+--- a/src/components/CallView/CallView.vue
++++ b/src/components/CallView/CallView.vue
+@@ -174,7 +174,7 @@
+ </template>
+ 
+ <script>
+-import { showMessage } from '@nextcloud/dialogs'
++import { showMessage, showWarning } from '@nextcloud/dialogs'
+ import { subscribe, unsubscribe } from '@nextcloud/event-bus'
+ import { loadState } from '@nextcloud/initial-state'
+ import { t } from '@nextcloud/l10n'
+@@ -203,6 +203,7 @@ import { useSettingsStore } from '../../stores/settings.ts'
+ import { callParticipantCollection, localCallParticipantModel, localMediaModel } from '../../utils/webrtc/index.js'
+ import { initialLevel as plinthInitialReceiveLevel, spatialFor as plinthSpatialFor, startGovernor as plinthStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
+ import RemoteVideoBlocker from '../../utils/webrtc/RemoteVideoBlocker.js'
++import { cameraLayersDuringScreening, isScreeningConversation, micDuplicationRisk, setScreeningRoom } from '../../utils/screeningProfile.js'
+ import { placeholderImage, placeholderModel, placeholderName, placeholderSharedData } from './Grid/gridPlaceholders.ts'
+ import { useWakeLock } from './useWakeLock.ts'
+ 
+@@ -377,6 +378,16 @@ export default {
+ 			return !!this.localMediaModel.attributes.localScreen
+ 		},
+ 
++		// Plinth 0046: the room is in plinth_screening_rooms.
++		plinthScreening() {
++			return isScreeningConversation(this.$store.getters.conversation(this.token))
++		},
++
++		// Plinth 0046: a screen share (ours or anyone's) is running in a screening room.
++		plinthScreeningShareActive() {
++			return this.plinthScreening && (this.screenSharingActive || this.hasLocalScreen)
++		},
++
+ 		hasRemoteScreen() {
+ 			return this.callParticipantModelsWithScreen.length > 0
+ 		},
+@@ -471,6 +482,18 @@ export default {
+ 	},
+ 
+ 	watch: {
++		plinthScreening: {
++			immediate: true,
++			handler(value) {
++				setScreeningRoom(this.token, value)
++			},
++		},
++
++		plinthScreeningShareActive(value) {
++			console.info('[Plinth] screening: cameras ' + (value ? 'yield to the screen share' : 'back to normal'))
++			this.adjustSimulcastQuality()
++		},
++
+ 		'localCallParticipantModel.attributes.peerId': function(newValue, previousValue) {
+ 			const index = this.screens.indexOf(previousValue)
+ 			if (index !== -1) {
+@@ -488,6 +511,8 @@ export default {
+ 					this.pip.close()
+ 				}
+ 			}
++
++			this._plinthWarnScreeningShare(localScreen)
+ 		},
+ 
+ 		callParticipantModels(models) {
+@@ -887,6 +912,23 @@ export default {
+ 			}
+ 		},
+ 
++		/**
++		 * Plinth 0046: tell the sharer in a screening room what would spoil the film's sound.
++		 *
++		 * @param {MediaStream|null} stream the local screen
++		 */
++		_plinthWarnScreeningShare(stream) {
++			if (!stream || !this.plinthScreening) {
++				return
++			}
++			const shareHasAudio = stream.getAudioTracks().length > 0
++			if (!shareHasAudio) {
++				showWarning(t('spreed', 'Your screen share has no sound. To share a film with its sound, play it in a Chrome or Edge tab, share that tab and keep "Also share tab audio" switched on.'), { timeout: 15000 })
++			} else if (micDuplicationRisk({ screening: true, shareHasAudio, micEnabled: !!localMediaModel.attributes.audioEnabled })) {
++				showWarning(t('spreed', 'Your microphone is on while you share sound. Mute it, or use headphones, while the film plays, so the audience does not hear it twice.'), { timeout: 15000 })
++			}
++		},
++
+ 		adjustSimulcastQuality() {
+ 			this.callParticipantModels.forEach((callParticipantModel) => {
+ 				this.adjustSimulcastQualityForParticipant(callParticipantModel)
+@@ -902,7 +944,10 @@ export default {
+ 			// Camera layers only: screen shares (screenPeer) are never stepped down.
+ 			const peerId = callParticipantModel.attributes.peerId
+ 			const isMain = !this.isGrid && (this.sharedDatas[peerId]?.promoted || this.selectedVideoPeerId === peerId)
+-			callParticipantModel.setSimulcastVideoQuality(plinthSpatialFor(this.plinthReceiveLevel, isMain, SIMULCAST), SIMULCAST.HIGH)
++			// Plinth 0046: in a screening room, while a screen share runs, every camera drops to the low layer
++			// at the middle frame rate so the share keeps this viewer's bandwidth and CPU.
++			const layers = cameraLayersDuringScreening({ spatial: plinthSpatialFor(this.plinthReceiveLevel, isMain, SIMULCAST), temporal: SIMULCAST.HIGH }, this.plinthScreeningShareActive, SIMULCAST)
++			callParticipantModel.setSimulcastVideoQuality(layers.spatial, layers.temporal)
+ 		},
+ 
+ 		isModelWithVideo(callParticipantModel) {
+diff --git a/src/utils/signaling.js b/src/utils/signaling.js
+index cbd039a..91dc2dd 100644
+--- a/src/utils/signaling.js
++++ b/src/utils/signaling.js
+@@ -24,6 +24,7 @@ import pinia from '../stores/pinia.ts'
+ import CancelableRequest from './CancelableRequest.ts'
+ import Encryption from './e2ee/encryption.js'
+ import { convertToUnix } from './formattedTime.ts'
++import { setAdvertisedScreenBitrate } from './screeningProfile.js'
+ import { messagePleaseTryToReload } from './talkDesktopUtils.ts'
+ 
+ const actorStore = useActorStore(pinia)
+@@ -1298,6 +1299,8 @@ Signaling.Standalone.prototype.joinResponseReceived = function(data, token) {
+ 
+ 	this._rejoinRoomAfterInvalidSession = null
+ 	this.signalingRoomJoined = token
++	// Plinth 0046: the HPB advertises its per-stream caps; the screening profile asks for the screen cap.
++	setAdvertisedScreenBitrate(data?.room?.bandwidth?.maxscreenbitrate)
+ 	if (this.pendingJoinCall && token === this.pendingJoinCall.token) {
+ 		const pendingJoinCallResolve = this.pendingJoinCall.resolve
+ 		const pendingJoinCallReject = this.pendingJoinCall.reject
+diff --git a/src/utils/webrtc/SentVideoQualityThrottler.js b/src/utils/webrtc/SentVideoQualityThrottler.js
+index 798062c..d1ce4bd 100644
+--- a/src/utils/webrtc/SentVideoQualityThrottler.js
++++ b/src/utils/webrtc/SentVideoQualityThrottler.js
+@@ -3,6 +3,7 @@
+  * SPDX-License-Identifier: AGPL-3.0-or-later
+  */
+ 
++import { cappedSentCameraQuality, isScreeningRoom, onScreeningChange } from '../screeningProfile.js'
+ import {
+ 	QUALITY,
+ 	VideoConstrainer,
+@@ -78,6 +79,10 @@ SentVideoQualityThrottler.prototype = {
+ 
+ 	_startListeningToChanges() {
+ 		this._localMediaModel.on('change:videoEnabled', this._adjustVideoQualityIfNeededBound)
++		// Plinth 0046: in a screening room a running screen share caps the sent camera.
++		this._localMediaModel.on('change:localScreen', this._adjustVideoQualityIfNeededBound)
++		this._offScreeningChange?.()
++		this._offScreeningChange = onScreeningChange(this._adjustVideoQualityIfNeededBound)
+ 		this._localMediaModel.on('change:audioEnabled', this._handleLocalAudioEnabledChangeBound)
+ 		this._localMediaModel.on('change:speaking', this._handleLocalSpeakingChangeBound)
+ 
+@@ -87,6 +92,7 @@ SentVideoQualityThrottler.prototype = {
+ 		this._callParticipantCollection.callParticipantModels.forEach((callParticipantModel) => {
+ 			callParticipantModel.on('change:videoAvailable', this._adjustVideoQualityIfNeededBound)
+ 			callParticipantModel.on('change:audioAvailable', this._adjustVideoQualityIfNeededBound)
++			callParticipantModel.on('change:screen', this._adjustVideoQualityIfNeededBound)
+ 		})
+ 
+ 		this._handleLocalSpeakingChange()
+@@ -97,6 +103,9 @@ SentVideoQualityThrottler.prototype = {
+ 
+ 	_stopListeningToChanges() {
+ 		this._localMediaModel.off('change:videoEnabled', this._adjustVideoQualityIfNeededBound)
++		this._localMediaModel.off('change:localScreen', this._adjustVideoQualityIfNeededBound)
++		this._offScreeningChange?.()
++		this._offScreeningChange = null
+ 		this._localMediaModel.off('change:audioEnabled', this._handleLocalAudioEnabledChangeBound)
+ 		this._localMediaModel.off('change:speaking', this._handleLocalSpeakingChangeBound)
+ 
+@@ -106,12 +115,14 @@ SentVideoQualityThrottler.prototype = {
+ 		this._callParticipantCollection.callParticipantModels.forEach((callParticipantModel) => {
+ 			callParticipantModel.off('change:videoAvailable', this._adjustVideoQualityIfNeededBound)
+ 			callParticipantModel.off('change:audioAvailable', this._adjustVideoQualityIfNeededBound)
++			callParticipantModel.off('change:screen', this._adjustVideoQualityIfNeededBound)
+ 		})
+ 	},
+ 
+ 	_handleAddParticipant(callParticipantCollection, callParticipantModel) {
+ 		callParticipantModel.on('change:videoAvailable', this._adjustVideoQualityIfNeededBound)
+ 		callParticipantModel.on('change:audioAvailable', this._adjustVideoQualityIfNeededBound)
++		callParticipantModel.on('change:screen', this._adjustVideoQualityIfNeededBound)
+ 
+ 		this._adjustVideoQualityIfNeeded()
+ 	},
+@@ -119,6 +130,7 @@ SentVideoQualityThrottler.prototype = {
+ 	_handleRemoveParticipant(callParticipantCollection, callParticipantModel) {
+ 		callParticipantModel.off('change:videoAvailable', this._adjustVideoQualityIfNeededBound)
+ 		callParticipantModel.off('change:audioAvailable', this._adjustVideoQualityIfNeededBound)
++		callParticipantModel.off('change:screen', this._adjustVideoQualityIfNeededBound)
+ 
+ 		this._adjustVideoQualityIfNeeded()
+ 	},
+@@ -160,10 +172,25 @@ SentVideoQualityThrottler.prototype = {
+ 			return
+ 		}
+ 
+-		const quality = this._getQualityForState()
++		const quality = cappedSentCameraQuality(this._getQualityForState(), this._isScreeningShareActive(), QUALITY.LOW)
+ 		this._videoConstrainer.applyConstraints(quality)
+ 	},
+ 
++	/**
++	 * Plinth 0046: a screening room with a screen share running (ours or anyone's).
++	 *
++	 * @return {boolean}
++	 */
++	_isScreeningShareActive() {
++		if (!isScreeningRoom()) {
++			return false
++		}
++		if (this._localMediaModel.get('localScreen')) {
++			return true
++		}
++		return this._callParticipantCollection.callParticipantModels.some((callParticipantModel) => callParticipantModel.get('screen'))
++	},
++
+ 	_getQualityForState() {
+ 		if (this._speakingOrInGracePeriodAfterSpeaking) {
+ 			return QUALITY.HIGH
+diff --git a/src/utils/webrtc/index.js b/src/utils/webrtc/index.js
+index 9c719bf..74deef9 100644
+--- a/src/utils/webrtc/index.js
++++ b/src/utils/webrtc/index.js
+@@ -12,6 +12,7 @@ import store from '../../store/index.js'
+ import { isIOS, isSafari } from '../browserCheck.ts'
+ import CancelableRequest from '../CancelableRequest.ts'
+ import Encryption from '../e2ee/encryption.js'
++import { isScreeningConversation, setScreeningRoom } from '../screeningProfile.js'
+ import Signaling from '../signaling.js'
+ import SignalingTypingHandler from '../SignalingTypingHandler.js'
+ import CallAnalyzer from './analyzers/CallAnalyzer.js'
+@@ -245,6 +246,9 @@ async function signalingJoinCall(token, flags, silent, recordingConsent, silentF
+ 
+ 		setupWebRtc()
+ 
++		// Plinth 0046: known before any peer negotiates; CallView keeps it current afterwards.
++		setScreeningRoom(token, isScreeningConversation(store.getters.conversation(token)))
++
+ 		sentVideoQualityThrottler = new SentVideoQualityThrottler(localMediaModel, callParticipantCollection, webRtc.webrtc._videoTrackConstrainer)
+ 		speakingStatusHandler = new SpeakingStatusHandler(store, localMediaModel, localCallParticipantModel, callParticipantCollection)
+ 
+diff --git a/src/utils/webrtc/simplewebrtc/getscreenmedia.js b/src/utils/webrtc/simplewebrtc/getscreenmedia.js
+index d36be19..5b18762 100644
+--- a/src/utils/webrtc/simplewebrtc/getscreenmedia.js
++++ b/src/utils/webrtc/simplewebrtc/getscreenmedia.js
+@@ -4,6 +4,8 @@
+  * SPDX-License-Identifier: MIT
+  */
+ 
++import { applyScreenTrackHints, displayMediaOptions, isScreeningRoom } from '../../screeningProfile.js'
++
+ /**
+  *
+  * @param {string} mode screen or window
+@@ -72,7 +74,7 @@ export default function(mode, constraints, cb) {
+ 			controller = null
+ 		}
+ 
+-		const options = {
++		let options = {
+ 			video: true,
+ 			// Disable default audio optimizations, as they are meant to be used
+ 			// with a microphone input.
+@@ -82,11 +84,19 @@ export default function(mode, constraints, cb) {
+ 				noiseSuppression: false,
+ 			},
+ 		}
++		// Plinth 0046: in a screening room ask for 1080p30 with stereo tab/system audio.
++		const screening = isScreeningRoom()
++		options = displayMediaOptions(options, screening)
+ 		if (controller) {
+ 			options.controller = controller
+ 		}
+ 
+ 		navigator.mediaDevices.getDisplayMedia(options).then(function(stream) {
++			try {
++				applyScreenTrackHints(stream, screening)
++			} catch (e) {
++				// A content hint is only a preference
++			}
+ 			try {
+ 				const track = stream.getVideoTracks()[0]
+ 				if (controller && typeof controller.setFocusBehavior === 'function'
+diff --git a/src/utils/webrtc/simplewebrtc/peer.js b/src/utils/webrtc/simplewebrtc/peer.js
+index 2f59217..ad60890 100644
+--- a/src/utils/webrtc/simplewebrtc/peer.js
++++ b/src/utils/webrtc/simplewebrtc/peer.js
+@@ -8,6 +8,7 @@ import adapter from 'webrtc-adapter'
+ import webrtcSupport from 'webrtcsupport'
+ import WildEmitter from 'wildemitter'
+ import { isSafari } from '../../browserCheck.ts'
++import { applyScreenSenderParameters, isScreeningRoom, mungeOpusFmtp, opusMungeFor, screenVideoMaxBitrate } from '../../screeningProfile.js'
+ 
+ /**
+  * @param {object} stream the stream object.
+@@ -400,6 +401,11 @@ Peer.prototype.offer = function(options) {
+ 				console.debug('Simulcast can only be enabled on Chrome or Firefox')
+ 			}
+ 		}
++		// Plinth 0046: a screening-room screen publisher offers stereo Opus (Janus then forwards it as stereo).
++		const plinthOfferOpus = opusMungeFor(this, 'offer', isScreeningRoom())
++		if (plinthOfferOpus) {
++			offer = { type: offer.type, sdp: mungeOpusFmtp(offer.sdp, plinthOfferOpus) }
++		}
+ 
+ 		this.pc.setLocalDescription(offer).then(function() {
+ 			if (this.parent.config.nick) {
+@@ -486,6 +492,11 @@ Peer.prototype._blockRemoteVideoIfNeeded = function() {
+ 
+ Peer.prototype.answer = function() {
+ 	this.pc.createAnswer().then(function(answer) {
++		// Plinth 0046: a viewer decodes a screening-room screen's audio in stereo.
++		const plinthAnswerOpus = opusMungeFor(this, 'answer', isScreeningRoom())
++		if (plinthAnswerOpus) {
++			answer = { type: answer.type, sdp: mungeOpusFmtp(answer.sdp, plinthAnswerOpus) }
++		}
+ 		this.pc.setLocalDescription(answer).then(function() {
+ 			if (this.parent.config.nick) {
+ 				// The answer is a RTCSessionDescription that only serializes
+@@ -507,7 +518,21 @@ Peer.prototype.answer = function() {
+ }
+ 
+ Peer.prototype.handleAnswer = function(answer) {
+-	this.pc.setRemoteDescription(answer).catch(function(error) {
++	// Plinth 0046: a screening-room screen publisher sends stereo Opus at 128 kbit/s and, once
++	// negotiated, lifts the browser's own video bitrate cap to the HPB's screen cap.
++	const screening = isScreeningRoom()
++	const plinthRemoteOpus = opusMungeFor(this, 'remoteAnswer', screening)
++	if (plinthRemoteOpus && answer && answer.sdp) {
++		answer = { type: answer.type, sdp: mungeOpusFmtp(answer.sdp, plinthRemoteOpus) }
++	}
++	this.pc.setRemoteDescription(answer).then(function() {
++		if (plinthRemoteOpus) {
++			const maxBitrate = screenVideoMaxBitrate()
++			applyScreenSenderParameters(this.pc, maxBitrate).then(function(kinds) {
++				console.info('[Plinth] screening: screen sender set to ' + maxBitrate + ' bit/s (' + kinds.join(', ') + ')')
++			})
++		}
++	}.bind(this)).catch(function(error) {
+ 		console.warn('setRemoteDescription for answer failed: ', error)
+ 	})
+ }

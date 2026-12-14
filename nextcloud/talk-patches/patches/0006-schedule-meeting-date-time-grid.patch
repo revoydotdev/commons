@@ -1,0 +1,80 @@
+diff --git a/src/components/CalendarEventsDialog.vue b/src/components/CalendarEventsDialog.vue
+index e73843b..ad222c8 100644
+--- a/src/components/CalendarEventsDialog.vue
++++ b/src/components/CalendarEventsDialog.vue
+@@ -541,13 +541,26 @@ async function submitNewMeeting() {
+ 					resize="vertical"
+ 					labelOutside />
+ 				<!-- Plinth: separate date and time fields, and a Repeat option. -->
+-				<div class="calendar-meeting__flex-wrapper">
++				<!-- Plinth: 2x2 grid. Row 1 the dates, row 2 the times; From / To label the columns. -->
++				<div class="calendar-meeting__grid">
++					<h5 class="calendar-meeting__grid-head calendar-meeting__label">
++						{{ t('spreed', 'From') }}
++					</h5>
++					<h5 class="calendar-meeting__grid-head calendar-meeting__label">
++						{{ t('spreed', 'To') }}
++					</h5>
+ 					<NcDateTimePickerNative
+ 						id="schedule_meeting_start_date"
+ 						v-model="startDate"
+ 						:class="{ 'invalid-time': invalid === 'start' }"
+ 						:label="t('spreed', 'From date')"
+ 						type="date" />
++					<NcDateTimePickerNative
++						id="schedule_meeting_end_date"
++						v-model="endDate"
++						:class="{ 'invalid-time': invalid === 'end' }"
++						:label="t('spreed', 'To date')"
++						type="date" />
+ 					<NcDateTimePickerNative
+ 						id="schedule_meeting_start_time"
+ 						v-model="startTime"
+@@ -555,14 +568,6 @@ async function submitNewMeeting() {
+ 						:step="300"
+ 						:label="t('spreed', 'From time')"
+ 						type="time" />
+-				</div>
+-				<div class="calendar-meeting__flex-wrapper">
+-					<NcDateTimePickerNative
+-						id="schedule_meeting_end_date"
+-						v-model="endDate"
+-						:class="{ 'invalid-time': invalid === 'end' }"
+-						:label="t('spreed', 'To date')"
+-						type="date" />
+ 					<NcDateTimePickerNative
+ 						id="schedule_meeting_end_time"
+ 						v-model="endTime"
+@@ -790,6 +795,32 @@ h5.calendar-meeting__label {
+ 		gap: calc(var(--default-grid-baseline) * 2);
+ 	}
+ 
++	&__grid {
++		display: grid;
++		grid-template-columns: repeat(2, minmax(0, 1fr));
++		column-gap: calc(var(--default-grid-baseline) * 2);
++		align-items: start;
++
++		// The picker rule below sizes for a flex row; here each fills its grid cell.
++		:deep(.native-datetime-picker) {
++			width: 100%;
++		}
++
++		@media (max-width: 600px) {
++			grid-template-columns: minmax(0, 1fr);
++
++			// One column: From (date, time), then To (date, time).
++			& > :nth-child(3) { order: 2; }
++			& > :nth-child(5) { order: 3; }
++			& > :nth-child(2) { order: 4; }
++			& > :nth-child(4) { order: 5; }
++		}
++	}
++
++	&__grid-head {
++		margin-block: calc(var(--default-grid-baseline) * 2) 0;
++	}
++
+ 	&__searchbox {
+ 		margin-inline: var(--default-grid-baseline);
+ 		margin-block-end: var(--default-grid-baseline);

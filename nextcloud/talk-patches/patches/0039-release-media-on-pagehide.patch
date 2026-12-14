@@ -1,0 +1,27 @@
+diff --git a/src/utils/webrtc/MediaDevicesManager.js b/src/utils/webrtc/MediaDevicesManager.js
+index 16161e3..e0cf65f 100644
+--- a/src/utils/webrtc/MediaDevicesManager.js
++++ b/src/utils/webrtc/MediaDevicesManager.js
+@@ -119,6 +119,22 @@ export default function MediaDevicesManager() {
+ 
+ 	this._tracks = []
+ 
++	// Plinth 0039: release the camera and microphone as soon as the page starts to unload.
++	// Reloading a page in a call with both on froze Vivaldi 8.3 (Chromium) for good on Linux: the
++	// renderer's main thread blocked in its own media teardown. Stopping the tracks in pagehide hands
++	// the devices back before that teardown, so it has nothing live left to wait on. pagehide fires
++	// only once the unload is certain (after any "leave this page?" prompt), so a cancelled reload
++	// never turns the camera off.
++	window.addEventListener('pagehide', () => {
++		this._tracks.slice().forEach((track) => {
++			try {
++				track.stop()
++			} catch (error) {
++				console.debug('Could not stop track on pagehide', error)
++			}
++		})
++	})
++
+ 	this._updateDevicesBound = this._updateDevices.bind(this)
+ 
+ 	this._pendingEnumerateDevicesPromise = null

@@ -1,0 +1,177 @@
+diff --git a/src/components/TopBar/PublicLinkButton.vue b/src/components/TopBar/PublicLinkButton.vue
+index af0f925..4f0ae3d 100644
+--- a/src/components/TopBar/PublicLinkButton.vue
++++ b/src/components/TopBar/PublicLinkButton.vue
+@@ -1,8 +1,8 @@
+ <!--
+   - Plinth: "Public link" for a group's Talk room (global admins only).
+-  - Plinth 0036: it puts a password on the group's own chat, so people without an account
+-  - join this conversation and its calls with the link and the password.
+-  - Backed by ProjectHub: /apps/projecthub/api/public-room (status, create, password).
++  - Plinth 0050: it shows the group's own chat link with a copy button, no password and no
++  - waiting room.
++  - Backed by ProjectHub: /apps/projecthub/api/public-room (status).
+ -->
+ 
+ <script setup lang="ts">
+@@ -13,8 +13,6 @@ import { generateUrl } from '@nextcloud/router'
+ import { onMounted, ref, watch } from 'vue'
+ import NcButton from '@nextcloud/vue/components/NcButton'
+ import NcDialog from '@nextcloud/vue/components/NcDialog'
+-import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+-import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+ import IconContentCopy from 'vue-material-design-icons/ContentCopy.vue'
+ import IconLinkVariant from 'vue-material-design-icons/LinkVariant.vue'
+ 
+@@ -27,9 +25,7 @@ type Room = { token: string, url: string }
+ const canManage = ref(false)
+ const projectName = ref('')
+ const room = ref<Room | null>(null)
+-const password = ref<string | null>(null)
+ const open = ref(false)
+-const busy = ref(false)
+ 
+ const api = (path = '') => generateUrl('/apps/projecthub/api/public-room' + path)
+ 
+@@ -39,7 +35,6 @@ const api = (path = '') => generateUrl('/apps/projecthub/api/public-room' + path
+ async function load() {
+ 	canManage.value = false
+ 	room.value = null
+-	password.value = null
+ 	try {
+ 		const { data } = await axios.get(api(), { params: { token: props.token } })
+ 		canManage.value = data?.canManage === true
+@@ -50,22 +45,6 @@ async function load() {
+ 	}
+ }
+ 
+-/**
+- * @param path '' to create, '/password' for a new password
+- */
+-async function post(path: string) {
+-	busy.value = true
+-	try {
+-		const { data } = await axios.post(api(path), { token: props.token })
+-		room.value = data.room
+-		password.value = data.password ?? null
+-	} catch {
+-		showError(t('spreed', 'Could not set up the public link'))
+-	} finally {
+-		busy.value = false
+-	}
+-}
+-
+ /**
+  * @param text what to copy
+  * @param done toast on success
+@@ -110,71 +89,20 @@ watch(() => props.token, load)
+ 			size="normal"
+ 			closeOnClickOutside>
+ 			<div class="public-link">
+-				<template v-if="!room">
+-					<p>
+-						{{ t('spreed', 'Let people without an account join {group}\'s chat and calls with a link and a password. They join this conversation itself, so they are in the same calls as the members.', { group: projectName }) }}
+-					</p>
+-					<p>
+-						{{ t('spreed', 'Guests enter the password and their name, then wait in the Waiting Room until a moderator admits them. Once admitted, they join the call and can read this chat\'s history and see files shared in it. Members skip the password and the Waiting Room.') }}
+-					</p>
+-					<NcButton variant="primary" :disabled="busy" @click="post('')">
++				<div v-if="room" class="public-link__row">
++					<input
++						id="public-link-url"
++						class="public-link__value"
++						:aria-label="t('spreed', 'Link')"
++						:value="room.url"
++						readonly
++						@focus="selectAll">
++					<NcButton :aria-label="t('spreed', 'Copy link')" @click="copy(room.url, t('spreed', 'Link copied'))">
+ 						<template #icon>
+-							<NcLoadingIcon v-if="busy" :size="20" />
+-							<IconLinkVariant v-else :size="20" />
++							<IconContentCopy :size="20" />
+ 						</template>
+-						{{ t('spreed', 'Create public link') }}
+ 					</NcButton>
+-				</template>
+-
+-				<template v-else>
+-					<label class="public-link__label" for="public-link-url">{{ t('spreed', 'Link') }}</label>
+-					<div class="public-link__row">
+-						<input
+-							id="public-link-url"
+-							class="public-link__value"
+-							:value="room.url"
+-							readonly
+-							@focus="selectAll">
+-						<NcButton :aria-label="t('spreed', 'Copy link')" @click="copy(room.url, t('spreed', 'Link copied'))">
+-							<template #icon>
+-								<IconContentCopy :size="20" />
+-							</template>
+-						</NcButton>
+-					</div>
+-
+-					<template v-if="password">
+-						<label class="public-link__label" for="public-link-password">{{ t('spreed', 'Password') }}</label>
+-						<div class="public-link__row">
+-							<input
+-								id="public-link-password"
+-								class="public-link__value"
+-								:value="password"
+-								readonly
+-								@focus="selectAll">
+-							<NcButton :aria-label="t('spreed', 'Copy password')" @click="copy(password, t('spreed', 'Password copied'))">
+-								<template #icon>
+-									<IconContentCopy :size="20" />
+-								</template>
+-							</NcButton>
+-						</div>
+-						<NcNoteCard type="warning">
+-							{{ t('spreed', 'The password is shown only now. Send it separately from the link.') }}
+-						</NcNoteCard>
+-					</template>
+-					<p v-else class="public-link__hint">
+-						{{ t('spreed', 'The password was shown when it was set. Make a new one if you need to share it again; the old one stops working.') }}
+-					</p>
+-
+-					<p class="public-link__hint">
+-						{{ t('spreed', 'Guests wait in the Waiting Room until a moderator clicks Admit next to their name in Participants. Make a new password to lock out everyone who has the old one.') }}
+-					</p>
+-
+-					<div class="public-link__actions">
+-						<NcButton :disabled="busy" @click="post('/password')">
+-							{{ t('spreed', 'New password') }}
+-						</NcButton>
+-					</div>
+-				</template>
++				</div>
+ 			</div>
+ 		</NcDialog>
+ 	</template>
+@@ -187,10 +115,6 @@ watch(() => props.token, load)
+ 	gap: calc(var(--default-grid-baseline) * 2);
+ 	padding-block-end: calc(var(--default-grid-baseline) * 2);
+ 
+-	&__label {
+-		font-weight: bold;
+-	}
+-
+ 	&__row {
+ 		display: flex;
+ 		gap: var(--default-grid-baseline);
+@@ -202,16 +126,5 @@ watch(() => props.token, load)
+ 		margin: 0;
+ 		font-family: var(--font-face-monospace, monospace);
+ 	}
+-
+-	&__hint {
+-		color: var(--color-text-maxcontrast);
+-	}
+-
+-	&__actions {
+-		display: flex;
+-		flex-wrap: wrap;
+-		justify-content: flex-end;
+-		gap: calc(var(--default-grid-baseline) * 2);
+-	}
+ }
+ </style>

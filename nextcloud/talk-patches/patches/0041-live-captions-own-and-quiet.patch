@@ -1,0 +1,144 @@
+diff --git a/src/components/CallView/shared/LiveTranscriptionRenderer.vue b/src/components/CallView/shared/LiveTranscriptionRenderer.vue
+index a3528ed..76baac1 100644
+--- a/src/components/CallView/shared/LiveTranscriptionRenderer.vue
++++ b/src/components/CallView/shared/LiveTranscriptionRenderer.vue
+@@ -23,7 +23,9 @@
+ import type { Chunk } from './TranscriptBlock.vue'
+ 
+ import TranscriptBlock from './TranscriptBlock.vue'
++import { useActorStore } from '../../../stores/actor.ts'
+ import { useLiveTranscriptionStore } from '../../../stores/liveTranscription.ts'
++import { localCallParticipantModel } from '../../../utils/webrtc/index.js'
+ 
+ declare module 'vue' {
+ 	interface TypeRefs {
+@@ -146,11 +148,16 @@
+ 	},
+ 
+ 	mounted() {
++		// Plinth 0041: show the speaker's own captions too.
++		localCallParticipantModel.on('transcript', this.handleLocalTranscript)
++
+ 		this.resizeObserver = new ResizeObserver(this.handleResize)
+ 		this.resizeObserver.observe(this.$refs.transcript)
+ 	},
+ 
+ 	beforeUnmount() {
++		localCallParticipantModel.off('transcript', this.handleLocalTranscript)
++
+ 		Object.keys(this.registeredModels).forEach((modelId) => {
+ 			this.registeredModels[modelId].off('transcript', this.handleTranscript)
+ 			delete this.registeredModels[modelId]
+@@ -162,6 +169,28 @@
+ 	},
+ 
+ 	methods: {
++		/**
++		 * Plinth 0041: wrap the local model so TranscriptBlock can show the
++		 * speaker's own avatar and name, which LocalCallParticipantModel lacks.
++		 */
++		handleLocalTranscript(model: CallParticipantModel, message: string, languageId: string, final: boolean) {
++			const actorStore = useActorStore()
++			const ownModel = {
++				attributes: {
++					peerId: model.attributes.peerId,
++					actorId: actorStore.actorId,
++					actorType: actorStore.actorType,
++					userId: actorStore.userId,
++					name: actorStore.displayName,
++				},
++
++				on: () => {},
++				off: () => {},
++			} as CallParticipantModel
++
++			this.handleTranscript(ownModel, message, languageId, final)
++		},
++
+ 		/**
+ 		 * Handle resizings of the transcript element.
+ 		 *
+diff --git a/src/utils/webrtc/models/LocalCallParticipantModel.js b/src/utils/webrtc/models/LocalCallParticipantModel.js
+index f14fb09..6b4706e 100644
+--- a/src/utils/webrtc/models/LocalCallParticipantModel.js
++++ b/src/utils/webrtc/models/LocalCallParticipantModel.js
+@@ -26,6 +26,7 @@
+ 	})
+ 
+ 	this._handleForcedMuteBound = this._handleForcedMute.bind(this)
++	this._handleTranscriptBound = this._handleTranscript.bind(this)
+ 	this._handleExtendedIceConnectionStateChangeBound = this._handleExtendedIceConnectionStateChange.bind(this)
+ }
+ 
+@@ -48,6 +49,7 @@
+ 	setWebRtc(webRtc) {
+ 		if (this._webRtc) {
+ 			this._webRtc.off('forcedMute', this._handleForcedMuteBound)
++			this._webRtc.off('transcript', this._handleTranscriptBound)
+ 			this._unwatchDisplayNameChange()
+ 		}
+ 
+@@ -57,12 +59,24 @@
+ 		this.set('name', actorStore.displayName)
+ 
+ 		this._webRtc.on('forcedMute', this._handleForcedMuteBound)
++		// Plinth 0041: the transcription service also sends each speaker their own captions,
++		// tagged with their own session id. Only remote CallParticipantModels listened, so a
++		// speaker never saw their own words. Re-emit them here for LiveTranscriptionRenderer.
++		this._webRtc.on('transcript', this._handleTranscriptBound)
+ 		this._unwatchDisplayNameChange = watch(
+ 			() => actorStore.displayName,
+ 			this.setName.bind(this),
+ 		)
+ 	},
+ 
++	_handleTranscript(data) {
++		if (!data || this.get('peerId') !== data.id) {
++			return
++		}
++
++		this._trigger('transcript', [data.message, data.languageId, data.final])
++	},
++
+ 	setPeerId(peerId) {
+ 		this.set('peerId', peerId)
+ 	},
+diff --git a/src/utils/webrtc/webrtc.js b/src/utils/webrtc/webrtc.js
+index 91869c5..6c14753 100644
+--- a/src/utils/webrtc/webrtc.js
++++ b/src/utils/webrtc/webrtc.js
+@@ -256,7 +256,11 @@
+ 			callParticipantModel.setPeer(null)
+ 		}
+ 
+-		playJoinSound = true
++		// Plinth 0041: internal clients (the live transcription service) join and leave
++		// whenever someone turns captions on or off; that is not a person joining, so no chime.
++		if (!user.internal) {
++			playJoinSound = true
++		}
+ 
+ 		const createPeer = function() {
+ 			const peer = webrtc.webrtc.createPeer({
+@@ -328,14 +332,19 @@
+ 		console.debug('Remove disconnected peer', sessionId)
+ 		webrtc.removePeers(sessionId)
+ 
+-		if (callParticipantCollection.remove(sessionId)) {
++		// Plinth 0041: no leave chime for internal clients (see above).
++		const isInternal = !!callParticipantCollection.get(sessionId)?.get('internal')
++
++		if (callParticipantCollection.remove(sessionId) && !isInternal) {
+ 			playLeaveSound = true
+ 		}
+ 
+ 		if (delayedConnectionToPeer[sessionId]) {
+ 			clearInterval(delayedConnectionToPeer[sessionId])
+ 			delete delayedConnectionToPeer[sessionId]
+-			playLeaveSound = true
++			if (!isInternal) {
++				playLeaveSound = true
++			}
+ 		}
+ 	})
+ 

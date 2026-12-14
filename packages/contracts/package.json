@@ -1,0 +1,17 @@
+{
+  "name": "@plinth/contracts",
+  "version": "0.1.0",
+  "description": "Shared TypeScript contracts for health reports, drift reports, and member profiles.",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts"
+    }
+  },
+  "files": [
+    "src"
+  ],
+  "sideEffects": false
+}

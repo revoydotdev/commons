@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+
+title = "Plinth gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Plinth: ignore dependencies, generated output, staging input, and VCS metadata"
+paths = [
+  '''(^|/)\.git/''',
+  '''(^|/)node_modules/''',
+  '''(^|/)\.staging-input/''',
+  '''(^|/)dist/''',
+  '''(^|/)build/''',
+  '''(^|/)coverage/''',
+  '''(^|/)nextcloud/projecthub/js/chunks/''',
+  '''(^|/)nextcloud/projecthub/css/chunks/''',
+  '''(^|/)nextcloud/talk-patches/dist/''',
+]

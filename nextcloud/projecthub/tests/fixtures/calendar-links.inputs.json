@@ -1,0 +1,74 @@
+{
+  "now": "2026-11-13T12:00:00Z",
+  "events": {
+    "timed": {
+      "title": "Weekly sync",
+      "start": "2026-11-14T15:00:00Z",
+      "end": "2026-11-14T16:30:00Z",
+      "description": "Agenda: budget",
+      "url": "https://example.org/cloud/call/room5678",
+      "timezone": "America/Chicago",
+      "uid": "fixture-timed@example.org"
+    },
+    "defaultEnd": {
+      "title": "No end given",
+      "start": "2026-11-14T15:00:00Z",
+      "url": "https://example.org/cloud/call/abc",
+      "uid": "fixture-default@example.org"
+    },
+    "allDay": {
+      "title": "Retreat",
+      "start": "2026-12-01T00:00:00Z",
+      "end": "2026-12-03T00:00:00Z",
+      "allDay": true,
+      "location": "Camp Hill",
+      "uid": "fixture-allday@example.org"
+    },
+    "special": {
+      "title": "Q&A, \"Alpha\" + Beta; 100% réunion (it's *on*!)",
+      "start": "2026-11-14T15:00:00Z",
+      "description": "Line one\nLine two; with, punctuation & more \\ slash.\nA very long line that must be folded because it is well over seventy five octets wide for sure, yes.",
+      "location": "Room 5 / Zoom?",
+      "url": "https://example.org/cloud/call/q?a=1&b=2",
+      "uid": "fixture-special@example.org"
+    },
+    "recurring": {
+      "title": "Every 3 days",
+      "start": "2026-11-16T15:00:00Z",
+      "end": "2026-11-16T16:00:00Z",
+      "url": "https://example.org/cloud/call/rec",
+      "timezone": "America/New_York",
+      "rrule": "FREQ=DAILY;INTERVAL=3;UNTIL=20261231T045959Z",
+      "uid": "fixture-recurring@example.org"
+    }
+  },
+  "rrules": [
+    { "recurrence": "daily" },
+    { "recurrence": "weekly" },
+    { "recurrence": "biweekly" },
+    { "recurrence": "monthly" },
+    { "recurrence": "monthly", "until": "2026-12-31T23:59:59Z" },
+    { "recurrence": "custom", "interval": 1, "unit": "days" },
+    { "recurrence": "custom", "interval": 99, "unit": "weeks" },
+    { "recurrence": "custom", "interval": 3, "unit": "days", "until": "2026-12-31T04:59:59Z" },
+    { "recurrence": "custom", "interval": 0, "unit": "days" },
+    { "recurrence": "custom", "interval": 100, "unit": "days" },
+    { "recurrence": "custom", "interval": 2, "unit": "months" },
+    { "recurrence": "custom", "interval": 2, "unit": "DAYS" },
+    { "recurrence": "custom", "interval": 1.5, "unit": "days" },
+    { "recurrence": "custom", "unit": "days" },
+    { "recurrence": "yearly" },
+    { "recurrence": "" },
+    { "recurrence": null }
+  ],
+  "descriptions": [
+    "FREQ=DAILY",
+    "FREQ=DAILY;INTERVAL=1",
+    "FREQ=DAILY;INTERVAL=3",
+    "FREQ=WEEKLY",
+    "FREQ=WEEKLY;INTERVAL=2",
+    "FREQ=WEEKLY;INTERVAL=5;UNTIL=20261231T045959Z",
+    "FREQ=MONTHLY",
+    "FREQ=YEARLY"
+  ]
+}

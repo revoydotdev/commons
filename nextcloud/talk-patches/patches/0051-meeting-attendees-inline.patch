@@ -1,0 +1,129 @@
+diff --git a/src/components/CalendarEventsDialog.vue b/src/components/CalendarEventsDialog.vue
+index d33db64..2273e9f 100644
+--- a/src/components/CalendarEventsDialog.vue
++++ b/src/components/CalendarEventsDialog.vue
+@@ -24,7 +24,6 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+ import NcPopover from '@nextcloud/vue/components/NcPopover'
+ import NcTextArea from '@nextcloud/vue/components/NcTextArea'
+ import NcTextField from '@nextcloud/vue/components/NcTextField'
+-import IconAccountPlusOutline from 'vue-material-design-icons/AccountPlusOutline.vue'
+ import IconAccountSearchOutline from 'vue-material-design-icons/AccountSearchOutline.vue'
+ import IconCalendarBlankOutline from 'vue-material-design-icons/CalendarBlankOutline.vue'
+ import IconCheck from 'vue-material-design-icons/Check.vue'
+@@ -67,7 +66,6 @@ const triggerLabel = computed(() => showScheduleLabel.value ? t('spreed', 'Set U
+ provide('bulkParticipantsSelection', true)
+ 
+ const isFormOpen = ref(false)
+-const isSelectorOpen = ref(false)
+ const loading = ref(Object.keys(groupwareStore.calendars).length === 0)
+ const submitting = ref(false)
+ // Plinth: what was just scheduled; shows the confirmation (MeetingScheduled) instead of closing silently.
+@@ -689,13 +687,42 @@ async function submitNewMeeting() {
+ 					<NcCheckboxRadioSwitch v-model="selectAll" @update:modelValue="toggleAll">
+ 						{{ inviteLabel }}
+ 					</NcCheckboxRadioSwitch>
+-					<!-- Plinth: Add attendees stays available while "invite all" is on; the selector opens with everyone checked. -->
+-					<NcButton v-if="!isOneToOneConversation" variant="tertiary" @click="isSelectorOpen = true">
+-						<template #icon>
+-							<IconAccountPlusOutline :size="20" />
+-						</template>
+-						{{ t('spreed', 'Add attendees') }}
+-					</NcButton>
++					<!-- Plinth 0051: the attendee picker sits in this dialog, everyone checked by default. -->
++					<template v-if="!isOneToOneConversation">
++						<SearchBox
++							v-model:value="searchText"
++							class="calendar-meeting__searchbox"
++							:placeholderText="t('spreed', 'Search participants')"
++							@abortSearch="searchText = ''" />
++						<TransitionWrapper
++							v-if="selectedAttendeeIds.length"
++							class="calendar-meeting__attendees-selected"
++							name="zoom"
++							tag="div"
++							group>
++							<ContactSelectionBubble
++								v-for="participant in selectedParticipants"
++								:key="participant.actorType + participant.actorId"
++								:participant="participant"
++								@update="removeSelectedParticipant" />
++						</TransitionWrapper>
++						<ul v-if="filteredParticipants.length" class="calendar-meeting__attendees">
++							<SelectableParticipant
++								v-for="participant in filteredParticipants"
++								:key="participant.attendeeId"
++								v-model:checked="selectedAttendeeIds"
++								:participant="participant"
++								@update:checked="checkSelection" />
++						</ul>
++						<NcEmptyContent
++							v-else
++							class="calendar-meeting__empty-content"
++							:name="t('spreed', 'No results')">
++							<template #icon>
++								<IconAccountSearchOutline />
++							</template>
++						</NcEmptyContent>
++					</template>
+ 					<p>{{ attendeeHint }}</p>
+ 				</template>
+ 
+@@ -722,58 +749,6 @@ async function submitNewMeeting() {
+ 				:event="scheduled"
+ 				:container="container" />
+ 
+-			<NcDialog
+-				v-if="isSelectorOpen"
+-				v-model:open="isSelectorOpen"
+-				:name="t('spreed', 'Add attendees')"
+-				class="calendar-meeting"
+-				closeOnClickOutside
+-				container="#calendar-meeting">
+-				<SearchBox
+-					v-model:value="searchText"
+-					class="calendar-meeting__searchbox"
+-					isFocused
+-					:placeholderText="t('spreed', 'Search participants')"
+-					@abortSearch="searchText = ''" />
+-				<!-- Selected results -->
+-				<TransitionWrapper
+-					v-if="selectedAttendeeIds.length"
+-					class="calendar-meeting__attendees-selected"
+-					name="zoom"
+-					tag="div"
+-					group>
+-					<ContactSelectionBubble
+-						v-for="participant in selectedParticipants"
+-						:key="participant.actorType + participant.actorId"
+-						:participant="participant"
+-						@update="removeSelectedParticipant" />
+-				</TransitionWrapper>
+-				<ul v-if="participantsInitialised && filteredParticipants.length" class="calendar-meeting__attendees">
+-					<SelectableParticipant
+-						v-for="participant in filteredParticipants"
+-						:key="participant.attendeeId"
+-						v-model:checked="selectedAttendeeIds"
+-						:participant="participant"
+-						@update:checked="checkSelection" />
+-				</ul>
+-				<NcEmptyContent
+-					v-else
+-					class="calendar-meeting__empty-content"
+-					:name="!participantsInitialised ? t('spreed', 'Loading …') : t('spreed', 'No results')">
+-					<template #icon>
+-						<NcLoadingIcon v-if="!participantsInitialised" />
+-						<IconAccountSearchOutline v-else />
+-					</template>
+-				</NcEmptyContent>
+-				<template #actions>
+-					<NcButton variant="primary" @click="isSelectorOpen = false">
+-						<template #icon>
+-							<IconCheck :size="20" />
+-						</template>
+-						{{ t('spreed', 'Done') }}
+-					</NcButton>
+-				</template>
+-			</NcDialog>
+ 		</template>
+ 	</div>
+ </template>

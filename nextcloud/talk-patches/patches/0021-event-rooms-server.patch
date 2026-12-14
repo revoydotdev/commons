@@ -1,0 +1,107 @@
+diff --git a/lib/Controller/PageController.php b/lib/Controller/PageController.php
+index 844a99d..3681ce2 100644
+--- a/lib/Controller/PageController.php
++++ b/lib/Controller/PageController.php
+@@ -407,7 +407,13 @@
+ 			return $response;
+ 		}
+ 
+-		if ($room->hasPassword()) {
++		// Plinth event rooms (0021): this page gate runs before the join API, so a returning guest would
++		// be shown the password form here even though joinRoom would let them in. Guests only (this is
++		// guestEnterRoom), event-set rooms only, and only with a still-existing guest attendee in this room.
++		$plinthReentry = $room->hasPassword()
++			&& \OCA\Talk\Plinth\EventRooms::guestReentry($room, $this->talkSession->getGuestActorIdsForRoomInAnyTab($token), $this->participantService) !== null;
++
++		if ($room->hasPassword() && !$plinthReentry) {
+ 			$password = $password !== '' ? $password : (string)$this->talkSession->getPasswordForRoom($token);
+ 
+ 			$passwordVerification = $this->roomService->verifyPassword($room, $password);
+diff --git a/lib/Controller/RoomController.php b/lib/Controller/RoomController.php
+index c649f17..ca19417 100644
+--- a/lib/Controller/RoomController.php
++++ b/lib/Controller/RoomController.php
+@@ -2188,6 +2188,24 @@
+ 			$result = $this->roomService->verifyPassword($room, (string)$this->session->getPasswordForRoom($token));
+ 		}
+ 
++		// Plinth event rooms (0021): a guest returning to an event room (e.g. from a sibling room) who
++		// already passed its password earlier in this PHP session. The stored room password is removed after
++		// every successful join, so verifyPassword() fails for them. Guests only, event-set rooms only, and
++		// only when this session names a guest attendee that still exists in this room.
++		if (!$result['result'] && $this->userId === null && $authenticatedEmailGuest === null
++			&& !($previousParticipant instanceof Participant) && !$room->isFederatedConversation()) {
++			$plinthActorIds = array_values(array_unique(array_filter([
++				$this->session->getGuestActorIdForRoom($token),
++				...$this->session->getGuestActorIdsForRoomInAnyTab($token),
++			])));
++			$plinthReentry = \OCA\Talk\Plinth\EventRooms::guestReentry($room, $plinthActorIds, $this->participantService);
++			if ($plinthReentry instanceof Participant) {
++				// Reuse the attendee: keeps display name and a lobby admission (PERMISSIONS_LOBBY_IGNORE).
++				$previousParticipant = $plinthReentry;
++				$result['result'] = true;
++			}
++		}
++
+ 		$user = $this->userManager->get($this->userId);
+ 		try {
+ 			if ($user instanceof IUser) {
+diff --git a/lib/Service/RoomFormatter.php b/lib/Service/RoomFormatter.php
+index 2e2920c..92cf644 100644
+--- a/lib/Service/RoomFormatter.php
++++ b/lib/Service/RoomFormatter.php
+@@ -11,6 +11,7 @@
+ use OCA\Talk\Chat\ChatManager;
+ use OCA\Talk\Chat\MessageParser;
+ use OCA\Talk\Config;
++use OCA\Talk\Plinth\EventRooms;
+ use OCA\Talk\Plinth\ProjectTierResolver;
+ use OCA\Talk\Model\Attendee;
+ use OCA\Talk\Model\BreakoutRoom;
+@@ -119,6 +120,7 @@
+ 			'callRecording' => Room::RECORDING_NONE,
+ 			'canStartCall' => false,
+ 			'plinthProjectRoom' => false,
++			'plinthEventRooms' => [],
+ 			'lastActivity' => 0,
+ 			'lastReadMessage' => 0,
+ 			'unreadMessages' => 0,
+@@ -389,6 +391,9 @@
+ 		}
+ 
+ 		$roomData['plinthProjectRoom'] = ProjectTierResolver::isEnforcedProjectRoom($room);
++		// Sibling tokens only for a participant who is past the lobby (the lobby branch above returns first);
++		// the reduced non-participant and listable paths return earlier and keep the default [].
++		$roomData['plinthEventRooms'] = EventRooms::payloadFor($room);
+ 		$roomData['canStartCall'] = $currentParticipant->canStartCall($this->serverConfig)
+ 			|| ($room->getType() === Room::TYPE_PUBLIC
+ 				&& $room->getObjectType() === Room::OBJECT_TYPE_VIDEO_VERIFICATION);
+diff --git a/lib/TalkSession.php b/lib/TalkSession.php
+index 2c26cc7..8527617 100644
+--- a/lib/TalkSession.php
++++ b/lib/TalkSession.php
+@@ -54,6 +54,24 @@
+ 		return $this->getValue('spreed-guest-id', $token);
+ 	}
+ 
++	/**
++	 * Plinth (0021): every guest actor id this PHP session stored for the room, in any tab. A page
++	 * load (GET /call/{token}) carries no tab id header, so getGuestActorIdForRoom() cannot see the
++	 * tab-scoped keys (`<token>$<tabId>`) there.
++	 *
++	 * @return list<string>
++	 */
++	public function getGuestActorIdsForRoomInAnyTab(string $token): array {
++		$ids = [];
++		foreach ($this->getValues('spreed-guest-id') as $key => $actorId) {
++			$key = (string)$key;
++			if (is_string($actorId) && ($key === $token || str_starts_with($key, $token . self::TAB_ID_SEPARATOR))) {
++				$ids[] = $actorId;
++			}
++		}
++		return array_values(array_unique($ids));
++	}
++
+ 	public function setGuestActorIdForRoom(string $token, string $actorId): void {
+ 		$this->setValue('spreed-guest-id', $token, $actorId);
+ 	}

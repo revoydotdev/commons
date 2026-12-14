@@ -1,0 +1,29 @@
+diff --git a/src/components/CallView/Grid/VideosGrid.vue b/src/components/CallView/Grid/VideosGrid.vue
+index 82d7df7..5c83262 100644
+--- a/src/components/CallView/Grid/VideosGrid.vue
++++ b/src/components/CallView/Grid/VideosGrid.vue
+@@ -530,19 +530,16 @@ export default {
+ 			return this.$store.getters.participantsInitialised(this.token)
+ 		},
+ 
+-		isGuestNonModerator() {
+-			return this.actorStore.isActorGuest
+-				&& this.$store.getters.conversation(this.token).participantType !== PARTICIPANT.TYPE.GUEST_MODERATOR
+-		},
+-
+ 		orderedVideos() {
+ 			return this.plinthOrderedVideosAll.filter((model) => !this.plinthHidesFromStripe(model))
+ 		},
+ 
+ 		plinthOrderedVideosAll() {
+-			// Dynamic ordering is not possible for guests because
+-			// participants store is not initialized
+-			if (this.isGuestNonModerator || this.devMode) {
++			// Plinth 0044: guests get the same order as members (screens, then whoever is speaking, then
++			// cameras on). Upstream skipped this for guests because their participants store may not be
++			// initialised; that store is only read for the audio-only bucket, which is already guarded by
++			// participantsInitialised, so uninitialised guests just get audio-only tiles last.
++			if (this.devMode) {
+ 				return this.videos
+ 			}
+ 

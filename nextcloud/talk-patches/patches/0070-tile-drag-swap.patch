@@ -1,0 +1,234 @@
+diff --git a/src/components/CallView/CallView.vue b/src/components/CallView/CallView.vue
+index 1ad4dcf..0073b75 100644
+--- a/src/components/CallView/CallView.vue
++++ b/src/components/CallView/CallView.vue
+@@ -113,6 +113,8 @@
+ 					:localMediaModel="localMediaModel"
+ 					:localCallParticipantModel="localCallParticipantModel"
+ 					:layout="plinthLayout"
++					:plinthTileOrder="plinthTileOrder"
++					@reorder="plinthOnTileReorder"
+ 					@mainChange="plinthLargeMainIds = $event" />
+ 				<VideosGrid
+ 					v-else-if="!isSidebar"
+@@ -120,6 +122,8 @@
+ 					:isRecording="isRecording"
+ 					:token="token"
+ 					:hasPagination="true"
++					:plinthTileOrder="plinthTileOrder"
++					@reorder="plinthOnTileReorder"
+ 					:isOverlap="showFullPage"
+ 					:callParticipantModels="callParticipantModels"
+ 					:screens="screens"
+@@ -205,22 +209,23 @@ import VideoVue from './shared/VideoVue.vue'
+ import ViewerOverlayCallView from './shared/ViewerOverlayCallView.vue'
+ import { useParticipantsPip } from '../../composables/useParticipantsPip.ts'
+ import { SIMULCAST } from '../../constants.ts'
+-
+ import { fetchPeers } from '../../services/callsService.ts'
+ import { getTalkConfig } from '../../services/CapabilitiesManager.ts'
+ import { EventBus } from '../../services/EventBus.ts'
+ import { useCallViewStore } from '../../stores/callView.ts'
+ import { useSettingsStore } from '../../stores/settings.ts'
+-import { callParticipantCollection, localCallParticipantModel, localMediaModel } from '../../utils/webrtc/index.js'
+-import { FIREFOX_NOTICE_TEXT, markFirefoxNoticeShown, shouldShowFirefoxNotice } from '../../utils/firefoxNotice.js'
+ import { isFirefox } from '../../utils/browserCheck.ts'
+-import { initialLevel as plinthInitialReceiveLevel, spatialFor as plinthSpatialFor, startGovernor as plinthStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
+ // Plinth 0068
+ import { chooseLayout } from '../../utils/callTiling.js'
+-import RemoteVideoBlocker from '../../utils/webrtc/RemoteVideoBlocker.js'
++import { FIREFOX_NOTICE_TEXT, markFirefoxNoticeShown, shouldShowFirefoxNotice } from '../../utils/firefoxNotice.js'
++import { createScreenLayerGovernor, hasScreeningPublisherScreen, initialScreenLayer, isScreeningPublisherUid, GOVERNOR as PLINTH_SCREEN_GOVERNOR, screenStatsDelta, setScreeningServiceUid } from '../../utils/screeningBackend.js'
+ import { cameraLayersDuringScreening, isScreeningConversation, micDuplicationRisk, setScreeningRoom } from '../../utils/screeningProfile.js'
+-import { createScreenLayerGovernor, GOVERNOR as PLINTH_SCREEN_GOVERNOR, hasScreeningPublisherScreen, initialScreenLayer, isScreeningPublisherUid, screenStatsDelta, setScreeningServiceUid } from '../../utils/screeningBackend.js'
++import { callParticipantCollection, localCallParticipantModel, localMediaModel } from '../../utils/webrtc/index.js'
++import { initialLevel as plinthInitialReceiveLevel, spatialFor as plinthSpatialFor, startGovernor as plinthStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
++import RemoteVideoBlocker from '../../utils/webrtc/RemoteVideoBlocker.js'
+ import { placeholderImage, placeholderModel, placeholderName, placeholderSharedData } from './Grid/gridPlaceholders.ts'
++// Plinth 0069: the viewer's own drag-to-swap tile order, per room token
++import { loadTileOrder, saveTileOrder } from '../../utils/tileOrder.js'
+ import { useWakeLock } from './useWakeLock.ts'
+ 
+ const serverVersion = loadState('core', 'config', {}).version ?? '29.0.0.0'
+@@ -294,6 +299,8 @@ export default {
+ 			plinthReceiveLevel: 0,
+ 			// Plinth 0068: the call area, measured; and the peers in the 2 x 2 of a large meeting, from LargeMeetingGrid
+ 			plinthStageSize: { width: 0, height: 0 },
++			// Plinth 0069: this viewer's drag-to-swap order for this call (empty = default)
++			plinthTileOrder: [],
+ 			plinthStageObserver: null,
+ 			plinthLargeMainIds: [],
+ 			screens: [],
+@@ -345,6 +352,7 @@ export default {
+ 		},
+ 
+ 		// Plinth 0068: more participants than the grid can show at this size (see callTiling.js)
++		// `plinthStageSize` is the measured #videos box: the area the grid fills, bars excluded.
+ 		plinthLayout() {
+ 			const dpiFactor = Math.min(2, Math.max(0.5, window.devicePixelRatio || 1))
+ 			return chooseLayout({
+@@ -534,6 +542,14 @@ export default {
+ 	},
+ 
+ 	watch: {
++		// Plinth 0069: load this call's saved tile order when the room changes
++		token: {
++			immediate: true,
++			handler(token) {
++				this.plinthTileOrder = token ? loadTileOrder(window.localStorage, token, Date.now()) : []
++			},
++		},
++
+ 		// Plinth 0064: before plinthScreening, so the publisher is recognised by the right uid.
+ 		plinthScreeningServiceUid: {
+ 			immediate: true,
+@@ -725,6 +741,12 @@ export default {
+ 	},
+ 
+ 	methods: {
++		// Plinth 0069: a drag-swap in either grid stores the full order for this viewer and this call
++		plinthOnTileReorder(order) {
++			this.plinthTileOrder = order
++			saveTileOrder(window.localStorage, this.token, order, Date.now())
++		},
++
+ 		// Plinth 0068: follow the #videos box (it can be mounted later), and measure it for the layout
+ 		plinthSetVideosRef(el) {
+ 			this.plinthStageObserver?.disconnect()
+diff --git a/src/components/CallView/Grid/VideosGrid.vue b/src/components/CallView/Grid/VideosGrid.vue
+index f850a8b..d37ccd8 100644
+--- a/src/components/CallView/Grid/VideosGrid.vue
++++ b/src/components/CallView/Grid/VideosGrid.vue
+@@ -46,13 +46,19 @@
+ 						:style="gridStyle"
+ 						@mousemove="handleMovement"
+ 						@wheel="debounceHandleWheelEvent"
+-						@keydown="handleMovement">
++						@keydown="handleMovement"
++						@dragstart="onTileDragStart"
++						@dragover="onTileDragOver"
++						@drop="onTileDrop"
++						@dragend="onTileDragEnd">
+ 						<template v-if="!devMode && !(isLessThanTwoVideos && isStripe)">
+ 							<EmptyCallView v-if="videos.length === 0 && !isStripe" class="video" :isGrid="true" />
+ 							<VideoVue
+ 								v-for="callParticipantModel in displayedVideos"
+ 								:key="callParticipantModel.attributes.peerId"
+ 								:class="{ video: !isStripe }"
++								:data-peer-id="callParticipantModel.attributes.peerId"
++								:draggable="!isStripe ? 'true' : 'false'"
+ 								:showVideoOverlay="showVideoOverlay"
+ 								:token="token"
+ 								:model="callParticipantModel"
+@@ -181,9 +187,11 @@ import { PARTICIPANT } from '../../../constants.ts'
+ import { getTalkConfig } from '../../../services/CapabilitiesManager.ts'
+ import { useActorStore } from '../../../stores/actor.ts'
+ import { useCallViewStore } from '../../../stores/callView.ts'
+-import { placeholderImage, placeholderModel, placeholderName, placeholderSharedData } from './gridPlaceholders.ts'
+ // Plinth 0067
+ import { GRID_MAX_COLUMNS, GRID_MAX_ROWS } from '../../../utils/callTiling.js'
++// Plinth 0069: the viewer's own drag-to-swap order (per viewer, stored by CallView)
++import { applyTileOrder, swapTiles } from '../../../utils/tileOrder.js'
++import { placeholderImage, placeholderModel, placeholderName, placeholderSharedData } from './gridPlaceholders.ts'
+ 
+ // Max number of videos per page. `0`, the default value, means no cap
+ const videosCap = getTalkConfig('local', 'call', 'grid-limit') || 0
+@@ -210,6 +218,12 @@ export default {
+ 
+ 	props: {
+ 		// Plinth 0032: peer shown in the main view, left out of the stripe
++		// Plinth 0069: the viewer's saved tile order; empty means upstream's sort
++		plinthTileOrder: {
++			type: Array,
++			default: () => [],
++		},
++
+ 		plinthMainPeerId: {
+ 			type: String,
+ 			default: null,
+@@ -282,7 +296,7 @@ export default {
+ 		},
+ 	},
+ 
+-	emits: ['selectVideo', 'clickLocalVideo'],
++	emits: ['selectVideo', 'clickLocalVideo', 'reorder'],
+ 
+ 	setup() {
+ 		// Developer mode: If enabled it allows to debug the grid using dummy videos
+@@ -306,6 +320,8 @@ export default {
+ 		return {
+ 			gridWidth: 0,
+ 			gridHeight: 0,
++			// Plinth 0069: the tile being dragged, while a drag is in progress
++			plinthDragPeerId: null,
+ 			// Columns of the grid at any given moment
+ 			columns: 0,
+ 			// Rows of the grid at any given moment
+@@ -540,7 +556,17 @@ export default {
+ 			return this.plinthOrderedVideosAll.filter((model) => !this.plinthHidesFromStripe(model))
+ 		},
+ 
++		// Plinth 0069: a drag-swapped order replaces upstream's bucket sort for this viewer
+ 		plinthOrderedVideosAll() {
++			const natural = this.plinthOrderedVideosNatural
++			if (!this.plinthTileOrder.length) {
++				return natural
++			}
++			const byId = new Map(natural.map((model) => [model.attributes.peerId, model]))
++			return applyTileOrder([...byId.keys()], this.plinthTileOrder).map((id) => byId.get(id))
++		},
++
++		plinthOrderedVideosNatural() {
+ 			// Plinth 0044: guests get the same order as members (screens, then whoever is speaking, then
+ 			// cameras on). Upstream skipped this for guests because their participants store may not be
+ 			// initialised; that store is only read for the audio-only bucket, which is already guarded by
+@@ -904,6 +930,49 @@ export default {
+ 			this.$emit('selectVideo', peerId)
+ 		},
+ 
++		// Plinth 0069: drag a grid tile onto another to swap them. Stripe tiles are not draggable.
++		tileIdFrom(event) {
++			return event.target?.closest?.('[data-peer-id]')?.dataset.peerId ?? null
++		},
++
++		onTileDragStart(event) {
++			const id = this.tileIdFrom(event)
++			if (!id || this.isStripe) {
++				return
++			}
++			this.plinthDragPeerId = id
++			event.dataTransfer?.setData('text/plain', id)
++			if (event.dataTransfer) {
++				event.dataTransfer.effectAllowed = 'move'
++			}
++		},
++
++		onTileDragOver(event) {
++			const id = this.tileIdFrom(event)
++			if (this.plinthDragPeerId && id && id !== this.plinthDragPeerId) {
++				event.preventDefault()
++				if (event.dataTransfer) {
++					event.dataTransfer.dropEffect = 'move'
++				}
++			}
++		},
++
++		onTileDrop(event) {
++			const from = this.plinthDragPeerId
++			const to = this.tileIdFrom(event)
++			this.plinthDragPeerId = null
++			if (!from || !to || from === to) {
++				return
++			}
++			event.preventDefault()
++			const ids = this.plinthOrderedVideosNatural.map((model) => model.attributes.peerId)
++			this.$emit('reorder', swapTiles(ids, this.plinthTileOrder, from, to))
++		},
++
++		onTileDragEnd() {
++			this.plinthDragPeerId = null
++		},
++
+ 		handleClickLocalVideo() {
+ 			this.$emit('clickLocalVideo')
+ 		},
