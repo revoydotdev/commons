@@ -1,0 +1,53 @@
+--- a/ex_app/lib/transcriber.py
++++ b/ex_app/lib/transcriber.py
+@@ -23,6 +23,13 @@
+ 
+ LOGGER = logging.getLogger("lt.transcriber")
+ 
++# Plinth patch: browsers all but stop sending audio when a speaker goes quiet (Opus DTX;
++# measured ~15% of real-time on a live call), so collecting MAX_AUDIO_FRAMES before sending held the
++# end of every sentence for seconds, until enough sparse frames trickled in. When no frame arrives for
++# DTX_GAP_SEC, send what is buffered plus that much silence, so the recogniser sees the pause in real time.
++DTX_GAP_SEC = 0.12
++_DTX_SILENCE = bytes(int(48000 * DTX_GAP_SEC) * 2)  # mono s16 at 48 kHz, as configured below
++
+ 
+ class VoskTranscriber:
+ 	def __init__(
+@@ -172,12 +179,17 @@
+ 
+ 		try:
+ 			while True:
+-				fr = await stream.receive()
+-				frames.append(fr)
+-
+-				# collect frames so we don't send partial results too often
+-				if len(frames) < MAX_AUDIO_FRAMES:
+-					continue
++				try:
++					fr = await asyncio.wait_for(stream.receive(), timeout=DTX_GAP_SEC)
++				except asyncio.TimeoutError:
++					fr = None
++				gap = fr is None
++				if not gap:
++					frames.append(fr)
++
++					# collect frames so we don't send partial results too often
++					if len(frames) < MAX_AUDIO_FRAMES:
++						continue
+ 
+ 				dataframes_len = 0
+ 				for fr in frames:
+@@ -205,6 +217,12 @@
+ 					dataframes_len = new_len
+ 
+ 				frames.clear()
++				if gap:  # Plinth: no audio for DTX_GAP_SEC: the gap is silence
++					new_len = dataframes_len + len(_DTX_SILENCE)
++					if new_len > len(dataframes):
++						dataframes.extend(b"\x00" * (new_len - len(dataframes)))
++					dataframes[dataframes_len:new_len] = _DTX_SILENCE
++					dataframes_len = new_len
+ 				del fr
+ 
+ 				async with self.__voskcon_lock:

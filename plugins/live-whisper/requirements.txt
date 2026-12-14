@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+
+# Router dependencies (Python 3.11+).
+numpy>=1.26
+websockets>=13
+
+# GPU mode additionally needs faster-whisper and a CUDA runtime; install those
+# separately for the CPU/GPU host that serves WHISPER_TUNNEL_URL.

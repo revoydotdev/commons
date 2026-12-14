@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# Grafana dashboard provisioning for Plinth.
+# Install as /etc/grafana/provisioning/dashboards/plinth.yaml and copy the
+# dashboard definitions into the path configured below.
+
+apiVersion: 1
+
+providers:
+  - name: plinth
+    orgId: 1
+    folder: Plinth
+    type: file
+    disableDeletion: false
+    editable: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/conf/provisioning/dashboards/definitions

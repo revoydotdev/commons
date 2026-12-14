@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# Install as /etc/systemd/system/plinth-background-jobs.service.
+# Configuration comes from /etc/plinth/plinth.env (ORG_DOMAIN, PLINTH_ROOT,
+# TEXTFILE_DIR, and the optional PLINTH_DATABASE_URL / PLINTH_DB_* variables).
+[Unit]
+Description=Plinth durable background-job probe (textfile metric)
+After=postgresql.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/plinth/plinth.env
+# Root: needs write access to the node_exporter textfile collector directory
+# and the configured database credentials.
+ExecStart=/bin/bash ${PLINTH_ROOT}/deploy/monitoring/probes/check-background-jobs.sh

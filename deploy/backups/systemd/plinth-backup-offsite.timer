@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# Install as /etc/systemd/system/plinth-backup-offsite.timer.
+# Nightly off-host run after the local backup timers have finished.
+
+[Unit]
+Description=Run Plinth off-host backup nightly
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

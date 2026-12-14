@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# Install as /etc/systemd/system/plinth-backup-nextcloud-data.timer.
+# Off-hours; briefly enters Nextcloud maintenance mode.
+
+[Unit]
+Description=Run Plinth Nextcloud data backup nightly (maintenance mode)
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=false
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

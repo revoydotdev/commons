@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# Template: install as /etc/systemd/system/notify_push.service after replacing
+# ${ORG_DOMAIN} with the Nextcloud host name and confirming the notify_push
+# binary path, Nextcloud config path and service user for this host.
+# The public push endpoint is https://${PLINTH_HOST}/push, reverse-proxied to
+# http://127.0.0.1:7867.
+
+[Unit]
+Description=Nextcloud notify_push
+Documentation=file:/opt/plinth/plugins/nextcloud/office/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+Environment=NEXTCLOUD_URL=https://${ORG_DOMAIN}
+Environment=PORT=7867
+Environment=NEXTCLOUD_APPS_PATH=/var/www/nextcloud/apps
+ExecStart=/var/www/nextcloud/apps/notify_push/bin/x86_64/notify_push /var/www/nextcloud/config/config.php
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictRealtime=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

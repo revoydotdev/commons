@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# Grafana Prometheus datasource for Plinth.
+# Install as /etc/grafana/provisioning/datasources/prometheus.yaml.
+# PROMETHEUS_URL must be available in the Grafana process environment, for
+# example PROMETHEUS_URL=http://127.0.0.1:9099. Pick a port that does not
+# collide with other local services on the monitoring host.
+
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: ${PROMETHEUS_URL}
+    isDefault: true
+    editable: false

@@ -1,0 +1,28 @@
+{
+  "data": {
+    "items": [
+      {
+        "id": 4242,
+        "created": "2026-11-05T09:00:00Z",
+        "return_path": "noreply@example.org",
+        "size": 18432,
+        "recipients": [
+          {
+            "address": "member@example.org",
+            "status": {
+              "temp_failure": {
+                "reason": "421 4.7.0 Try again later",
+                "response": "421 4.7.0 Try again later"
+              }
+            },
+            "retry_num": 6,
+            "next_retry": "2026-11-05T12:20:00Z",
+            "expires": "2026-11-07T09:00:00Z"
+          }
+        ]
+      }
+    ],
+    "total": 1,
+    "status": true
+  }
+}

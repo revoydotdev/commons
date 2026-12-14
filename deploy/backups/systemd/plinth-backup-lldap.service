@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# Install as /etc/systemd/system/plinth-backup-lldap.service.
+# Configuration is read by the script from /etc/plinth/backup.env.
+
+[Unit]
+Description=Plinth lldap data directory backup
+Documentation=file:/usr/local/lib/plinth/README.md
+Wants=lldap.service
+After=lldap.service
+StartLimitIntervalSec=3600
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+# Archives contain directory data and password hashes.
+UMask=0077
+ExecStart=/usr/local/lib/plinth/backup-lldap.sh
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=30m
+StandardOutput=journal
+StandardError=journal

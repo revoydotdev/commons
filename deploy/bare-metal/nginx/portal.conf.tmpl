@@ -1,0 +1,1603 @@
+# Snapshot of the live nginx site config on ${PLINTH_HOST}:
+#   /etc/nginx/sites-enabled/${ORG_DOMAIN}.conf
+# Committed for repo<->prod parity. Re-captured 2026-08-05; every directive is
+# verified identical to live — the ONLY delta is this explanatory header, which
+# the live file does not carry (compare with:
+#   diff <(grep -vE '^\s*#|^\s*$' live.conf) <(grep -vE '^\s*#|^\s*$' this.conf)
+# ). SSL keys are referenced by path (not embedded). Edit live via ${PLINTH_HOST} +
+# 'nginx -t' + reload, then re-sync this copy.
+#
+# NOTE: /etc/nginx/sites-enabled/<name>.conf is a REAL FILE, not a symlink into
+# sites-available/. nginx.conf includes sites-enabled/* only, so the copies in
+# sites-available/ are stale and editing them has no effect.
+#
+# 2026-08-05 changes in this revision:
+#   - RESTORED: the `nextcloud_talk_hpb` upstream and the
+#     `/standalone-signaling/` locations dropped in the 2026-08-04 revision
+#     below. The HPB container is now actually deployed and listening on
+#     127.0.0.1:8181, so the note below about recovering them from git history
+#     is satisfied — do not drop them again while the container runs.
+#   - `location ^~ /cloud` now restates the global security-header set with
+#     Permissions-Policy relaxed to camera=(self), microphone=(self),
+#     display-capture=(self), speaker-selection=(self). The global policy uses
+#     an empty allowlist, which disables those APIs for every origin including
+#     self, so Nextcloud Talk could never prompt for camera/mic — calls showed
+#     "access denied" with an empty device list. nginx add_header inheritance is
+#     all-or-nothing per level, hence the full set is repeated rather than just
+#     the one changed header. The portal (`location /`) stays camera=()/mic=().
+#
+# 2026-08-04 changes in this revision:
+#   - NEW: `location = /auth/token/refresh` routes NocoDB's root-absolute
+#     bootstrap refresh call to nocodb_backend instead of Authelia. Without it
+#     the SPA received Authelia's HTML login page, nulled its stored token, and
+#     dropped every SSO'd user on NocoDB's vestigial /signin form.
+#   - DROPPED vs the previous (2026-07-16) repo snapshot: the
+#     `nextcloud_talk_hpb` upstream and its `/standalone-signaling/` locations.
+#     These were in the repo copy but NOT in the live config, and the backend
+#     is not running (nothing listens on 8181, no Talk container). Removed here
+#     to restore true parity; recover from git history if Talk HPB is revived.
+
+# Upstream: Collabora CODE
+# Talk signaling websockets to the signaling HPB, one line per closed connection (added 2026-12-01).
+# Calls dropped for everyone at once with the HPB logging "i/o timeout" on its side; this shows
+# which leg went quiet. request_time = how long the websocket lived; status 101 = upgraded.
+# Read with: sudo tail -f /var/log/nginx/talk-signaling.log (errors: talk-signaling-error.log).
+log_format talk_signaling escape=json
+    '{"t":"$time_iso8601","client":"$remote_addr","xff":"$http_x_forwarded_for",'
+    '"status":"$status","lived_s":"$request_time","up_connect_s":"$upstream_connect_time",'
+    '"up_status":"$upstream_status","up_addr":"$upstream_addr","sent":"$bytes_sent",'
+    '"rcvd":"$request_length","ua":"$http_user_agent"}';
+
+# Access log without query strings (L-6). The default combined format logs
+# $request, which carries reset/verification tokens (?token=, ?code=). $uri is the
+# path only, with the same leading fields, so the 24h recipe in CLAUDE.md still
+# parses it. The referer is still logged; a referer can carry a token too.
+log_format main_uri '$remote_addr - $remote_user [$time_local] "$request_method $uri $server_protocol" '
+                    '$status $body_bytes_sent "$http_referer" "$http_user_agent"';
+
+upstream collabora_backend {
+    server [::1]:9980;
+}
+
+# PHP-FPM upstream handler for Nextcloud's legacy PHP version
+upstream php-legacy-nextcloud-handler {
+    server unix:/run/php-fpm-legacy/nextcloud.sock;
+}
+
+# Upstream: Node.js auth API with connection pooling
+upstream auth_api {
+    server 127.0.0.1:5000;
+    keepalive 32;
+    keepalive_requests 1000;
+    keepalive_timeout 60s;
+}
+
+# Upstream: NocoDB with connection pooling
+upstream nocodb_backend {
+    server 127.0.0.1:8080;
+    keepalive 16;
+    keepalive_requests 1000;
+    keepalive_timeout 60s;
+}
+
+# Upstream: Authelia SSO gateway
+upstream authelia_backend {
+    server 127.0.0.1:9091;
+    keepalive 8;
+    keepalive_requests 1000;
+    keepalive_timeout 60s;
+}
+
+# Nextcloud Talk High Performance Backend (AIO Talk container).
+upstream nextcloud_talk_hpb {
+    server 127.0.0.1:8181;
+    keepalive 16;
+}
+
+# Map for Nextcloud asset caching
+# Versioned (?v=) assets are immutable for 6 months. Unversioned ones (app
+# navigation icons, core/img) cannot be cache-busted, so a 6-month cache
+# pinned a replaced ProjectHub icon in browsers; they get 1h plus a
+# background revalidation instead.
+map $arg_v $asset_cache_control {
+    "" "public, max-age=3600, stale-while-revalidate=86400";
+    default "public, max-age=15778463, immutable";
+}
+
+# Bounce target for non-portal login surfaces (NocoDB's own sign-in screen,
+# Authelia's login UI). A portal session cookie means "send them to the
+# portal landing"; otherwise the portal login. Cookie-presence is a UX
+# heuristic, not an authz decision — an expired token just means the SPA
+# re-redirects to /login.
+map $cookie_accessToken $portal_bounce {
+    ""      "/login";
+    default "/member";
+}
+
+# ProjectHub internal notify API (portal -> Nextcloud, loopback only; HMAC-signed,
+# project-notifications spec section 5.5). Flag matches the decoded, slash-merged $uri, so
+# percent-encoding and double slashes cannot dodge it; the optional index.php covers both
+# URL styles. $ph_internal_deny is 1 for that path from any peer that is not loopback.
+# Nextcloud also refuses non-loopback peers itself; this is the outer belt.
+map $uri $ph_internal_path {
+    default 0;
+    "~*/apps/projecthub/internal(/|$)" 1;
+}
+map "$ph_internal_path:$remote_addr" $ph_internal_deny {
+    default 0;
+    "~^1:(?!127\.0\.0\.1$|::1$|::ffff:127\.0\.0\.1$)" 1;
+}
+
+# CORS preflight allow-list for /api/. Mirrors the Node cors() origins in
+# server/server.ts (prod origins only; the localhost dev origins never reach
+# this host). Before 2026-11-30 the OPTIONS block echoed any $http_origin with
+# Allow-Credentials: true, so a preflight from any site was approved even though
+# the Node allow-list would have refused it. An unknown origin now maps to the
+# empty string, and nginx omits an add_header whose value is empty, so the
+# preflight carries no Access-Control-* headers and the browser blocks it.
+# Keep in sync with server/server.ts and server/config/environment.ts.
+map $http_origin $cors_preflight_origin {
+    default "";
+    "https://${ORG_DOMAIN}"     $http_origin;
+    "https://www.${ORG_DOMAIN}" $http_origin;
+}
+map $cors_preflight_origin $cors_preflight_credentials {
+    default "true";
+    ""      "";
+}
+
+# User-uploaded files (/uploads/) are untrusted content on the main origin.
+# Types that run script when rendered inline are forced to download. Empty value
+# means nginx omits the header, so images and PDFs still display inline.
+map $uri $uploads_content_disposition {
+    default "";
+    "~*\.(?:html?|xhtml|shtml|svgz?|xml|xsl|xslt|js|mjs|mht|mhtml)$" "attachment";
+}
+# A CSP sandbox makes any document that does render inert (no scripts, unique
+# origin). PDFs (the bulk of the uploads) are exempt: Chromium's built-in viewer
+# is a plugin, and both `sandbox` and an implied `object-src 'none'` can stop it
+# rendering. They get only frame-ancestors; nosniff still applies. Check a PDF
+# in a browser after applying; see RUNBOOK-2026-11-30.md.
+map $uri $uploads_csp {
+    default "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox";
+    "~*\.pdf$" "frame-ancestors 'self'";
+}
+
+# HTTP to HTTPS redirect for ${ORG_DOMAIN}
+server {
+    listen 80;
+    listen [::]:80;
+    server_name ${ORG_DOMAIN} www.${ORG_DOMAIN};
+    access_log /var/log/nginx/access.log main_uri;
+
+    location /.well-known/acme-challenge/ {
+        root /srv/http/certbot-challenges;
+        try_files $uri =404;
+    }
+
+    # The portal reaches the ProjectHub internal API on http://127.0.0.1 with the apex Host header
+    # and does not follow redirects (a cross-host hop would drop its auth headers), so loopback
+    # callers are handed to the 443 server instead of being redirected. Anyone else gets 404.
+    location ~* /apps/projecthub/internal(/|$) {
+        if ($ph_internal_deny) { return 404; }
+        proxy_pass https://127.0.0.1:443;
+        proxy_ssl_server_name on;
+        proxy_ssl_name ${ORG_DOMAIN};
+        proxy_set_header Host ${ORG_DOMAIN};
+        proxy_set_header X-Forwarded-For "";
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_http_version 1.1;
+        proxy_read_timeout 60s;
+    }
+
+    # In a location, not at server level: a server-level return runs in the rewrite phase
+    # before any location is chosen, which redirected the internal API calls above too.
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+# Canonical host redirect: www -> apex, for every path. Use 308 so non-GET
+# callers retain their method and body; 301 caused Mailgun webhook POSTs to be
+# retried as GET requests, dropping inbound email before it reached the app.
+#
+# Authelia's access_control has default_policy: deny and carries rules for the
+# apex host only, so ANY forward-auth'd path requested on www. is denied with a
+# bare 403 -- not a login redirect, but a dead end that no amount of signing in
+# clears. That silently locked members out of NocoDB, the forum, and the SSO
+# keepalive whenever they arrived via www. (reported 2026-08-18..24).
+#
+# Serving one canonical host fixes every such path at once and keeps a single
+# Authelia session, rather than mirroring all nine rules onto a second domain
+# and letting the two drift. This supersedes the earlier /cloud-only
+# canonicalisation, which fixed the same class of bug for Talk's signaling
+# backend and left every other path exposed to it.
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+
+    server_name www.${ORG_DOMAIN};
+    access_log /var/log/nginx/access.log main_uri;
+
+    ssl_certificate /etc/letsencrypt/live/${ORG_DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${ORG_DOMAIN}/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+    return 308 https://${ORG_DOMAIN}$request_uri;
+}
+
+# Main HTTPS server block for ${ORG_DOMAIN}
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+
+    server_name ${ORG_DOMAIN};
+
+    # ProjectHub internal notify API: loopback only, everyone else sees a 404 (see the maps at
+    # the top of this file). Runs in the rewrite phase, before any location is chosen.
+    if ($ph_internal_deny) { return 404; }
+
+    # Main website root - this serves your primary website
+    root /var/www/${ORG_DOMAIN}/current;
+
+    # Keep production source maps private: `sourcemap: hidden` emits .map files
+    # (for the error-dashboard decode endpoint) but they must never be publicly
+    # downloadable since they reconstruct original source.
+    location ~ \.map$ { deny all; }
+    index index.html index.php;
+
+    ssl_certificate /etc/letsencrypt/live/${ORG_DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${ORG_DOMAIN}/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+    server_tokens off;
+    limit_req_status 429;
+
+    access_log /var/log/nginx/access.log main_uri;
+    # Privacy-minimized timing stream: no URI, client IP, referrer, or user agent.
+    # Correlate with Node's route-template completion log via $request_id.
+    access_log /var/log/nginx/plinth-timing.json plinth_timed_json;
+    error_log /var/log/nginx/error.log;
+
+    # Global Security Headers
+    add_header Strict-Transport-Security "max-age=63072000" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-XSS-Protection "1; mode=block" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header X-Permitted-Cross-Domain-Policies "none" always;
+    add_header X-Robots-Tag "noindex, nofollow" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()" always;
+
+    # Moodle podcast pilot runs in an isolated, localhost-bound container.
+    # The app's canonical wwwroot is https://${ORG_DOMAIN}/learn.
+    location = /learn { return 301 /learn/; }
+    location ^~ /learn/ {
+        client_max_body_size 32m;
+        proxy_pass http://127.0.0.1:8094/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Prefix /learn;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+    }
+
+    # --------------------------------------------------------
+    # Nextcloud Client Push (notify_push) — websocket endpoint.
+    # Added 2026-08-12: without this, every Files/Collectives/Text client
+    # polls php-fpm on a timer, and a handful of people on the SAME page
+    # exhausted the (then 12-worker) nextcloud pool. Backed by
+    # notify_push.service on 127.0.0.1:7867.
+    # --------------------------------------------------------
+    location ^~ /push/ {
+        proxy_pass http://127.0.0.1:7867/;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
+    # --------------------------------------------------------
+    # --------------------------------------------------------
+    # Authelia's own login UI hit directly (not via auth_request rd=) should
+    # bounce to the member portal instead. Exact-match locations take
+    # priority over the ^~ /auth prefix below, so deeper paths (assets,
+    # Authelia's own API calls) are unaffected.
+    #
+    # "Hit directly" is the whole point, and until 2026-09-03 this block did
+    # not actually test for it — a query string takes no part in nginx
+    # location matching, so the bounce also swallowed every `/auth?rd=…`
+    # (forward-auth returning a member to a forum thread) and every
+    # `/auth/?flow=…` (Authelia asking for credentials to finish Nextcloud's
+    # OIDC handshake). Authelia's own rd= handling therefore never ran on this
+    # deployment at all. The user-visible symptom was a member clicking a
+    # Nextcloud tile with a live portal cookie and silently landing on
+    # /member: no login form, no explanation, destination discarded.
+    #
+    # So: bounce only the bare, parameterless case. Anything carrying pending
+    # auth work goes to @sso_capture (session dead) or through to Authelia
+    # (session alive, so it can resume the flow or honour rd= natively).
+    # Testing liveness rather than bouncing unconditionally is also what keeps
+    # the resume loop-free — after re-login the second hit on /auth/?flow=…
+    # finds a session and proxies instead of bouncing again.
+    #
+    # `if` runs in the REWRITE phase, before the ACCESS phase where
+    # auth_request lives, so the bare-case `return` short-circuits and never
+    # touches Authelia. Same set/if idiom as the $sso_redirect block below.
+    location = /auth {
+        set $sso_pending "";
+        if ($arg_rd)      { set $sso_pending "1"; }
+        if ($arg_flow)    { set $sso_pending "1"; }
+        if ($arg_flow_id) { set $sso_pending "1"; }
+        if ($sso_pending = "") { return 302 $portal_bounce; }
+
+        auth_request /authz/auth-probe;
+        error_page 401 = @sso_capture;
+
+        proxy_pass http://authelia_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Forwarded-Method $request_method;
+        proxy_set_header X-Forwarded-Proto  $scheme;
+        proxy_set_header X-Forwarded-Host   $host;
+        proxy_set_header X-Forwarded-URI    $request_uri;
+        proxy_set_header X-Forwarded-For    $proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP          $remote_addr;
+        proxy_set_header Connection "";
+        proxy_redirect off;
+        proxy_buffering off;
+    }
+    location = /auth/ {
+        set $sso_pending "";
+        if ($arg_rd)      { set $sso_pending "1"; }
+        if ($arg_flow)    { set $sso_pending "1"; }
+        if ($arg_flow_id) { set $sso_pending "1"; }
+        if ($sso_pending = "") { return 302 $portal_bounce; }
+
+        auth_request /authz/auth-probe;
+        error_page 401 = @sso_capture;
+
+        proxy_pass http://authelia_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Forwarded-Method $request_method;
+        proxy_set_header X-Forwarded-Proto  $scheme;
+        proxy_set_header X-Forwarded-Host   $host;
+        proxy_set_header X-Forwarded-URI    $request_uri;
+        proxy_set_header X-Forwarded-For    $proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP          $remote_addr;
+        proxy_set_header Connection "";
+        proxy_redirect off;
+        proxy_buffering off;
+    }
+
+    # Capture-and-bounce for a dead Authelia session. Writes the destination
+    # the user was trying to reach into a short-lived cookie, then sends them
+    # to the portal's own login form.
+    #
+    # A cookie, not a query parameter, because nginx here has NO
+    # percent-encoding primitive — no njs, no lua, no set-misc (verified
+    # 2026-09-03 against `nginx -V`). That is why `rd=$target_url` nests raw
+    # today: for a forum deep link the value is
+    # `https://forum.…/plinth-sso?next=/c/general`, whose inner `?` Authelia
+    # reads as the end of rd, dropping the `next=`. It is also why the
+    # /api/nocodb-sso 401 below throws its URL away and passes a bare tool
+    # identifier instead. A cookie value has no such nesting problem, and it
+    # survives the hard `window.location` navigations every expiry path uses.
+    #
+    # NOT HttpOnly on purpose — the SPA reads it. It is a hint, never an
+    # authz input: src/utils/authRedirect.js validates it against a host
+    # allowlist before navigating, and Max-Age keeps a stale one from
+    # resurfacing days later. $arg_* is not URL-decoded by nginx, so a
+    # crafted %0d%0a stays literal and cannot inject a header.
+    location @sso_capture {
+        set $sso_return $arg_rd;
+        if ($sso_return = "") { set $sso_return "$scheme://$http_host$request_uri"; }
+
+        add_header Set-Cookie "plinth_sso_return=$sso_return; Domain=.${ORG_DOMAIN}; Path=/; Max-Age=600; Secure; SameSite=Lax" always;
+        return 302 https://$http_host/login?resume=sso;
+    }
+
+    # Same channel, different landing surface. /sso-expired exists because a
+    # dead SSO session usually sits behind a live portal session, so the user
+    # needs a password re-prompt rather than a full login. The cookie here
+    # holds the NocoDB path the user was actually heading for, taken from this
+    # location's own `next=`. nginx does not URL-decode $arg_*, so the value
+    # may still be percent-encoded — the SPA decodes defensively and falls
+    # back to the tool root if it does not validate.
+    location @sso_capture_nocodb {
+        add_header Set-Cookie "plinth_sso_return=$arg_next; Domain=.${ORG_DOMAIN}; Path=/; Max-Age=600; Secure; SameSite=Lax" always;
+        return 302 https://$http_host/sso-expired?tool=nocodb;
+    }
+
+    # NocoDB SSO fix: the 2026-07-13 image emits ROOT-ABSOLUTE paths (same bug
+    # already worked around for /signin and /dashboard). On bootstrap its SPA
+    # calls POST /auth/token/refresh, which the `^~ /auth` block below hands to
+    # Authelia — returning Authelia's HTML login page instead of NocoDB JSON.
+    # The SPA parses HTML where it expects a token, wipes nocodb-gui-v2.token,
+    # and client-side-routes to /signin (no server round-trip, so the /signin
+    # bounce above can't catch it). Result: an SSO'd user always landed on
+    # NocoDB's vestigial sign-in form. Authelia has no real endpoint here (it
+    # serves its SPA catch-all), so routing this exact path to NocoDB is safe.
+    # Exact-match `=` outranks the `^~ /auth` prefix regardless of order.
+    location = /auth/token/refresh {
+        proxy_pass http://nocodb_backend/auth/token/refresh;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection        "";
+    }
+
+    # Public portal (login / password reset UI)
+    location ^~ /auth {
+        proxy_pass http://authelia_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Forwarded-Method $request_method;
+        proxy_set_header X-Forwarded-Proto  $scheme;
+        proxy_set_header X-Forwarded-Host   $host;
+        proxy_set_header X-Forwarded-URI    $request_uri;
+        proxy_set_header X-Forwarded-For    $proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP          $remote_addr;
+        proxy_set_header Connection "";
+        proxy_redirect off;
+        proxy_buffering off;
+    }
+
+    # Internal forward-auth endpoint — consumed by auth_request directives elsewhere
+    location = /authz/auth-request {
+        internal;
+        proxy_pass http://authelia_backend/api/authz/auth-request;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Original-Method $request_method;
+        proxy_set_header X-Original-URL    $scheme://$http_host$request_uri;
+        proxy_set_header X-Forwarded-Method $request_method;
+        proxy_set_header X-Forwarded-Proto  $scheme;
+        proxy_set_header X-Forwarded-Host   $http_host;
+        proxy_set_header X-Forwarded-URI    $request_uri;
+        proxy_set_header X-Forwarded-For    $proxy_add_x_forwarded_for;
+        proxy_set_header Content-Length "";
+        proxy_set_header Connection "";
+        proxy_pass_request_body off;
+        proxy_ssl_server_name on;
+        send_timeout 5m;
+        proxy_read_timeout 240;
+        proxy_send_timeout 240;
+        proxy_connect_timeout 240;
+    }
+
+    # Liveness probe: "is there a live Authelia session?", independent of the
+    # URL being asked about. Identical to /authz/auth-request except that the
+    # URL handed to Authelia is pinned to the keepalive path instead of
+    # $request_uri.
+    #
+    # The pin is load-bearing twice over. Authelia's ACL bypasses
+    # `^/auth($|/.*)`, so a probe asking about its own /auth URI would always
+    # answer 200 and could never detect a dead session. And the keepalive path
+    # is one of the few resources with a subject-less `one_factor` rule, which
+    # is exactly "any authenticated user, nothing more" — so the answer is
+    # about the session and not about this particular user's groups. The host
+    # is the apex literal, not $http_host, because the ACL rule is scoped to
+    # the apex and a www. request would otherwise fall through to
+    # default_policy: deny and answer 403 rather than 401.
+    location = /authz/auth-probe {
+        internal;
+        proxy_pass http://authelia_backend/api/authz/auth-request;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Original-Method GET;
+        proxy_set_header X-Original-URL    https://${ORG_DOMAIN}/api/auth/authelia-keepalive;
+        proxy_set_header X-Forwarded-Method GET;
+        proxy_set_header X-Forwarded-Proto  https;
+        proxy_set_header X-Forwarded-Host   ${ORG_DOMAIN};
+        proxy_set_header X-Forwarded-URI    /api/auth/authelia-keepalive;
+        proxy_set_header X-Forwarded-For    $proxy_add_x_forwarded_for;
+        proxy_set_header Content-Length "";
+        proxy_set_header Connection "";
+        proxy_pass_request_body off;
+        proxy_ssl_server_name on;
+    }
+
+    # /auth-test/ canary removed (L-14): it echoed the caller's email and groups to
+    # any one-factor user. Nothing in server/, scripts/ or docs/ depended on it.
+
+
+    # --------------------------------------------------------
+    # SSO keepalive — holds the Authelia session's sliding `inactivity`
+    # window (30m) open for as long as a portal tab is alive.
+    #
+    # The portal SPA refreshes its OWN JWT every 5 minutes against
+    # plinth-auth-api. That request never traverses Authelia, so Authelia saw no
+    # activity and reaped the session at 30m while the portal session (7d
+    # refresh TTL) stayed valid. The user then clicked a Nextcloud or NocoDB
+    # tile and was bounced with no explanation. Confirmed on prod 2026-08-18.
+    #
+    # `auth_request` here IS the mechanism, not a guard: a successful
+    # forward-auth check is what resets Authelia's inactivity timer. Verified
+    # sliding in production — 2h35m of continuous /cloud activity, zero
+    # bounces. Note this cannot extend the absolute `expiration` ceiling
+    # (12h), which never moves regardless of activity: measured across 5778
+    # live sessions, not one TTL ever increased. Past that ceiling the SPA
+    # falls back to the re-auth prompt at /sso-expired.
+    #
+    # Do NOT collapse this into `return 204`. `return` runs in nginx's REWRITE
+    # phase, before the ACCESS phase where auth_request lives, so it would
+    # short-circuit and never touch Authelia at all — a keepalive that
+    # silently keeps nothing alive. Proxying forces the content phase, which
+    # guarantees the access phase runs first.
+    #
+    # Answers 401 JSON, never a 302, so the SPA's fetch() can read the state
+    # instead of chasing a redirect into an HTML login page.
+    location = /api/auth/authelia-keepalive {
+        auth_request /authz/auth-request;
+        error_page 401 = @sso_keepalive_expired;
+
+        proxy_pass http://auth_api;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection        "";
+    }
+
+    location @sso_keepalive_expired {
+        default_type application/json;
+        add_header Cache-Control "no-store" always;
+        return 401 '{"authelia":false}';
+    }
+
+    # NocoDB zero-prompt SSO bridge. Authelia forward-auth gates access;
+    # the bridge (127.0.0.1:5050) reads Remote-User/Remote-Email/Remote-Groups
+    # headers, signs the user into NocoDB, sets the xc-auth cookie, and
+    # redirects to ?next= (default /nocodb/). The portal's
+    # "Database" admin button links here.
+    location ^~ /api/nocodb-sso {
+        auth_request /authz/auth-request;
+        auth_request_set $target_url $scheme://$http_host$request_uri;
+        auth_request_set $user   $upstream_http_remote_user;
+        auth_request_set $email  $upstream_http_remote_email;
+        auth_request_set $groups $upstream_http_remote_groups;
+        # A dead Authelia session used to land here on $portal_bounce, which
+        # sends anyone holding a portal cookie to /member — the user clicked
+        # "Database", got silently dumped on the member landing page, and had
+        # no way to know a re-login was what they needed. Route to a surface
+        # that explains it and resumes the original destination instead.
+        #
+        # Pass a tool identifier, NOT $request_uri: this location's own query
+        # string ("?next=%2Fnocodb%2F&handoff=…") would nest unencoded, and
+        # nginx cannot percent-encode a variable, so `&handoff=` would surface
+        # as a sibling parameter of /sso-expired and corrupt both. This block
+        # only ever serves NocoDB, so the destination is a constant and the SPA
+        # rebuilds the handoff URL itself.
+        #
+        # 2026-09-03: the tool identifier stays — it is still what picks the
+        # right resume builder — but "resumes the original destination" was
+        # only ever true of the tool root. The user's actual `next=` (a
+        # specific base or table) died here. It now rides the plinth_sso_return
+        # cookie instead, which has no nesting problem, and /sso-expired
+        # prefers it over the hardcoded builder when it validates.
+        error_page 401 = @sso_capture_nocodb;
+
+        proxy_pass http://127.0.0.1:5050;
+        proxy_http_version 1.1;
+        proxy_set_header Host          $host;
+        proxy_set_header Remote-User   $user;
+        proxy_set_header Remote-Email  $email;
+        proxy_set_header Remote-Groups $groups;
+        proxy_set_header X-Real-IP     $remote_addr;
+        proxy_set_header Connection    "";
+    }
+
+    # --------------------------------------------------------
+    # NocoDB session <-> portal identity binding (2026-10-20).
+    #
+    # Every NocoDB data location below proxies with `xc-auth: $cookie_nc_xc_auth`
+    # and used to ask nothing else, so the cookie alone was the session. On a
+    # shared computer member B logging in after member A kept receiving A's
+    # NocoDB on any direct /nocodb/... bookmark, and A's cookie outlived A's
+    # portal logout for up to 24h. The bridge's GET /verify now asks Authelia
+    # who is signed in and compares an HMAC tag set at mint time (cookie
+    # plinth_nc_sub). No session cookie => 204 (guest, nothing to bind).
+    # Mismatch, or no Authelia session => 401 => @nocodb_rebridge.
+    location = /_nocodb_bind {
+        internal;
+        # blackbox_nocodb checks the sub_filter rewrite on the SPA shell over
+        # loopback (/etc/hosts) with a placeholder nc_xc_auth, which binding
+        # rightly rejects. The shell carries no member data and every data
+        # call stays bound; loopback cannot be presented from outside.
+        # The auth_request subrequest inherits only the server-level default
+        # (1m), not the 50m set on the consumer locations, so uploads over 1m
+        # got a 413 here that surfaced as a 500 (2026-11-17, Speaker Series
+        # attachments). The request body is never forwarded (see below), so
+        # there is nothing to limit.
+        client_max_body_size 0;
+        set $nocodb_bind_skip "";
+        if ($remote_addr = 127.0.0.1) { set $nocodb_bind_skip "L"; }
+        if ($request_uri ~ "^/nocodb/dashboard/(?:\?|$)") { set $nocodb_bind_skip "${nocodb_bind_skip}S"; }
+        if ($nocodb_bind_skip = "LS") { return 204; }
+        proxy_pass http://127.0.0.1:5050/verify;
+        proxy_http_version 1.1;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header Connection "";
+    }
+
+    # Page navigations are sent back through the SSO bridge, which re-mints for
+    # the CURRENT user (or bounces to the portal login if there is none).
+    # XHR/asset calls get a plain 401 instead of an HTML redirect.
+    location @nocodb_rebridge {
+        add_header Cache-Control "no-store" always;
+        if ($http_accept ~* "text/html") {
+            return 302 /api/nocodb-sso?next=$request_uri;
+        }
+        default_type application/json;
+        return 401 '{"msg":"NocoDB session does not match the signed-in portal user"}';
+    }
+
+    # --------------------------------------------------------
+    # NocoDB's own sign-in surfaces should bounce to the member portal
+    # instead of showing NocoDB's native login/forgot-password forms.
+    # NocoDB (2026-07-13 image) emits root-absolute paths, so its client
+    # router sends logged-out browsers to /signin (not /nocodb/signin) —
+    # both the root and prefixed forms are covered, plus the forgot-password
+    # screen NocoDB serves under /nocodb/. These ^~ prefixes outrank the
+    # broader ^~ /nocodb/ block below because they are longer/more specific.
+    location ^~ /signin {
+        return 302 $portal_bounce;
+    }
+    location ^~ /nocodb/signin {
+        return 302 $portal_bounce;
+    }
+    location ^~ /nocodb/forgot-password {
+        return 302 $portal_bounce;
+    }
+
+    # --------------------------------------------------------
+    # NOCODB BLOCKS
+    # --------------------------------------------------------
+    # Legacy dashboard URLs must land at NocoDB's prefixed root. In current
+    # NocoDB routing, /nocodb/dashboard is parsed as base_id="dashboard".
+    location = /dashboard {
+        return 301 /nocodb/;
+    }
+    location ^~ /dashboard/ {
+        return 301 /nocodb/;
+    }
+
+    # Canonical application landing; NocoDB then selects the current workspace
+    # and an actual base ID instead of treating a friendly word as the base ID.
+    location = /nocodb {
+        return 301 /nocodb/;
+    }
+
+    # PROXY: Handle everything under /nocodb/
+    # The ^~ symbol creates a "High Priority Prefix Match"
+    # NocoDB static assets - exempt from rate limiting (Nuxt prefetches 100+ chunks at once)
+    location ^~ /nocodb/dashboard/_nuxt/ {
+        proxy_pass http://nocodb_backend/dashboard/_nuxt/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Request-ID $request_id;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_hide_header Cache-Control;
+        add_header Cache-Control "public, max-age=604800, no-transform";
+    }
+
+    # NocoDB >= the 2026-07-13 image emits ROOT-ABSOLUTE asset URLs
+    # (buildAssetsDir "/_nuxt/", cdnURL "/") instead of the old relative
+    # "_nuxt/..." form, so browsers request /_nuxt/* at the domain root and
+    # got the portal's 404 -> white dashboard. The sub_filters below rewrite
+    # the URLs visible in the HTML, but runtime-constructed chunk URLs
+    # (dynamic imports, workers) can still hit the root — proxy those
+    # straight to the dashboard asset dir so they can never 404.
+    location ^~ /_nuxt/ {
+        proxy_pass http://nocodb_backend/dashboard/_nuxt/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Request-ID $request_id;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_hide_header Cache-Control;
+        add_header Cache-Control "public, max-age=604800, no-transform";
+    }
+
+    # NocoDB >= the 2026-07-13 image also emits ROOT-ABSOLUTE *API* URLs. The
+    # dashboard bootstraps by calling /api/v1/db/meta/nocodb/info (and follow-on
+    # /api/v1|v2/* calls) at the domain root instead of under /nocodb/. Those
+    # fell through to the portal's /api/ proxy, whose Express catch-all answers
+    # unknown routes with {"success":false,"message":"Route not found"} — the
+    # error users hit immediately after SSO. The portal owns no /api/v1|v2/*
+    # routes (see server.js), so these prefixes are unambiguously NocoDB's.
+    # Regex beats the portal's /api/ prefix location; proxy_pass carries no URI
+    # (required for regex) so the original path reaches the backend unchanged.
+    # Headers mirror the /nocodb/ block (xc-auth + forwarded prefix) so
+    # authenticated API calls behave identically to /nocodb/api/*.
+    location ~ ^/api/v[12]/ {
+        # Identity binding: the nc_xc_auth cookie is only honoured while it
+        # still belongs to the portal user Authelia says is signed in now.
+        auth_request /_nocodb_bind;
+        error_page 401 = @nocodb_rebridge;
+
+        client_max_body_size 50m;
+        limit_req zone=nocodb_rate_limit burst=50 nodelay;
+
+        proxy_pass http://nocodb_backend;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Request-ID $request_id;
+        proxy_set_header X-Forwarded-Prefix /nocodb;
+        proxy_set_header xc-auth $cookie_nc_xc_auth;
+
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+
+        proxy_read_timeout 600s;
+        proxy_connect_timeout 10s;
+        proxy_send_timeout 60s;
+    }
+
+    # NocoDB (2026-07-13 image) opens its realtime socket at the ROOT /socket.io/
+    # instead of under /nocodb/. Without this it hits the SPA catch-all (HTTP 200
+    # index.html), the WebSocket upgrade fails ("Unexpected response code: 200"),
+    # and the dashboard's collab/baseline connection errors out. The portal uses
+    # /api/websocket, never /socket.io, so this prefix is unambiguously NocoDB's.
+    location ^~ /socket.io/ {
+        # Identity binding: the nc_xc_auth cookie is only honoured while it
+        # still belongs to the portal user Authelia says is signed in now.
+        auth_request /_nocodb_bind;
+        error_page 401 = @nocodb_rebridge;
+
+        proxy_pass http://nocodb_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Request-ID $request_id;
+        proxy_set_header X-Forwarded-Prefix /nocodb;
+        proxy_set_header xc-auth $cookie_nc_xc_auth;
+        proxy_read_timeout 600s;
+    }
+
+    # Same root-absolute class again: the dashboard's job-listener polls
+    # POST /jobs/listen at the domain root instead of under /nocodb/, every 2s
+    # per open tab. It fell through to the SPA fallback, where nginx answers 405
+    # because you cannot POST to a static file — 33,335 of them in one 12h window
+    # from three admin tabs, which is what drove the ops digest's "40K errors".
+    # Node never saw them; the only costs were log volume, a distorted 4xx count,
+    # and job-progress toasts that never arrived. NC_PUBLIC_URL and
+    # NUXT_PUBLIC_NC_BACKEND_URL are both already set correctly — NocoDB ignores
+    # them for this call, so there is no env-side fix. The portal owns no /jobs
+    # route, so this prefix is unambiguously NocoDB's.
+    location ^~ /jobs/ {
+        # Identity binding: the nc_xc_auth cookie is only honoured while it
+        # still belongs to the portal user Authelia says is signed in now.
+        auth_request /_nocodb_bind;
+        error_page 401 = @nocodb_rebridge;
+
+        limit_req zone=nocodb_rate_limit burst=50 nodelay;
+
+        proxy_pass http://nocodb_backend;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Request-ID $request_id;
+        proxy_set_header X-Forwarded-Prefix /nocodb;
+        proxy_set_header xc-auth $cookie_nc_xc_auth;
+
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+
+        proxy_read_timeout 600s;
+        proxy_connect_timeout 10s;
+        proxy_send_timeout 60s;
+    }
+
+    # NocoDB (2026-07-13 image) serves attachment thumbnails and downloads at
+    # the ROOT: /dltemp/<token>/<exp>/thumbnails/... and /download/... . Without
+    # this they fall to the static build dir and 404. The portal and public
+    # site own neither prefix (the server code deliberately avoids dltemp URLs).
+    location ^~ /dltemp/ {
+        auth_request /_nocodb_bind;
+        error_page 401 = @nocodb_rebridge;
+
+        proxy_pass http://nocodb_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Request-ID $request_id;
+        proxy_set_header X-Forwarded-Prefix /nocodb;
+        proxy_set_header xc-auth $cookie_nc_xc_auth;
+        proxy_read_timeout 600s;
+        proxy_connect_timeout 10s;
+    }
+
+    location ^~ /download/ {
+        auth_request /_nocodb_bind;
+        error_page 401 = @nocodb_rebridge;
+
+        proxy_pass http://nocodb_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Request-ID $request_id;
+        proxy_set_header X-Forwarded-Prefix /nocodb;
+        proxy_set_header xc-auth $cookie_nc_xc_auth;
+        proxy_read_timeout 600s;
+        proxy_connect_timeout 10s;
+    }
+
+    # NocoDB's current Vue router canonicalizes the Default Workspace to a
+    # root-level path (/${NOCODB_WORKSPACE_ID}[/...]) even though the application booted at
+    # /nocodb/. Client-side navigation works, but a hard reload previously fell
+    # through to the Plinth SPA and produced its generic baseline error.
+    # Scope this to the configured workspace id only; never capture arbitrary
+    # root-level slugs that belong to the portal.
+    location ~ ^/${NOCODB_WORKSPACE_ID}(?:/|$) {
+        # Identity binding: the nc_xc_auth cookie is only honoured while it
+        # still belongs to the portal user Authelia says is signed in now.
+        auth_request /_nocodb_bind;
+        error_page 401 = @nocodb_rebridge;
+
+        client_max_body_size 50m;
+        limit_req zone=nocodb_rate_limit burst=50 nodelay;
+
+        if ($cookie_nc_xc_auth = "") {
+            return 302 /api/nocodb-sso?next=%2Fnocodb%2F;
+        }
+
+        # No URI suffix: preserve the root-level workspace/table path exactly.
+        proxy_pass http://nocodb_backend;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Request-ID $request_id;
+        proxy_set_header X-Forwarded-Prefix /nocodb;
+        proxy_set_header xc-auth $cookie_nc_xc_auth;
+
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_read_timeout 600s;
+        proxy_connect_timeout 10s;
+        proxy_send_timeout 60s;
+    }
+
+    location ^~ /nocodb/ {
+        # Identity binding: the nc_xc_auth cookie is only honoured while it
+        # still belongs to the portal user Authelia says is signed in now.
+        auth_request /_nocodb_bind;
+        error_page 401 = @nocodb_rebridge;
+
+        client_max_body_size 50m;
+
+        # Rate limit NocoDB API endpoints to prevent abuse
+        limit_req zone=nocodb_rate_limit burst=50 nodelay;
+
+        # Bridge-fallback: users with no fresh bridge cookie who land on the
+        # NocoDB dashboard (bookmarks, stale portal buttons) or the bare
+        # /nocodb/ root get routed back through /api/nocodb-sso to mint a
+        # fresh JWT silently, instead of falling through to NocoDB's own
+        # sign-in screen. API paths (/nocodb/api/*) are intentionally excluded.
+        set $sso_redirect "";
+        if ($cookie_nc_xc_auth = "") { set $sso_redirect "${sso_redirect}A"; }
+        if ($uri ~* ^/nocodb/(dashboard(/|$)|$)) { set $sso_redirect "${sso_redirect}B"; }
+        if ($sso_redirect = "AB") {
+            return 302 /api/nocodb-sso?next=$request_uri;
+        }
+
+        proxy_pass http://nocodb_backend/;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # Tells the app it is under /nocodb/
+        proxy_set_header X-Forwarded-Prefix /nocodb;
+        proxy_set_header xc-auth $cookie_nc_xc_auth;
+
+        # WebSocket support (conditional upgrade)
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+
+        proxy_buffering on;
+        proxy_buffer_size 8k;
+        proxy_buffers 8 16k;
+        proxy_busy_buffers_size 32k;
+        proxy_read_timeout 600s;
+        proxy_connect_timeout 10s;
+        proxy_send_timeout 60s;
+        # Rewrite NocoDB redirect headers to include /nocodb/ prefix
+        proxy_redirect / /nocodb/;
+
+        # Disable upstream compression so sub_filter can rewrite HTML
+        proxy_set_header Accept-Encoding "";
+
+        # Rewrite NocoDB relative _nuxt asset paths to absolute paths
+        sub_filter_once off;
+        # sub_filter applies to text/html by default
+        # Last-resort recovery for an SSO handoff that still lands on NocoDB's
+        # own /signin. The SPA client-routes there without a server round-trip,
+        # so nginx cannot observe it and the recovery has to run in the page.
+        #
+        # NOTE ON CAUSE (corrected 2026-08-29). This guard was written for a
+        # theorized "low-bandwidth bootstrap race" and its message told users to
+        # find a faster network. That theory was wrong. The only failure ever
+        # actually observed was a DEVICE CLOCK 10h30m fast: NocoDB's signedIn
+        # getter compares the token's exp against the browser's own clock with
+        # no tolerance, so every token we mint is born expired and the SPA
+        # bounces to /signin while the server answers 200 throughout. Retrying
+        # cannot fix that, which is why this guard never helped. That case is
+        # now caught up front in the bridge's htmlBody(), which asks the same
+        # question before handing off and explains instead of redirecting.
+        #
+        # The guard is kept because a genuine transient may still exist, but it
+        # no longer asserts a cause it cannot know. It acts only inside the
+        # bridge's five-minute per-tab handoff marker, retries twice, then shows
+        # a terminal message rather than looping. Successful workspace
+        # navigation clears all guard state, so a later deliberate logout is
+        # never intercepted. This only belongs on /nocodb/: every SSO handoff
+        # boots there and the injected script remains alive across Vue's
+        # root-level client-side route changes. The root workspace proxy does
+        # not serve SPA HTML on its own.
+        sub_filter '</head>' "<script>(function(){var a='plinth-nocodb-sso-handoff-at',c='plinth-nocodb-sso-recover-count',w=300000,m=2,t=null,r=false,q=true;function token(){try{var s=JSON.parse(localStorage.getItem('nocodb-gui-v2')||'{}');return !!(s&&s.token);}catch(e){return false;}}function stop(){q=false;if(t!==null)window.clearInterval(t);}function clear(){try{sessionStorage.removeItem(a);sessionStorage.removeItem(c);}catch(e){}}function fail(){if(document.getElementById('plinth-nocodb-sso-recovery'))return;var d=document.createElement('div');d.id='plinth-nocodb-sso-recovery';d.setAttribute('role','alert');d.style.cssText='position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:#0b0b0e;color:#eee;font:16px/1.5 sans-serif;text-align:center';d.textContent='We could not finish signing you in. The most common cause is the date and time on this device being set wrong -- check your clock settings, then click Database in the portal to try again.';(document.body||document.documentElement).appendChild(d);stop();}function check(){if(r)return;var now=Date.now(),at=Number(sessionStorage.getItem(a));if(location.pathname.indexOf('/${NOCODB_WORKSPACE_ID}')===0&&token()){clear();stop();return;}if(!Number.isFinite(at)||now-at<0||now-at>=w){clear();stop();return;}if(location.pathname!='/signin')return;var n=Number(sessionStorage.getItem(c)||'0');if(!Number.isFinite(n)||n<0)n=0;if(n>=m){fail();return;}r=true;sessionStorage.setItem(c,String(n+1));window.location.replace('/api/nocodb-sso?next=/nocodb/&recover=1');}try{check();if(q)t=window.setInterval(check,250);}catch(e){clear();stop();}})();</script></head>";
+        sub_filter 'cdnURL:"."' 'cdnURL:"/nocodb/dashboard"';
+        sub_filter 'href="_nuxt/' 'href="/nocodb/dashboard/_nuxt/';
+        sub_filter 'src="_nuxt/' 'src="/nocodb/dashboard/_nuxt/';
+        sub_filter 'href="./' 'href="/nocodb/';
+        sub_filter 'content="./' 'content="/nocodb/';
+        sub_filter 'crossorigin href="_nuxt/' 'crossorigin href="/nocodb/dashboard/_nuxt/';
+        sub_filter 'crossorigin src="_nuxt/' 'crossorigin src="/nocodb/dashboard/_nuxt/';
+        # 2026-07-13 image switched to root-absolute serialization:
+        # cdnURL:"/" + buildAssetsDir:"/_nuxt/" and href/src="/_nuxt/...".
+        sub_filter 'cdnURL:"/"' 'cdnURL:"/nocodb/dashboard/"';
+        sub_filter 'href="/_nuxt/' 'href="/nocodb/dashboard/_nuxt/';
+        sub_filter 'src="/_nuxt/' 'src="/nocodb/dashboard/_nuxt/';
+    }
+
+    # --------------------------------------------------------
+    # Nextcloud Talk standalone signaling API and WebSocket. TLS terminates at
+    # nginx; the pinned AIO Talk container only listens on localhost:8181.
+    # The exact-match /spreed location carries the WebSocket upgrade headers and
+    # wins over the ^~ prefix below, which serves the plain HTTP API.
+    location = /standalone-signaling/spreed {
+        proxy_pass http://nextcloud_talk_hpb/spreed;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade           $http_upgrade;
+        proxy_set_header Connection        "upgrade";
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 3600s;
+    }
+
+    location ^~ /standalone-signaling/ {
+        proxy_pass http://nextcloud_talk_hpb/;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 3600s;
+    }
+
+    # Second HPB on the signaling seedbox (docs/infra/nextcloud-talk/signaling/). Built, not yet
+    # wired into Talk's occ signaling config. TLS to the backend is pinned to a self-signed cert.
+    location = /standalone-signaling-wb/spreed {
+        access_log /var/log/nginx/talk-signaling.log talk_signaling;
+        error_log /var/log/nginx/talk-signaling-error.log info;
+        proxy_pass https://${TALK_SIGNALING_HOST}:38444/spreed;
+        proxy_ssl_verify on;
+        proxy_ssl_trusted_certificate /etc/nginx/plinth-talk-signaling.crt;
+        proxy_ssl_name plinth-talk-signaling;
+        proxy_ssl_server_name on;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade           $http_upgrade;
+        proxy_set_header Connection        "upgrade";
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 3600s;
+    }
+
+    location ^~ /standalone-signaling-wb/ {
+        proxy_pass https://${TALK_SIGNALING_HOST}:38444/;
+        proxy_ssl_verify on;
+        proxy_ssl_trusted_certificate /etc/nginx/plinth-talk-signaling.crt;
+        proxy_ssl_name plinth-talk-signaling;
+        proxy_ssl_server_name on;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 3600s;
+    }
+
+    # Talk recording server on signaling (docs/infra/nextcloud-talk/signaling/recording/). Nextcloud posts
+    # recording start/stop here; the recorder has no TLS, so socat on signaling terminates TLS with the
+    # pinned self-signed cert. Authenticated by the Talk-Recording-Checksum HMAC, not by this location.
+    location ^~ /talk-recording-wb/ {
+        proxy_pass https://${TALK_SIGNALING_HOST}:38446/;
+        proxy_ssl_verify on;
+        proxy_ssl_trusted_certificate /etc/nginx/plinth-talk-recording-signaling.crt;
+        proxy_ssl_name plinth-talk-recording-wb;
+        proxy_ssl_server_name on;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        client_max_body_size 1m;
+        proxy_read_timeout 300s;
+    }
+
+    # Film-screening backend on signaling (docs/infra/nextcloud-talk/signaling/screening/, Talk 0064). Only
+    # Nextcloud calls it, server to server; HMAC-authenticated, and restricted to this box on top of that.
+    location ^~ /screening-wb/ {
+        allow 127.0.0.1;
+        allow ::1;
+        allow 198.51.100.1;
+        deny all;
+
+        proxy_pass https://${TALK_SIGNALING_HOST}:38450/;
+        proxy_ssl_verify on;
+        proxy_ssl_trusted_certificate /etc/nginx/plinth-screening-signaling.crt;
+        proxy_ssl_name plinth-screening-wb;
+        proxy_ssl_server_name on;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        client_max_body_size 64k;
+        # The preview is streamed through Nextcloud with Range requests; nothing here is long-lived.
+        proxy_buffering off;
+        proxy_read_timeout 300s;
+    }
+
+    # --------------------------------------------------------
+    # --------------------------------------------------------
+    # Collabora static browser assets
+    location ^~ /browser/ {
+        proxy_pass http://collabora_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # WOPI discovery
+    location ^~ /hosting/discovery {
+        proxy_pass http://collabora_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+    }
+
+    # WOPI capabilities
+    location ^~ /hosting/capabilities {
+        proxy_pass http://collabora_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+    }
+
+    # Collabora WebSocket and API endpoints
+    location ~ ^/(cool|lool)/ {
+        proxy_pass http://collabora_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 36000s;
+    }
+
+    # --------------------------------------------------------
+    # --------------------------------------------------------
+    # Priority handling for Well-Known to prevent interference
+    location ^~ /.well-known {
+        location = /.well-known/carddav { return 301 /cloud/remote.php/dav/; }
+        location = /.well-known/caldav  { return 301 /cloud/remote.php/dav/; }
+        location /.well-known/acme-challenge { try_files $uri $uri/ =404; }
+        location /.well-known/pki-validation { try_files $uri $uri/ =404; }
+        return 301 /cloud/index.php$request_uri;
+    }
+
+    # A collective's landing page (/apps/collectives/<Slug>-<id>, no page
+    # segment) is superseded by its ProjectHub project home. Redirecting here
+    # instead of in projecthub-collectives-redirect.js saves the ~2s during
+    # which the wiki landing painted before the JS bounce. Only a bare GET is
+    # redirected: any query string (?ph=wiki is the escape hatch back to the
+    # wiki, ?fileId= etc.) passes through, and so does a reload after that
+    # escape: projecthub-collectives-redirect.js sets a ph_wiki_<id> session
+    # cookie, matched below by backreference against the captured id. The JS
+    # redirect stays as the fallback for in-app navigation. Server level, not a location, so that
+    # Nextcloud's own /cloud locations stay untouched; re-evaluating on the
+    # internal redirect to index.php gives the same answer, so it cannot loop.
+    # Remove this block together with the projecthub redirect_landing flag.
+    set $ph_landing "";
+    set $ph_wiki_check "";
+    if ($uri ~ "^/cloud/(?:index\.php/)?apps/collectives/[^/]+-(?<ph_cid>\d+)/?$") {
+        set $ph_landing "$request_method:$args";
+        set $ph_wiki_check "$ph_cid;$http_cookie";
+    }
+    if ($ph_wiki_check ~ "^(\d+);(?:.*[; ])?ph_wiki_\1=1(?:;|$)") {
+        set $ph_landing "";
+    }
+    if ($ph_landing = "GET:") {
+        return 302 /cloud/index.php/apps/projecthub/p/$ph_cid;
+    }
+
+    # Priority handling for Cloud
+    location ^~ /cloud {
+        root /usr/share/webapps;
+        # Uploads are chunked + resumable (Nextcloud DAV chunking); this caps a
+        # single *chunk*, not the file, so total size is effectively unbounded.
+        # Desktop client chunks reach ~1GB, which 512M rejected with 413.
+        client_max_body_size 2G;
+        client_body_timeout 600s;
+        fastcgi_buffers 32 16k;
+        gzip on;
+        gzip_vary on;
+        gzip_comp_level 4;
+        gzip_min_length 256;
+        gzip_proxied expired no-cache no-store private no_last_modified no_etag auth;
+        gzip_types application/atom+xml text/javascript application/javascript application/json application/ld+json application/manifest+json application/rss+xml application/vnd.geo+json application/vnd.ms-fontobject application/wasm application/x-font-ttf application/x-web-app-manifest+json application/xhtml+xml application/xml font/opentype image/bmp image/svg+xml image/x-icon text/cache-manifest text/css text/plain text/vcard text/vnd.rim.location.xloc text/vtt text/x-component text/x-cross-domain-policy;
+        client_body_buffer_size 512k;
+        fastcgi_hide_header X-Powered-By;
+        index index.php index.html /cloud/index.php$request_uri;
+
+        # Talk (spreed) calls need camera/mic/screen-share, which the global
+        # Permissions-Policy disables with an empty allowlist. nginx add_header
+        # inheritance is all-or-nothing per level, so the full global set is
+        # restated here with only the media features relaxed to (self).
+        add_header Strict-Transport-Security "max-age=63072000" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header X-XSS-Protection "1; mode=block" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header X-Permitted-Cross-Domain-Policies "none" always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        add_header Permissions-Policy "camera=(self), microphone=(self), display-capture=(self), speaker-selection=(self), geolocation=(), interest-cohort=()" always;
+
+        location = /cloud {
+            if ( $http_user_agent ~ ^DavClnt ) {
+                return 302 /cloud/remote.php/webdav/$is_args$args;
+            }
+        }
+
+        location ~ ^/cloud/(?:build|tests|config|lib|3rdparty|templates|data)(?:$|/) {
+            deny all;
+            return 404;
+        }
+
+        location ~ ^/cloud/(?:\.|autotest|occ|issue|indie|db_|console) {
+            deny all;
+            return 404;
+        }
+
+        # Nextcloud's "system" address book (every account with name + email). dav
+        # system_addressbook_exposed=false (2026-12-02) only drops it from each user's list; its
+        # ACL still grants {DAV:}read to every authenticated user, so it stayed readable at this
+        # path. Members get per-group "<Group> – Active members" books from ProjectHub instead.
+        # Server-side lookups (contacts menu, sharing) do not go through HTTP and are unaffected.
+        location ~* ^/cloud/remote\.php/(?:dav|carddav)/addressbooks/system(?:/|$) {
+            return 403;
+        }
+
+        location ~ \.php(?:$|/) {
+            rewrite ^/cloud/(?!index|remote|public|cron|core\/ajax\/update|status|ocs\/v[12]|updater\/.+|ocs-provider\/.+|.+\/richdocumentscode(_arm64)?\/proxy) /cloud/index.php$request_uri;
+            fastcgi_split_path_info ^(.+?\.php)(/.*)$;
+            set $path_info $fastcgi_path_info;
+            try_files $fastcgi_script_name =404;
+            include fastcgi_params;
+            fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+            fastcgi_param PATH_INFO $path_info;
+            fastcgi_param HTTPS on;
+            fastcgi_param modHeadersAvailable true;
+            fastcgi_param front_controller_active true;
+            fastcgi_pass php-legacy-nextcloud-handler;
+            fastcgi_intercept_errors on;
+            fastcgi_request_buffering off;
+            fastcgi_buffers 32 16k;
+            fastcgi_buffer_size 32k;
+            fastcgi_read_timeout 3600s;  # multi-GB chunk reassembly (MOVE) is slow
+            fastcgi_max_temp_file_size 2m;
+        }
+
+        location ~ \.(?:css|js|mjs|svg|gif|ico|jpg|png|webp|wasm|tflite|map|ogg|flac)$ {
+            try_files $uri /cloud/index.php$request_uri;
+            add_header Cache-Control $asset_cache_control;
+            add_header Referrer-Policy "no-referrer" always;
+            add_header X-Content-Type-Options "nosniff" always;
+            add_header X-Frame-Options "SAMEORIGIN" always;
+            add_header X-Permitted-Cross-Domain-Policies "none" always;
+            add_header X-Robots-Tag "noindex, nofollow" always;
+            add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()" always;
+            access_log off;
+        }
+
+        location ~ \.(otf|woff2?)$ {
+            try_files $uri /cloud/index.php$request_uri;
+            expires 7d;
+            access_log off;
+        }
+
+        location /cloud/remote {
+            return 301 /cloud/remote.php$request_uri;
+        }
+
+        location /cloud {
+            try_files $uri $uri/ /cloud/index.php$request_uri;
+        }
+    }
+
+    # --------------------------------------------------------
+    # --------------------------------------------------------
+    location ^~ /api/health {
+        allow 127.0.0.1;
+        allow ::1;
+        allow 198.51.100.0/24;
+        deny all;
+
+        proxy_pass http://auth_api;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Request-ID $request_id;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+    }
+
+
+    # Auth-sensitive endpoints: stricter rate limiting
+    location ~ ^/api/auth/(login|signup|forgot-password|reset-password|verify-email|first-time-login) {
+        limit_req zone=auth_rate_limit burst=3 nodelay;
+        limit_conn conn_limit_per_ip 10;
+
+        client_max_body_size 1m;
+
+        proxy_pass http://auth_api;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Request-ID $request_id;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+
+        proxy_buffering on;
+        proxy_buffer_size 8k;
+        proxy_buffers 4 8k;
+        proxy_read_timeout 30s;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 10s;
+    }
+
+    # Portal signup endpoints: moderate rate limiting
+    location ~ ^/api/portal/(signup|activate|direct-signup) {
+        limit_req zone=auth_rate_limit burst=2 nodelay;
+        limit_conn conn_limit_per_ip 5;
+
+        client_max_body_size 1m;
+
+        proxy_pass http://auth_api;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Request-ID $request_id;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+
+        proxy_buffering on;
+        proxy_buffer_size 8k;
+        proxy_buffers 4 8k;
+        proxy_read_timeout 30s;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 10s;
+    }
+
+    # Public, unauthenticated submissions that create accounts or send mail
+    # (added 2026-11-30). Before this they sat only under the 100r/s general
+    # zone, so a bot could fire /api/contact or /api/membership/submit at
+    # hundreds per second and each one sends email. Same zone as login/signup.
+    # Exact paths only: invitation validate/member-data are GETs the SPA calls
+    # in a burst on page load and stay under the general zone.
+    location ~ ^/api/(?:contact|membership/submit|portal/invitation/complete)/?$ {
+        limit_req zone=auth_rate_limit burst=5 nodelay;
+        limit_conn conn_limit_per_ip 5;
+
+        client_max_body_size 2m;
+
+        proxy_pass http://auth_api;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Request-ID $request_id;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+
+        proxy_buffering on;
+        proxy_buffer_size 8k;
+        proxy_buffers 4 8k;
+        proxy_read_timeout 30s;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 10s;
+    }
+
+    # Portal realtime dashboards use the Node websocket service at /ws.  Keep
+    # this distinct from NocoDB's root /socket.io/ connection above.  Without
+    # an explicit proxy location, the public SPA catch-all answers the upgrade
+    # request with index.html (HTTP 200), leaving the UI to silently poll.
+    location = /ws {
+        # A websocket is long-lived, so cap simultaneous sockets per client
+        # independently of the normal request limit rather than weakening it.
+        limit_conn conn_limit_per_ip 5;
+
+        proxy_pass http://auth_api;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Request-ID $request_id;
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 60s;
+        proxy_connect_timeout 5s;
+    }
+
+    # Internal service-to-service endpoints (ProjectHub -> portal, loopback only). The Nextcloud
+    # app calls Node directly on 127.0.0.1:5000; nothing public may reach /api/internal/.
+    location ^~ /api/internal/ {
+        return 404;
+    }
+
+    # Consolidate general API rules to Port 5000
+    location /api/ {
+        client_max_body_size 50m;
+
+        # General rate limiting for API
+        limit_req zone=general_rate_limit burst=30 nodelay;
+        limit_conn conn_limit_per_ip 20;
+
+        if ($request_method = 'OPTIONS') {
+            # Allow-list, not a reflection: see $cors_preflight_origin at the top.
+            add_header 'Access-Control-Allow-Origin' "$cors_preflight_origin" always;
+            add_header 'Vary' 'Origin' always;
+            add_header 'Access-Control-Allow-Methods' 'GET, POST, PUT, DELETE, PATCH, OPTIONS' always;
+            add_header 'Access-Control-Allow-Headers' 'Authorization,Content-Type,X-CSRF-Token,x-csrf-token,X-Requested-With,Accept,Origin,DNT,User-Agent,If-Modified-Since,Cache-Control,Range' always;
+            add_header 'Access-Control-Allow-Credentials' "$cors_preflight_credentials" always;
+            add_header 'Access-Control-Max-Age' 1728000 always;
+            add_header 'Content-Type' 'text/plain; charset=utf-8' always;
+            return 204;
+        }
+
+        proxy_pass http://auth_api;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Request-ID $request_id;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+
+        proxy_buffering on;
+        proxy_buffer_size 8k;
+        proxy_buffers 8 8k;
+        proxy_busy_buffers_size 16k;
+        proxy_read_timeout 60s;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 30s;
+    }
+
+    # FIXED: Serve /static/ files using root + try_files (no alias+rewrite conflict)
+    # Handles stale service worker requests for /static/js/bundle.js etc.
+    # --------------------------------------------------------
+    # Member-card uploads are NOT public (H-1). They are served only by the
+    # authenticated API route GET /api/member-cards/files/:filename.
+    location ^~ /uploads/member-cards/ {
+        return 404;
+    }
+
+    location ^~ /uploads/ {
+        # Public uploads only (avatars, blog images). This block hardens headers;
+        # it does not decide who may read a file. member-cards is denied above.
+
+        alias /var/www/${ORG_DOMAIN}/shared-assets/uploads/;
+
+        # add_header in a location replaces every server-level add_header, so
+        # the security set is restated here. Without it uploads were served with
+        # no nosniff, no HSTS and no CSP from the main origin.
+        add_header Cache-Control "public, max-age=604800, no-transform";
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Strict-Transport-Security "max-age=63072000" always;
+        add_header Content-Security-Policy $uploads_csp always;
+        add_header Content-Disposition $uploads_content_disposition always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+    }
+
+    # SHARED STATIC ASSETS (persistent across builds)
+    # --------------------------------------------------------
+    location ^~ /images/ {
+        alias /var/www/${ORG_DOMAIN}/shared-assets/images/;
+        add_header Cache-Control "public, max-age=31536000, no-transform";
+        add_header X-Content-Type-Options "nosniff" always;
+        access_log off;
+    }
+
+    # Static content assets (photos, PDFs) — try shared first, fall through to build
+    location ^~ /assets/ {
+        root /var/www/${ORG_DOMAIN}/shared-assets;
+        try_files $uri @build_assets;
+        add_header Cache-Control "public, max-age=31536000, no-transform";
+        add_header X-Content-Type-Options "nosniff" always;
+        access_log off;
+    }
+
+    # Fallback: Vite build output assets (hashed JS/CSS)
+    location @build_assets {
+        root /var/www/${ORG_DOMAIN}/current;
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, no-transform";
+        add_header X-Content-Type-Options "nosniff" always;
+        access_log off;
+    }
+
+    location ^~ /static/ {
+        root /var/www/${ORG_DOMAIN}/current;
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, no-transform";
+        add_header X-Content-Type-Options "nosniff" always;
+        access_log off;
+    }
+
+    # Retired service worker. The app no longer registers /sw.js (src/index.tsx
+    # only unregisters). This block must stay: clients that still hold the real
+    # worker from before June 2026 fetch /sw.js to update, and this stub then
+    # clears Cache Storage and unregisters itself without reloading any page.
+    location = /sw.js {
+        add_header Cache-Control "no-store, no-cache, must-revalidate, max-age=0";
+        add_header Content-Type "application/javascript";
+        return 200 "// Retired service worker: clear caches, then unregister. No client navigation.\nself.addEventListener('install', (e) => self.skipWaiting());\nself.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))).then(() => self.registration.unregister())));\n";
+    }
+
+    # Renamed routes. These mirror the client-side <Navigate> routes in src/App.tsx
+    # so the old URLs are real 301s for crawlers and bookmarks. Keep the targets in sync.
+    location = /4s-2026 {
+        return 301 /blogs-workshops-events#4s-2026;
+    }
+    location = /crafting-field {
+        return 301 /blogs-workshops-events;
+    }
+    location = /cereal-archive {
+        return 301 /resources;
+    }
+
+    # --------------------------------------------------------
+    # --------------------------------------------------------
+    # Stakeholder design previews — static files outside the build, reachable
+    # only via unguessable token paths (no links from the site, noindex'd).
+    location ^~ /previews/ {
+        root /var/www/${ORG_DOMAIN};
+        try_files $uri $uri/ =404;
+        add_header Cache-Control "no-store" always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        access_log off;
+    }
+
+    location = /robots.txt {
+        allow all;
+        log_not_found off;
+        access_log off;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+
+    # The agent policy is a static Vite asset. The generic /.well-known rule
+    # above redirects to Nextcloud, so this exact location must take priority.
+    location = /.well-known/agent-policy.json {
+        default_type application/json;
+        try_files $uri =404;
+    }
+
+    # These regex rules act as fallbacks for the Main Website Root
+    location ~* \.(jpg|jpeg|png|gif|ico|webp|svg)$ {
+        add_header Cache-Control "public, max-age=31536000, no-transform";
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+
+    # Vite build chunks. Every file here is content-hashed (chunkFileNames and
+    # entryFileNames in vite.config.js), so it can be cached forever. Use a
+    # single add_header and no `expires`: expires plus add_header emits two
+    # Cache-Control headers.
+    location ^~ /js/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+
+    location ~* \.(js|css)$ {
+        add_header Cache-Control "public, max-age=31536000, no-transform";
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+        add_header Strict-Transport-Security "max-age=63072000" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header X-XSS-Protection "1; mode=block" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header X-Permitted-Cross-Domain-Policies "none" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()" always;
+        add_header Cache-Control "no-store, no-cache, must-revalidate";
+        # CSP scoped to the SPA only. /cloud, /nocodb and /forum set their own
+        # headers and must not inherit this one.
+        # 'unsafe-inline' in script-src is required by the inline onload= on the
+        # Google Fonts <link> in index.html; removing that attribute would let us
+        # drop it. style-src needs it for MUI/emotion's injected <style> blocks.
+        # Enforcing. Verified against /, /login, /directory, /blog, /about with zero
+        # console violations before the flip.
+        add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' wss://${ORG_DOMAIN}; media-src 'self' blob: data: https:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com" always;
+    }
+
+    location ~ /\. {
+        deny all;
+    }
+}

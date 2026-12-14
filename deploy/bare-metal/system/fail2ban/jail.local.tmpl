@@ -1,0 +1,45 @@
+# fail2ban hardening profile for Plinth.
+# Render to /etc/fail2ban/jail.local (0640 root:root).
+# Template variables: F2B_BANTIME, F2B_FINDTIME, F2B_MAXRETRY, F2B_IGNOREIP.
+
+[DEFAULT]
+# Use the firewall backend already managing the host (ufw/nftables) if present.
+banaction = ufw
+banaction_allports = ufw
+backend = systemd
+bantime = ${F2B_BANTIME}
+findtime = ${F2B_FINDTIME}
+maxretry = ${F2B_MAXRETRY}
+ignoreip = 127.0.0.1/8 ::1 ${F2B_IGNOREIP}
+
+[sshd]
+enabled = true
+port = ssh
+filter = sshd
+maxretry = 5
+bantime = 1h
+
+[nginx-http-auth]
+enabled = true
+filter = nginx-http-auth
+port = http,https
+logpath = /var/log/nginx/error.log
+maxretry = 5
+bantime = 1h
+
+[nginx-botsearch]
+enabled = true
+filter = nginx-botsearch
+port = http,https
+logpath = /var/log/nginx/error.log
+maxretry = 3
+bantime = 1h
+
+[recidive]
+enabled = true
+filter = recidive
+logpath = /var/log/fail2ban.log
+banaction = ufw
+bantime = 1w
+findtime = 1d
+maxretry = 5

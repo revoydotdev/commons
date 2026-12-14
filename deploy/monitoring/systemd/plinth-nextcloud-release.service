@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# Install as /etc/systemd/system/plinth-nextcloud-release.service.
+# Configuration comes from /etc/plinth/plinth.env (ORG_DOMAIN, PLINTH_ROOT,
+# TEXTFILE_DIR).
+[Unit]
+Description=Plinth Nextcloud release-visibility probe (textfile metric)
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/plinth/plinth.env
+# User http, not root: checkupdates refuses to run as root, and http can write
+# the node_exporter textfile directory (group http, setgid).
+User=http
+Group=http
+ExecStart=/bin/bash ${PLINTH_ROOT}/deploy/monitoring/probes/check-nextcloud-release.sh
+PrivateTmp=true
+NoNewPrivileges=true

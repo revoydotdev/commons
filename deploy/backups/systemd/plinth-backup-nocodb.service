@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# Install as /etc/systemd/system/plinth-backup-nocodb.service.
+# Configuration is read by the script from /etc/plinth/backup.env.
+
+[Unit]
+Description=Plinth NocoDB database backup
+Documentation=file:/usr/local/lib/plinth/README.md
+Wants=postgresql.service
+After=postgresql.service
+StartLimitIntervalSec=3600
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+# Dump contains the application database.
+UMask=0077
+ExecStart=/usr/local/lib/plinth/backup-nocodb.sh
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=1h
+StandardOutput=journal
+StandardError=journal

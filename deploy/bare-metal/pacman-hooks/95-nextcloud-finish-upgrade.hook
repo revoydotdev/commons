@@ -1,0 +1,17 @@
+# Run the Nextcloud DB migration as part of the pacman transaction that
+# installs the new code. Without it the instance serves requests against an
+# old schema after an upgrade until someone runs occ by hand.
+#
+# The helper lives at a Plinth-owned path so the hook does not depend on a
+# distribution-managed filename. Parameterize the helper path and target user
+# at render/deploy time if the deployment uses a different layout.
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = nextcloud
+
+[Action]
+Description = Finishing Plinth Nextcloud upgrade: running database migration...
+When = PostTransaction
+Exec = /usr/local/lib/plinth/nextcloud-finish-upgrade.sh pacman-hook
+Depends = nextcloud

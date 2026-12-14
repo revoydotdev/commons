@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# Install as /etc/systemd/system/plinth-nllb.service.
+# Expects code in /opt/plinth-nllb (app.py + .venv + requirements.txt).
+# Optional overrides (NLLB_MODEL, NLLB_IDLE_TTL_SEC, NLLB_MAX_LENGTH) can be
+# placed in /etc/plinth/nllb.env (root-owned, 0600).
+
+[Unit]
+Description=Plinth NLLB-200 translation sidecar
+Documentation=file:/opt/plinth/plugins/nllb/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=plinth
+Group=plinth
+WorkingDirectory=/opt/plinth-nllb
+EnvironmentFile=-/etc/plinth/nllb.env
+ExecStart=/opt/plinth-nllb/.venv/bin/uvicorn app:app --host 127.0.0.1 --port 8084 --workers 1
+Restart=on-failure
+RestartSec=10
+MemoryMax=4G
+TasksMax=64
+
+# Model cache stays writable under ProtectSystem=strict.
+Environment=HF_HOME=/var/cache/plinth-nllb
+CacheDirectory=plinth-nllb
+CacheDirectoryMode=0750
+
+# Hardening
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictRealtime=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

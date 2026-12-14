@@ -1,0 +1,35 @@
+# Canonical Lemmy stack unit.
+#
+# Wraps `docker compose` rather than a bare `docker run` because the forum is
+# three coordinated containers, not one.
+#
+# NOTE: no `After=authelia.service`. Authelia gates the forum at the nginx layer,
+# so the dependency is tempting — but it creates an ordering cycle through
+# multi-user.target and systemd then silently disables the unit. Do not add it
+# back.
+
+[Unit]
+Description=Lemmy forum (lemmy + lemmy-ui + pict-rs)
+Wants=network-online.target
+After=network-online.target docker.service postgresql.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/etc/lemmy
+ExecStart=/usr/bin/docker compose up -d --remove-orphans
+
+# Reassert the privacy settings on every start. They are `local_site` DATABASE
+# columns, not config.hjson keys, so they do not survive a database rebuild and
+# cannot be version-controlled. Defaults mean private_instance=false, i.e.
+# every member post readable anonymously. A failure here fails the unit on
+# purpose.
+ExecStartPost=/usr/local/lib/lemmy/apply-site-settings.sh
+
+ExecStop=/usr/bin/docker compose down
+ExecReload=/usr/bin/docker compose restart
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target

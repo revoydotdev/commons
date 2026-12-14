@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# Install as /etc/systemd/system/plinth-project-create.path and enable it.
+# Watches the request spool; a new request starts the runner service.
+
+[Unit]
+Description=Watch the Plinth Nextcloud project-creation request spool
+
+[Path]
+DirectoryNotEmpty=/var/spool/plinth-project-create/requests
+Unit=plinth-project-create-runner.service
+
+[Install]
+WantedBy=multi-user.target

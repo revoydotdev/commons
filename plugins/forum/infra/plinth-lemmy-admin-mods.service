@@ -1,0 +1,19 @@
+# Lists every Lemmy site admin as a moderator of every local community.
+# Additive only. See sync-admin-mods.py for why.
+#
+# No `After=authelia.service` (ordering-cycle trap; see plinth-lemmy.service).
+
+[Unit]
+Description=Sync Lemmy site admins into every community's moderator list
+After=network-online.target plinth-lemmy.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/lemmy/sync-admin-mods.py
+# admin.env is 0600 root, so this runs as root, like apply-site-settings.sh.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+TimeoutStartSec=120

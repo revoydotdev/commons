@@ -1,0 +1,48 @@
+# Lemmy server config template. Rendered to /etc/lemmy/config.hjson
+# (0640, owned by uid 1000 so the container's lemmy user can read it).
+#
+# Secrets belong in /etc/lemmy/lemmy.env (0600), not here — the database URL and
+# pict-rs API key arrive as LEMMY_DATABASE_URL / PICTRS__SERVER__API_KEY. The
+# `setup` block is the exception: Lemmy only reads it from the config file, and
+# only on the very first boot.
+#
+# IMPORTANT — what is NOT configured here:
+#
+#   * federation / private_instance / registration_mode / enable_downvotes /
+#     default_theme are NOT config-file settings in 0.19.x. They are `local_site`
+#     database columns applied via `PUT /api/v3/site` (see apply-site-settings.sh).
+#     0.19.x's config schema has no `federation.enabled` key at all (its only
+#     federation key is `concurrent_sends_per_instance`).
+#
+#   * There is deliberately no `email` block. Under SSO nobody uses verification
+#     or password reset, so Lemmy needs no SMTP credentials.
+#
+# Template variables: FORUM_HOST, LEMMY_ADMIN_USER, LEMMY_ADMIN_PASSWORD,
+# LEMMY_ADMIN_EMAIL, ORG_NAME.
+
+{
+  hostname: "${FORUM_HOST}"
+
+  # Loopback only. Host networking means there is no docker port publishing to
+  # constrain this — binding 0.0.0.0 would put Lemmy on the LAN.
+  bind: "127.0.0.1"
+  port: 8536
+
+  # The public origin is HTTPS (nginx terminates TLS), which is what Lemmy uses
+  # to build absolute URLs.
+  tls_enabled: true
+
+  pictrs: {
+    url: "http://127.0.0.1:8537/"
+    # api_key arrives from the environment.
+    image_mode: "None"
+  }
+
+  setup: {
+    admin_username: "${LEMMY_ADMIN_USER}"
+    # 10-60 chars. Generate with: openssl rand -base64 30 | tr -d '/+=' | head -c 32
+    admin_password: "${LEMMY_ADMIN_PASSWORD}"
+    admin_email: "${LEMMY_ADMIN_EMAIL}"
+    site_name: "${ORG_NAME} Forum"
+  }
+}

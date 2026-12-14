@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# Install as /etc/systemd/system/plinth-image-optimize.service.
+#
+# Backstop for images that reach shared-assets without going through a deploy —
+# admin uploads, a manual `install`, anything dropped in by hand. The deploy runs
+# the same script, so on a normal day this finds nothing.
+#
+# Configuration comes from /etc/plinth/plinth.env (ORG_DOMAIN, PLINTH_ROOT,
+# TEXTFILE_DIR). Expects the companion script scripts/optimizeSharedImages.mjs
+# under PLINTH_ROOT.
+[Unit]
+Description=Downscale and re-encode oversized shared-asset images
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Runs as http, the owner of shared-assets and the server tree.
+User=http
+Group=http
+EnvironmentFile=/etc/plinth/plinth.env
+ExecStart=/bin/sh -c 'cd "${PLINTH_ROOT}" && exec /usr/bin/node scripts/optimizeSharedImages.mjs'
+# Hardening. ProtectSystem=full keeps /usr, /boot and /etc read-only while
+# leaving PLINTH_ROOT writable regardless of where it is configured.
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+Nice=10
+IOSchedulingClass=idle
+# Re-encoding is libvips work; keep it from crowding the portal or php-fpm.
+CPUQuota=50%
+MemoryMax=1024M

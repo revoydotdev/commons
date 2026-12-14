@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# Template: install as /etc/systemd/system/collabora.service after replacing
+# ${ORG_DOMAIN} with the Nextcloud host name. Pin the image tag after validating
+# the Collabora release against the Nextcloud version in use.
+
+[Unit]
+Description=Collabora Online Development Edition
+Documentation=file:/opt/plinth/plugins/nextcloud/office/README.md
+After=docker.service
+Requires=docker.service
+
+[Service]
+Restart=always
+ExecStartPre=-/usr/bin/docker stop collabora
+ExecStartPre=-/usr/bin/docker rm collabora
+ExecStart=/usr/bin/docker run --name collabora \
+  --network host \
+  -e "aliasgroup1=https://${ORG_DOMAIN}:443" \
+  -e "extra_params=--o:ssl.enable=false --o:ssl.termination=true --o:net.listen=loopback" \
+  --cap-add MKNOD \
+  collabora/code
+ExecStop=/usr/bin/docker stop collabora
+
+[Install]
+WantedBy=multi-user.target

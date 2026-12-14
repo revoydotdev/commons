@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# Install as /etc/systemd/system/plinth-live-transcription.service.
+# Expects patched ExApp files in /opt/plinth-live-transcription/{spreed_client.py,transcriber.py}
+# and secrets/environment in /etc/plinth/live-transcription.env (root-owned, 0600).
+
+[Unit]
+Description=Plinth Nextcloud live_transcription ExApp (Talk live captions; AppAPI manual install)
+Documentation=file:/opt/plinth/plugins/live-whisper/README.md
+After=docker.service network-online.target plinth-live-whisper-router.service
+Requires=docker.service
+Wants=plinth-live-whisper-router.service
+
+[Service]
+Type=simple
+# ExApp secrets (APP_SECRET, LT_INTERNAL_SECRET) and Vosk wiring live in the env file.
+ExecStartPre=-/usr/bin/docker rm -f plinth-live-transcription
+ExecStart=/usr/bin/docker run --rm --name plinth-live-transcription --network host \
+  --memory 3g --memory-swap 3g \
+  -v /opt/plinth-live-transcription/spreed_client.py:/ex_app/lib/spreed_client.py:ro \
+  -v /opt/plinth-live-transcription/transcriber.py:/ex_app/lib/transcriber.py:ro \
+  --env-file /etc/plinth/live-transcription.env \
+  -v /var/lib/plinth-live-transcription:/nc_app_live_transcription_data \
+  ghcr.io/nextcloud-releases/live_transcription:2.1.3
+ExecStop=/usr/bin/docker stop -t 20 plinth-live-transcription
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

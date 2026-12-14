@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# Lists every Lemmy site admin as a moderator of every local community.
+# Additive only. See scripts/sync-admin-mods.py for why.
+#
+# No `After=authelia.service` (ordering-cycle trap; see lemmy.service).
+#
+# Install as /etc/systemd/system/plinth-lemmy-admin-mods.service.
+# Configuration comes from /etc/plinth/plinth.env (ORG_DOMAIN, PLINTH_ROOT,
+# TEXTFILE_DIR).
+[Unit]
+Description=Sync Lemmy site admins into every community's moderator list
+After=network-online.target lemmy.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/plinth/plinth.env
+ExecStart=/usr/bin/python3 ${PLINTH_ROOT}/scripts/sync-admin-mods.py
+# The admin credential env file is 0600 root, so this runs as root, like
+# apply-site-settings.sh.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+TimeoutStartSec=120

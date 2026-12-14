@@ -1,0 +1,96 @@
+auth.arc.seal = "'rsa-${ORG_DOMAIN}'"
+auth.dkim.sign.0000.if = "listener != 'smtp'"
+auth.dkim.sign.0000.then = "['rsa-${ORG_DOMAIN}', 'ed25519-${ORG_DOMAIN}']"
+auth.dkim.sign.0001.else = false
+authentication.fallback-admin.secret = "${STALWART_ADMIN_SECRET}"
+authentication.fallback-admin.user = "admin"
+certificate.letsencrypt.cert = "%{file:/etc/letsencrypt/live/${ORG_DOMAIN}/fullchain.pem}%"
+certificate.letsencrypt.private-key = "${STALWART_TLS_PRIVATE_KEY}"
+directory.internal.store = "rocksdb"
+directory.internal.type = "internal"
+server.hostname = "${MAIL_HOST}"
+server.listener.https.bind.0000 = "127.0.0.1:8443"
+server.listener.https.protocol = "http"
+server.listener.imap.bind.0000 = "[::]:143"
+server.listener.imap.protocol = "imap"
+server.listener.imaptls.bind.0000 = "[::]:993"
+server.listener.imaptls.protocol = "imap"
+server.listener.imaptls.tls.implicit = true
+server.listener.lmtp.bind.0000 = "127.0.0.1:24"
+server.listener.lmtp.protocol = "lmtp"
+server.listener.nextcloud.bind.0000 = "127.0.0.1:25"
+server.listener.nextcloud.protocol = "smtp"
+server.listener.sieve.bind.0000 = "[::]:4190"
+server.listener.sieve.protocol = "managesieve"
+server.listener.submission.bind.0000 = "[::]:587"
+server.listener.submission.protocol = "smtp"
+server.listener.submissions.bind.0000 = "[::]:465"
+server.listener.submissions.protocol = "smtp"
+server.listener.submissions.tls.implicit = true
+server.tls.certificate = "letsencrypt"
+session.auth.allow-plain-text = false
+session.auth.directory.0000.if = "listener != 'lmtp' && listener != 'nextcloud'"
+session.auth.directory.0000.then = "'internal'"
+session.auth.directory.0001.else = false
+session.auth.errors.total = 3
+session.auth.errors.wait = "5s"
+session.auth.mechanisms.0000.if = "listener != 'lmtp' && listener != 'nextcloud' && is_tls"
+session.auth.mechanisms.0000.then = "[plain, login]"
+session.auth.mechanisms.0001.else = false
+session.auth.must-match-sender = true
+session.auth.require.0000.if = "listener != 'lmtp' && listener != 'nextcloud'"
+session.auth.require.0000.then = true
+session.auth.require.0001.else = false
+session.rcpt.relay.0000.if = "listener == 'nextcloud'"
+session.rcpt.relay.0000.then = true
+session.rcpt.relay.0001.if = "!is_empty(authenticated_as)"
+session.rcpt.relay.0001.then = true
+session.rcpt.relay.0002.else = false
+sieve.trusted.scripts.forwarding.contents = '''require ["copy", "redirect", "envelope"];
+# Add deployment-specific forwarding destinations here. Keep personal
+# addresses out of git; substitute them from deployment configuration.
+if envelope :is "to" "support@${ORG_DOMAIN}" {
+  redirect :copy "${SUPPORT_FORWARD_ADDRESS}";
+}
+if envelope :is "to" "members@${ORG_DOMAIN}" {
+  redirect :copy "${MEMBERS_FORWARD_ADDRESS}";
+}
+'''
+sieve.trusted.scripts.forwarding.enable = true
+signature.ed25519-${ORG_DOMAIN}.algorithm = "ed25519-sha256"
+signature.ed25519-${ORG_DOMAIN}.canonicalization = "relaxed/relaxed"
+signature.ed25519-${ORG_DOMAIN}.domain = "${ORG_DOMAIN}"
+signature.ed25519-${ORG_DOMAIN}.expire = "7d"
+signature.ed25519-${ORG_DOMAIN}.headers.0000 = "From"
+signature.ed25519-${ORG_DOMAIN}.headers.0001 = "To"
+signature.ed25519-${ORG_DOMAIN}.headers.0002 = "Date"
+signature.ed25519-${ORG_DOMAIN}.headers.0003 = "Subject"
+signature.ed25519-${ORG_DOMAIN}.headers.0004 = "Message-ID"
+signature.ed25519-${ORG_DOMAIN}.private-key = "${STALWART_DKIM_ED25519_PRIVATE_KEY}"
+signature.ed25519-${ORG_DOMAIN}.report = false
+signature.ed25519-${ORG_DOMAIN}.selector = "mail-ed"
+signature.rsa-${ORG_DOMAIN}.algorithm = "rsa-sha256"
+signature.rsa-${ORG_DOMAIN}.canonicalization = "relaxed/relaxed"
+signature.rsa-${ORG_DOMAIN}.domain = "${ORG_DOMAIN}"
+signature.rsa-${ORG_DOMAIN}.expire = "7d"
+signature.rsa-${ORG_DOMAIN}.headers.0000 = "From"
+signature.rsa-${ORG_DOMAIN}.headers.0001 = "To"
+signature.rsa-${ORG_DOMAIN}.headers.0002 = "Date"
+signature.rsa-${ORG_DOMAIN}.headers.0003 = "Subject"
+signature.rsa-${ORG_DOMAIN}.headers.0004 = "Message-ID"
+signature.rsa-${ORG_DOMAIN}.private-key = "${STALWART_DKIM_RSA_PRIVATE_KEY}"
+signature.rsa-${ORG_DOMAIN}.report = true
+signature.rsa-${ORG_DOMAIN}.selector = "mail"
+signature.rsa-${ORG_DOMAIN}.set-body-length = false
+storage.blob = "rocksdb"
+storage.data = "rocksdb"
+storage.directory = "internal"
+storage.fts = "rocksdb"
+storage.lookup = "rocksdb"
+store.rocksdb.compression = "lz4"
+store.rocksdb.path = "%{env:STALWART_PATH}%/data"
+store.rocksdb.type = "rocksdb"
+tracer.stdout.ansi = false
+tracer.stdout.enable = true
+tracer.stdout.level = "info"
+tracer.stdout.type = "stdout"

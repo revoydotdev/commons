@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# Alertmanager routing template for Plinth.
+# Render with:
+#   ALERT_WEBHOOK_URL=http://127.0.0.1:5055/alerts \
+#   ALERT_EMAIL=oncall@example.org \
+#     envsubst '${ALERT_WEBHOOK_URL} ${ALERT_EMAIL}' \
+#     < deploy/monitoring/alertmanager/alertmanager.yml.tmpl \
+#     > /etc/alertmanager/alertmanager.yml
+#
+# Only ${ALERT_WEBHOOK_URL} and ${ALERT_EMAIL} are substituted. Adjust the
+# SMTP relay and sender below to match your mail infrastructure.
+
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: default-email
+  group_by:
+    - alertname
+    - service
+    - instance
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    # Critical alerts are delivered to the remediation webhook receiver in
+    # addition to email. The webhook listener binds loopback only.
+    - matchers:
+        - 'severity="critical"'
+      receiver: remediation-webhook
+      continue: true
+      group_wait: 0s
+      group_interval: 1m
+      repeat_interval: 1h
+
+receivers:
+  - name: default-email
+    email_configs:
+      - to: '${ALERT_EMAIL}'
+        send_resolved: true
+        from: 'alertmanager@example.org'
+        smarthost: 'smtp.example.org:587'
+        require_tls: true
+
+  - name: remediation-webhook
+    webhook_configs:
+      - url: '${ALERT_WEBHOOK_URL}'
+        send_resolved: false
+        max_alerts: 0
+
+inhibit_rules: []

@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# Install as /etc/systemd/system/plinth-talk-calls.service.
+# Configuration comes from /etc/plinth/plinth.env (ORG_DOMAIN, PLINTH_ROOT,
+# TEXTFILE_DIR, plus optional NEXTCLOUD_DB / NEXTCLOUD_DB_USER).
+[Unit]
+Description=Plinth Talk active-calls probe (textfile metric; drives transcription warm-up)
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/plinth/plinth.env
+ExecStart=/bin/bash ${PLINTH_ROOT}/deploy/monitoring/probes/check-talk-calls.sh

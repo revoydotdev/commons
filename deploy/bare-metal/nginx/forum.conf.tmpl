@@ -1,0 +1,217 @@
+# ${FORUM_HOST} — members-only Lemmy instance.
+#
+# THE WHOLE VHOST SITS BEHIND auth_request, not just the SSO entry path. That is
+# the actual security perimeter: it is what makes it safe that stable Lemmy's
+# only account-creation endpoint is the *public* POST /api/v3/user/register.
+# Lemmy's own `private_instance: true` is defence in depth behind this, not the
+# primary control.
+#
+# NOTE on the redirect placement in the :80 block: the HTTPS redirect lives
+# inside `location /`, NOT at server level. A server-level `return` runs in the
+# rewrite phase, which precedes location matching, so it short-circuits every
+# location in the block — including the ACME one. The apex vhost has that exact
+# bug: its /.well-known/acme-challenge/ location is unreachable dead code, and
+# HTTP-01 validation only succeeds there because Let's Encrypt follows the 301
+# to HTTPS. Do not "simplify" this block by hoisting the return.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name ${FORUM_HOST};
+
+    location /.well-known/acme-challenge/ {
+        root /srv/http/certbot-challenges;
+        try_files $uri =404;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+
+    server_name ${FORUM_HOST};
+
+    ssl_certificate /etc/letsencrypt/live/${FORUM_HOST}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${FORUM_HOST}/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+    server_tokens off;
+
+    # pict-rs accepts image uploads; nginx's 1m default would reject ordinary
+    # phone photos before they ever reach it.
+    client_max_body_size 20M;
+
+    # Internal forward-auth endpoint. Mirrors the apex vhost's block verbatim.
+    location = /authz/auth-request {
+        internal;
+        proxy_pass http://127.0.0.1:9091/api/authz/auth-request;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Original-Method $request_method;
+        proxy_set_header X-Original-URL    $scheme://$http_host$request_uri;
+        proxy_set_header X-Forwarded-Method $request_method;
+        proxy_set_header X-Forwarded-Proto  $scheme;
+        proxy_set_header X-Forwarded-Host   $http_host;
+        proxy_set_header X-Forwarded-URI    $request_uri;
+        proxy_set_header X-Forwarded-For    $proxy_add_x_forwarded_for;
+        proxy_set_header Content-Length "";
+        proxy_set_header Connection "";
+        proxy_pass_request_body off;
+        send_timeout 5m;
+        proxy_read_timeout 240;
+        proxy_send_timeout 240;
+        proxy_connect_timeout 240;
+    }
+
+    # A member who is signed in but lacks cap-lemmy gets 403 from Authelia (not
+    # 401), which would otherwise surface as nginx's bare "403 Forbidden".
+    error_page 403 /_forum_no_access.html;
+    location = /_forum_no_access.html {
+        internal;
+        default_type text/html;
+        return 403 '<!doctype html><meta charset="utf-8"><title>Forum access required</title><style>body{font-family:"Avenir","Avenir Next","Segoe UI",Roboto,Arial,sans-serif;max-width:34rem;margin:15vh auto;padding:0 1.5rem;color:#000}a{color:#8A2BE2}</style><h1>Forum access required</h1><p>Your Plinth membership does not currently include forum access.</p><p>If you think that is a mistake, contact an administrator.</p><p><a href="https://${ORG_DOMAIN}/member">Back to the member portal</a></p>';
+    }
+
+    # Capture-and-bounce for a dead Authelia session, mirroring the apex
+    # vhost's block of the same name.
+    #
+    # This replaced `error_page 401 =302 …/auth?rd=$target_url` on 2026-09-03.
+    # That form looked like it preserved the destination and did not: for the
+    # common `/thread` → `/plinth-sso?next=/thread` → 401 chain, $target_url
+    # already carries its own query string, which nested raw into rd= because
+    # nginx has no way to percent-encode a variable. Authelia read rd as
+    # ending at the first `?`, dropped the orphaned next=, and returned the
+    # member to a bare /plinth-sso — where safeNext() defaults to "/". Every
+    # forum deep link (post permalink, community, RSS URL) therefore resolved
+    # to the front page after re-auth. A cookie has no nesting problem.
+    #
+    # Domain is the apex, not this host, so the portal SPA can read it.
+    location @sso_capture {
+        add_header Set-Cookie "plinth_sso_return=$scheme://$http_host$request_uri; Domain=.${ORG_DOMAIN}; Path=/; Max-Age=600; Secure; SameSite=Lax" always;
+        return 302 https://${ORG_DOMAIN}/login?resume=sso;
+    }
+
+    # SSO entry point. The member portal's Forum tile links here. Signs the
+    # member in to Lemmy (creating the account on first visit) and redirects.
+    location = /plinth-sso {
+        auth_request /authz/auth-request;
+        auth_request_set $user   $upstream_http_remote_user;
+        auth_request_set $email  $upstream_http_remote_email;
+        auth_request_set $groups $upstream_http_remote_groups;
+        error_page 401 = @sso_capture;
+
+        proxy_pass http://127.0.0.1:5051;
+        proxy_http_version 1.1;
+        proxy_set_header Host          $host;
+        proxy_set_header Remote-User   $user;
+        proxy_set_header Remote-Email  $email;
+        proxy_set_header Remote-Groups $groups;
+        proxy_set_header X-Real-IP     $remote_addr;
+        proxy_set_header Connection    "";
+    }
+
+    # Identity binding (2026-10-20). Replaces the bare Authelia auth_request on
+    # the two locations that carry the Lemmy session (`/` and the API).
+    #
+    # The `jwt` cookie used to be forwarded to lemmy-ui whenever it was merely
+    # non-empty, so on a shared computer member B inherited member A's forum
+    # session at the forum root: Authelia said "B", Lemmy said "A", and nothing
+    # compared them. The bridge's GET /verify now asks Authelia (same cookie,
+    # same rules as /authz/auth-request, including the 403 for members without
+    # cap-lemmy) AND requires the plinth_forum_sub tag set at mint time to match
+    # the Authelia user. 204 allow, 401 mismatch / dead session, 403 no cap.
+    location = /_forum_bind {
+        internal;
+        proxy_pass http://127.0.0.1:5051/verify;
+        proxy_http_version 1.1;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Host              $host;
+        proxy_set_header X-Original-Method $request_method;
+        proxy_set_header X-Original-URL    $scheme://$http_host$request_uri;
+        proxy_set_header X-Forwarded-URI   $request_uri;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header Connection "";
+    }
+
+    # A mismatched or dead session sends a page navigation back through
+    # /plinth-sso, which is itself gated by Authelia, so it either re-mints the
+    # jwt for the CURRENT member or lands on the portal login. It cannot loop.
+    location @forum_rebridge {
+        add_header Cache-Control "no-store" always;
+        return 302 https://$host/plinth-sso?next=$request_uri;
+    }
+
+    # API calls get a plain 401 (lemmy-ui treats it as logged out) rather than
+    # an HTML redirect it cannot follow.
+    location @forum_api_denied {
+        if ($http_accept ~* "text/html") {
+            return 302 https://$host/plinth-sso?next=$request_uri;
+        }
+        default_type application/json;
+        add_header Cache-Control "no-store" always;
+        return 401 '{"error":"not_logged_in"}';
+    }
+
+    # Lemmy's backend paths. Split out because lemmy-ui does not serve them.
+    # /feeds is included deliberately: an un-gated /feeds/all.xml would hand the
+    # entire forum to anonymous readers, and RSS is the easiest path to forget.
+    location ~ ^/(api|pictrs|feeds|nodeinfo|version|sitemap\.xml) {
+        auth_request /_forum_bind;
+        error_page 401 = @forum_api_denied;
+
+        proxy_pass http://127.0.0.1:8536;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection        "";
+    }
+
+    # Everything else is the UI.
+    location / {
+        auth_request /_forum_bind;
+        error_page 401 = @forum_rebridge;
+
+        # Mint a Lemmy session transparently when the browser has none. The
+        # bridge issues `jwt` as a session cookie (Lemmy's JWTs have no exp
+        # claim and cannot be revoked, so they must not persist), which means a
+        # member arriving in a new browser session has a valid Authelia session
+        # but no Lemmy one — without this bounce they would land on Lemmy's own
+        # logged-out page instead of their forum.
+        #
+        # Cannot loop: /plinth-sso is an exact-match location handled above, and
+        # it always responds with a Set-Cookie + redirect.
+        #
+        # PHASE ORDERING — read before touching this. `if`/`return` execute in
+        # nginx's REWRITE phase, which runs BEFORE the ACCESS phase where
+        # auth_request lives. So for a cookie-less request this return fires and
+        # auth_request above never runs. That is safe here for one reason only:
+        # the redirect target /plinth-sso is itself auth_request-gated, so an
+        # anonymous caller receives a redirect and never any forum content
+        # (verified: / → /plinth-sso → Authelia portal).
+        #
+        # It is NOT safe to point this at any un-gated location, and it is not
+        # safe to assume auth_request protects this block. The apex vhost has
+        # the same trap in its ACME handling, where it silently disabled the
+        # challenge location for years.
+        if ($cookie_jwt = "") {
+            return 302 https://$host/plinth-sso?next=$request_uri;
+        }
+
+        proxy_pass http://127.0.0.1:1236;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection        "";
+    }
+}

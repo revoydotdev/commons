@@ -1,0 +1,77 @@
+# Lemmy forum stack. Rendered to /etc/lemmy/docker-compose.yml and supervised by
+# plinth-lemmy.service (see plinth-lemmy.service in this directory).
+#
+# Two deliberate departures from upstream's reference compose:
+#
+#   1. NO bundled `postgres` service. Lemmy uses the host cluster (PostgreSQL
+#      the major version the upstream image expects), consistent with the other
+#      Plinth apps, so it lands in the existing backups and postgres_exporter.
+#
+#   2. NO internal `proxy` (nginx) service. Its only job upstream is splitting
+#      ActivityPub `Accept:` header traffic from UI traffic. Federation is off
+#      here, so there is no AP traffic to split and the host nginx routes
+#      directly to lemmy / lemmy-ui.
+#
+# network_mode: host is required, not stylistic: postgres listens on 127.0.0.1
+# only, so a bridged container cannot reach it via the docker gateway. Because
+# host networking bypasses docker's port publishing, EVERY service must bind
+# loopback explicitly — there is no `ports:` mapping to constrain them.
+#
+# Template variables: FORUM_HOST, LEMMY_VERSION (for example 0.19.20),
+# LEMMY_UI_IMAGE (for example plinth-lemmy-ui:0.19.20-1).
+
+name: plinth-lemmy
+
+services:
+  lemmy:
+    image: dessalines/lemmy:${LEMMY_VERSION}
+    network_mode: host
+    restart: always
+    env_file: /etc/lemmy/lemmy.env
+    volumes:
+      - /etc/lemmy/config.hjson:/config/config.hjson:ro
+    environment:
+      RUST_LOG: "warn,lemmy_server=info"
+    depends_on:
+      - pictrs
+
+  lemmy-ui:
+    # Patched build (ui/navbar.patch); build + load with ui/build.sh --install.
+    image: ${LEMMY_UI_IMAGE}
+    network_mode: host
+    restart: always
+    environment:
+      # Binds loopback explicitly; with host networking the default 0.0.0.0
+      # would expose the UI on the LAN.
+      LEMMY_UI_HOST: "127.0.0.1:1236"
+      LEMMY_UI_LEMMY_INTERNAL_HOST: "127.0.0.1:8536"
+      LEMMY_UI_LEMMY_EXTERNAL_HOST: "${FORUM_HOST}"
+      LEMMY_UI_HTTPS: "true"
+      LEMMY_UI_EXTRA_THEMES_FOLDER: "/extra_themes"
+    volumes:
+      - /var/lib/lemmy/extra_themes:/extra_themes:ro
+    # Upstream's image HEALTHCHECK probes localhost:1234, the default port. We
+    # bind 1236 (LEMMY_UI_HOST above), so the inherited probe always failed and
+    # the container showed "unhealthy" while serving fine. The healthcheck
+    # below probes the port actually in use.
+    healthcheck:
+      test: ["CMD-SHELL", "curl -ILfSs http://127.0.0.1:1236/ > /dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      start_period: 10s
+      retries: 2
+    depends_on:
+      - lemmy
+
+  pictrs:
+    image: asonix/pictrs:0.5.24
+    network_mode: host
+    restart: always
+    # pict-rs defaults to 8080, which another Plinth app may already bind under
+    # host networking. Move it to 8537 so the stack cannot collide.
+    environment:
+      PICTRS__SERVER__ADDRESS: "127.0.0.1:8537"
+      PICTRS__MEDIA__VIDEO__ENABLE: "false"
+    user: "991:991"
+    volumes:
+      - /var/lib/lemmy/pictrs:/mnt

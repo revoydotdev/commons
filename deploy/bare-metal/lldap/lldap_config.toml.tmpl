@@ -1,0 +1,43 @@
+# lldap configuration template for Plinth.
+# Render to /etc/lldap/lldap_config.toml (0640 root:root). Secrets come from
+# deployment configuration; never commit rendered values.
+# Template variables: LLDAP_BASE_DN, LLDAP_HOST, LLDAP_DATABASE_URL,
+# LLDAP_JWT_SECRET, MAIL_HOST, LLDAP_SMTP_USER, LLDAP_SMTP_PASSWORD,
+# LLDAP_SMTP_FROM, ORG_NAME.
+
+[ldap]
+  host = "127.0.0.1"
+  port = 3890
+  base_dn = "${LLDAP_BASE_DN}"
+  # Plain LDAP is loopback-only. TLS is terminated by the reverse proxy or a
+  # local ldaps listener if enabled.
+  ldaps_options = { enabled = false }
+
+[http]
+  host = "127.0.0.1"
+  port = 17170
+  # Public URL of the lldap web UI; keep it behind the SSO perimeter.
+  url = "https://${LLDAP_HOST}"
+
+[database]
+  url = "${LLDAP_DATABASE_URL}"
+  max_conn = 5
+
+[jwt]
+  secret = "${LLDAP_JWT_SECRET}"
+  algorithm = "HS256"
+  token_duration = "12h"
+
+[smtp]
+  mount = "tls"
+  server = "${MAIL_HOST}"
+  port = 465
+  user = "${LLDAP_SMTP_USER}"
+  password = "${LLDAP_SMTP_PASSWORD}"
+  from = "${LLDAP_SMTP_FROM}"
+  from_display_name = "${ORG_NAME}"
+
+[extra]
+  # Keep group names stable: capabilities such as cap-lemmy and cap-nextcloud
+  # are granted to lldap groups and consumed by Authelia and SSO bridges.
+  force_update_check = false

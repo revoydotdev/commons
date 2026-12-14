@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# Drives plinth-status-poller.service every 30 seconds.
+#
+# Install as /etc/systemd/system/plinth-status-poller.timer.
+#   sudo systemctl enable --now plinth-status-poller.timer
+#
+# NO RandomizedDelaySec here, unlike plinth-collective-parity.timer and the
+# other slow probes. Those are jittered to avoid thundering-herd on a 6h
+# cadence; this one wants a tight, predictable beat because
+# status_current.updated_at is the staleness signal the page uses to decide
+# whether to trust the dots. Jitter would blur the line between "poller is
+# slow" and "poller is dead".
+
+[Unit]
+Description=Run the Plinth status poller every 30s
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=30s
+AccuracySec=1s
+Unit=plinth-status-poller.service
+
+[Install]
+WantedBy=timers.target
