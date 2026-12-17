@@ -23,11 +23,16 @@ a file explicitly states otherwise.
   (`OFL-1.1`). Its license text and asset provenance are recorded in
   [`ASSETS.md`](ASSETS.md). The font is not sold separately and remains under
   its own license.
-- **NocoDB**, **Nextcloud**, **Stalwart**, **Lemmy**, **Authelia**, and
+- **NocoDB**, **Nextcloud**, **Stalwart**, **Lemmy**, **Moodle**, **Authelia**, and
   **lldap** are independent upstream projects. Plinth integrates with them
   through plugins and SSO bridges; Plinth does not bundle or relicense those
   products. Their names and marks belong to their respective owners, and
   references to them do not imply endorsement.
+- **Moodle** is an independent upstream project (GPL-3.0-or-later). The
+  learning plugin builds a Moodle image from the pinned upstream release at
+  deploy time and does not bundle Moodle source. Its theme,
+  `plugins/learning/infra/theme/plinth/`, is a child of Moodle's Boost theme
+  and is distributed under GPL-3.0-or-later, not AGPL-3.0-or-later.
 - Any other third-party dependency, font, icon, or binary must be recorded in
   [`ASSETS.md`](ASSETS.md) or the dependency's own license/notice metadata.
 
