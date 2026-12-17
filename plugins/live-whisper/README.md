@@ -14,27 +14,45 @@ Talk call -> HPB -> live_transcription ExApp (container, 127.0.0.1:23000)
                          | one websocket per speaker, Vosk protocol
                          v
              plinth-live-whisper-router (127.0.0.1:2700)
-                | tunnel up                         | upstream unavailable
+                | first reachable upstream          | none reachable
                 v                                   v
-       WHISPER_TUNNEL_URL (GPU ASR server)   hosted fallback (sentences only)
+   WHISPER_UPSTREAMS / compute pool          empty captions (default), or hosted
+   (owned GPUs, reached outbound-only)       fallback if LW_ALLOW_HOSTED_FALLBACK=1
 ```
 
-The router (`LW_MODE=router`, `app.py`) forwards each speaker stream to the
-websocket URL in `WHISPER_TUNNEL_URL`. When that upstream is unreachable it
-falls back to a hosted transcription API: OpenRouter when `OPENROUTER_API_KEY`
-is set, or MiniMax when `MINIMAX_API_KEY` is set. Fallback output is one
-finished sentence per reply with no live partials.
+The router (`LW_MODE=router`, `app.py`) forwards each speaker stream to the first reachable
+Vosk-protocol upstream. Upstreams come from two places, tried in this order:
 
-`app.py` also has a `LW_MODE=gpu` mode backed by `faster-whisper` on a local
-CUDA GPU. Run that mode on a separate host and expose it through a reverse SSH
-tunnel as `WHISPER_TUNNEL_URL` (default `ws://127.0.0.1:2702`), or point
-`WHISPER_TUNNEL_URL` at any other Vosk-protocol ASR server.
+1. **Compute pool** (optional). With `WHISPER_POOL_URL` and `LW_POOL_GROUP` set, the router asks the pool
+   (`plugins/compute`, `POST /lookup`) which registered nodes can serve `ai-captions` right now. The pool
+   returns them ranked (warm model, least loaded, preferred owner) and says whether the group's grant
+   allows hosted fallback.
+2. **Static list.** `WHISPER_UPSTREAMS`, a comma- or space-separated list of `ws://` / `wss://` URLs in
+   priority order. `WHISPER_TUNNEL_URL` still works as a one-entry list when `WHISPER_UPSTREAMS` is unset.
+
+A static upstream that fails is skipped for `LW_UPSTREAM_COOLDOWN_SEC` (20) so a dead first entry does not
+cost a connect timeout on every attempt. A stream that has moved off an upstream re-dials every
+`LW_GPU_RETRY_SEC` and moves back when one answers. A stream on a pool node reports how long it ran to
+the pool (`/report-stream`) so the ledger can count it; the report holds a node id and a duration, never
+audio, text or a member.
+
+Hosted fallback (OpenRouter, or MiniMax when `MINIMAX_API_KEY` is set) is **off** unless
+`LW_ALLOW_HOSTED_FALLBACK=1`. When the pool answers, a group whose policy is `owned-only` also forbids it.
+With no upstream and no permitted hosted engine, the stream gets empty captions and `/healthz` counts it
+under `no_capacity` and `last_refusal`. Hosted output is one finished sentence per reply, no partials.
+
+`app.py` also has a `LW_MODE=gpu` mode backed by `faster-whisper` on a local CUDA GPU. Run it on a
+machine that belongs to a member or the organisation and make it reachable without opening an inbound
+port on that machine (a reverse SSH tunnel it starts, or a mesh VPN address). Register that machine with
+the pool using `plugins/compute/node-agent`, or list its address in `WHISPER_UPSTREAMS`.
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
 | `app.py` | Vosk-protocol websocket server; `gpu` and `router` modes. |
+| `upstreams.py` | Upstream list parsing, cool-downs, pool lookup parsing and the hosted-fallback decision. Standard library only. |
+| `test_upstreams.py` | `python3 -m unittest` in this directory; no GPU or network. |
 | `requirements.txt` | Router Python dependencies. |
 | `.env.example` | Router configuration template. |
 | `plinth-live-whisper-router.service` | Hardened systemd unit for the router. |
@@ -46,13 +64,13 @@ tunnel as `WHISPER_TUNNEL_URL` (default `ws://127.0.0.1:2702`), or point
 
 ```bash
 sudo install -d -m 0755 /opt/plinth-live-whisper
-sudo cp app.py requirements.txt /opt/plinth-live-whisper/
+sudo cp app.py upstreams.py requirements.txt /opt/plinth-live-whisper/
 sudo python3 -m venv /opt/plinth-live-whisper/.venv
 sudo /opt/plinth-live-whisper/.venv/bin/pip install -r /opt/plinth-live-whisper/requirements.txt
 
 sudo install -d -m 0750 -o root -g root /etc/plinth
 sudo install -m 0600 -o root -g root .env.example /etc/plinth/live-whisper.env
-# Edit /etc/plinth/live-whisper.env: set WHISPER_TUNNEL_URL and OPENROUTER_API_KEY.
+# Edit /etc/plinth/live-whisper.env: set WHISPER_UPSTREAMS (or WHISPER_POOL_URL and LW_POOL_GROUP).
 
 sudo install -m 0644 plinth-live-whisper-router.service /etc/systemd/system/
 sudo systemctl daemon-reload
@@ -62,8 +80,15 @@ curl -s http://127.0.0.1:2700/healthz
 
 Key variables:
 
-- `WHISPER_TUNNEL_URL` — upstream Vosk-protocol websocket (`ws://127.0.0.1:2702` by default).
-- `OPENROUTER_API_KEY` — hosted fallback key; leave as `CHANGE_ME` until configured.
+- `WHISPER_UPSTREAMS` — ordered, comma- or space-separated Vosk-protocol websocket URLs.
+- `WHISPER_TUNNEL_URL` — single upstream, kept for older configs; ignored when `WHISPER_UPSTREAMS` is set.
+  If neither is set and no pool is configured, `ws://127.0.0.1:2702` is used as before.
+- `WHISPER_POOL_URL`, `LW_POOL_GROUP`, `LW_POOL_TOKEN`, `LW_POOL_CAPABILITY` (`ai-captions`),
+  `LW_POOL_MODEL` — pool lookup. `LW_POOL_GROUP` is the group whose AI grant the router runs under; one
+  router instance serves one group, because the Vosk protocol carries no room or group.
+- `LW_ALLOW_HOSTED_FALLBACK` — `1` to let the router send audio to a hosted API when no owned upstream
+  is reachable. Default off.
+- `OPENROUTER_API_KEY` — hosted fallback key, used only when hosted fallback is allowed.
 - `MINIMAX_API_KEY` — optional; when set it replaces OpenRouter as the hosted fallback.
 - `LW_CALLS_FILE` — optional Prometheus textfile gauge named `plinth_talk_active_calls`
   used to warm the GPU while a Talk call is active.
@@ -138,7 +163,23 @@ Talk live captions are then enabled per call from the call's bottom bar
 ("Enable live transcription"). Users may need to toggle captions off and on
 after an ExApp restart.
 
+## Upgrade notes
+
+**Hosted fallback is now off by default (behaviour change).** Earlier versions sent caption audio to
+OpenRouter or MiniMax whenever the GPU upstream was down and an API key was present. The router now does
+that only with `LW_ALLOW_HOSTED_FALLBACK=1`. If you upgrade without setting it, captions stop (empty
+text, no error to the call) whenever no owned upstream is reachable; `/healthz` shows `no_capacity`
+rising and `hosted_fallback_allowed: false`. To keep the old behaviour, set
+`LW_ALLOW_HOSTED_FALLBACK=1` and accept that audio then leaves your hardware. Third parties that receive
+it are declared as `externalServices` (`defaultEnabled: false`) by `plugins/compute`.
+
+Also new: copy `upstreams.py` next to `app.py` (the install step above does). `WHISPER_TUNNEL_URL` needs
+no change.
+
 ## Hosted fallback notes
+
+These apply only when `LW_ALLOW_HOSTED_FALLBACK=1`.
+
 
 - OpenRouter requests use `https://openrouter.ai/api/v1/audio/transcriptions`
   with model `openai/whisper-1` unless `LW_OPENROUTER_MODEL` overrides it.
