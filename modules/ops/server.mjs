@@ -4,8 +4,9 @@
  */
 
 import { aggregateHealth, normalizeHealthStatus } from '../../packages/core/src/health.mjs';
+import { summarizeSovereignty, renderSovereigntyMetrics } from '../../packages/core/src/sovereignty.mjs';
 
-export function createOpsModule({ jobs, commands, plugins = [], identity } = {}) {
+export function createOpsModule({ jobs, commands, plugins = [], identity, sovereignty } = {}) {
   const pluginList = Array.isArray(plugins) ? plugins : Object.values(plugins || {});
   let lastDriftTotal = 0;
   let lastDriftByPlugin = new Map();
@@ -83,6 +84,17 @@ export function createOpsModule({ jobs, commands, plugins = [], identity } = {})
     };
   }
 
+  // `sovereignty` is a function returning a sovereignty report. A failing
+  // builder reports nothing rather than a made-up value.
+  function sovereigntyReport() {
+    if (typeof sovereignty !== 'function') return null;
+    try {
+      return sovereignty();
+    } catch {
+      return null;
+    }
+  }
+
   async function metricsPrometheus() {
     const h = await health();
     const jobStats = jobs && typeof jobs.stats === 'function' ? jobs.stats() : { deadLetterCount: 0, pendingCount: 0, completedCount: 0 };
@@ -107,7 +119,10 @@ export function createOpsModule({ jobs, commands, plugins = [], identity } = {})
       lines.push(`plinth_plugin_drift_items{plugin="${pid}"} ${count}`);
     }
 
-    return `${lines.join('\n')}\n`;
+    let text = `${lines.join('\n')}\n`;
+    const report = sovereigntyReport();
+    if (report) text += renderSovereigntyMetrics(report);
+    return text;
   }
 
   async function summary() {
@@ -120,6 +135,7 @@ export function createOpsModule({ jobs, commands, plugins = [], identity } = {})
       auditCount,
       plugins: pluginList.map((p) => p.id),
       totalDrift: lastDriftTotal,
+      ...(sovereigntyReport() ? { sovereignty: summarizeSovereignty(sovereigntyReport()) } : {}),
     };
   }
 

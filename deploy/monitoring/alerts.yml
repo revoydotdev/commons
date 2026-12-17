@@ -78,3 +78,55 @@ groups:
             plinth-worker service, its environment file and queue
             connectivity. See docs/RUNBOOKS.md#dead-letter-jobs.
           runbook_url: "docs/RUNBOOKS.md#dead-letter-jobs"
+
+  - name: plinth-sovereignty
+    interval: 1m
+    rules:
+      - alert: PlinthSovereigntyHostedShareHigh
+        # 0.5 is the default report threshold; keep in step with the
+        # hostedThreshold passed to buildSovereigntyReport.
+        expr: plinth_sovereignty_hosted_share > 0.5
+        for: 1h
+        labels:
+          severity: warning
+          component: sovereignty
+          service: plinth-api
+        annotations:
+          summary: "Third-party hardware serves most of Plinth's inference"
+          description: >-
+            More than half of the inference in the report window ran on
+            third-party (hosted) hardware. Owned compute is probably offline
+            or a hosted fallback is being used where the grant should be
+            owned-only. See docs/runbooks/sovereignty-report.md.
+          runbook_url: "docs/runbooks/sovereignty-report.md"
+
+      - alert: PlinthSovereigntyReportUnknown
+        expr: plinth_sovereignty_status{status="unknown"} == 1
+        for: 6h
+        labels:
+          severity: warning
+          component: sovereignty
+          service: plinth-api
+        annotations:
+          summary: "Sovereignty report has been unknown for six hours"
+          description: >-
+            The report cannot say where inference runs: no usage in the
+            window, hardware of unknown ownership, or providers without a
+            sovereignty declaration. Unknown is not sovereign, and this is
+            not an all-clear. See docs/runbooks/sovereignty-report.md.
+          runbook_url: "docs/runbooks/sovereignty-report.md"
+
+      - alert: PlinthSovereigntyMetricsAbsent
+        expr: absent(plinth_sovereignty_status)
+        for: 15m
+        labels:
+          severity: warning
+          component: sovereignty
+          service: plinth-api
+        annotations:
+          summary: "Sovereignty metrics are missing"
+          description: >-
+            The API is not exporting plinth_sovereignty_* series. The report
+            builder is failing or the API build predates it. Absence is not
+            a healthy zero. See docs/runbooks/sovereignty-report.md.
+          runbook_url: "docs/runbooks/sovereignty-report.md"

@@ -29,3 +29,19 @@ export { createLldapAutheliaAdapter } from './lldap-adapter.mjs';
 
 export { validatePluginManifest, PROVIDER_KINDS, RUNS_ON } from './manifest.mjs';
 export { createCapabilityRegistry } from './registry.mjs';
+
+export {
+  HARDWARE_OWNERS,
+  validateUsageEvent,
+  createUsageLedger,
+  buildSovereigntyReport,
+  summarizeSovereignty,
+  renderSovereigntyMetrics,
+} from './sovereignty.mjs';
+
+export {
+  AI_CAPABILITIES,
+  HARDWARE_POLICIES,
+  evaluateAiGrant,
+  createAiGovernance,
+} from './ai-governance.mjs';

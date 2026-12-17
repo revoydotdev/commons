@@ -36,6 +36,7 @@ License: AGPL-3.0-or-later, copyright SL Revoy / Plinth contributors.
 - [MembershipSubmissionsBacklogAging](./membership-submissions-backlog.md)
 - [NocoDBDashboardAssetsBroken / NocoDBAssetCheckStale](./nocodb-dashboard-assets-broken.md)
 - [CollectiveGroupParityBroken / CollectiveParityCheckStale](./collective-parity.md)
+- [PlinthSovereigntyHostedShareHigh / PlinthSovereigntyReportUnknown / PlinthSovereigntyMetricsAbsent](./sovereignty-report.md)
 
 ## Infrastructure alerts
 

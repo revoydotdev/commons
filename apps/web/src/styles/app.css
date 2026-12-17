@@ -54,3 +54,67 @@ body {
   background: var(--ph-badge-unknown-bg);
   color: var(--ph-badge-unknown-ink);
 }
+
+/* Sovereignty page: unknown uses the neutral "unknown" badge tokens with a
+   hatch so it can never be read as owned (grey is not green). */
+.ph-share-row {
+  display: grid;
+  gap: var(--ph-space-2, 0.5rem);
+  padding: var(--ph-space-3, 0.75rem) 0;
+}
+
+.ph-share-bar {
+  display: flex;
+  height: 0.9rem;
+  border: 1px solid var(--ph-border-subtle);
+  border-radius: var(--ph-radius-sm, 0.25rem);
+  overflow: hidden;
+  background: var(--ph-surface-card);
+}
+
+.ph-share-seg--member { background: var(--ph-accent); }
+.ph-share-seg--organisation { background: var(--ph-accent-hover); }
+.ph-share-seg--third-party { background: var(--ph-badge-degraded-border); }
+.ph-share-seg--unknown {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--ph-badge-unknown-bg),
+    var(--ph-badge-unknown-bg) 4px,
+    var(--ph-badge-unknown-border) 4px,
+    var(--ph-badge-unknown-border) 6px
+  );
+}
+
+.ph-share-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ph-space-4, 1rem);
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--ph-space-3, 0.75rem);
+}
+
+.ph-share-swatch {
+  display: inline-block;
+  width: 0.9rem;
+  height: 0.9rem;
+  margin-right: 0.4rem;
+  vertical-align: -0.1rem;
+  border: 1px solid var(--ph-border-subtle);
+}
+
+.ph-badge--ok,
+.ph-badge--degraded,
+.ph-badge--down,
+.ph-badge--unknown {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid;
+  border-radius: var(--ph-radius-sm, 0.25rem);
+  font-size: 0.85rem;
+}
+
+.ph-badge--ok { background: var(--ph-badge-ok-bg); color: var(--ph-badge-ok-ink); border-color: var(--ph-badge-ok-border); }
+.ph-badge--degraded { background: var(--ph-badge-degraded-bg); color: var(--ph-badge-degraded-ink); border-color: var(--ph-badge-degraded-border); }
+.ph-badge--down { background: var(--ph-badge-down-bg); color: var(--ph-badge-down-ink); border-color: var(--ph-badge-down-border); }
+.ph-badge--unknown { background: var(--ph-badge-unknown-bg); color: var(--ph-badge-unknown-ink); border-color: var(--ph-badge-unknown-border); border-style: dashed; }
