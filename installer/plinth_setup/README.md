@@ -58,7 +58,7 @@ Checked with `pacman -Si` (never `-Sy`) on 2026-12-17.
 | Session store | pacman `valkey` | `redis` is not in the official repos; Valkey speaks the same protocol. |
 | lldap | container `lldap/lldap:v0.6.4` | Not in the official repos. |
 | Authelia | container `authelia/authelia:4.38.19` | Not in the official repos. |
-| NocoDB | container `nocodb/nocodb:0.301.5` | Not in the official repos. |
+| NocoDB | container `nocodb/nocodb:2026.10.2` | Not in the official repos. Pinned to the release the reference deployment runs (2026-12). Releases before 2026.08.2 and from it on differ in how the SPA resolves its workspace under a sub-path; the SSO bridge handles both. |
 | Nextcloud | container `nextcloud:34.0.7-apache` | Arch ships 35; the plugin supports 33-34. |
 | Mail (Stalwart) | container `stalwartlabs/stalwart:v0.15.5` | Arch ships 1.x; the repo's config template targets 0.15. |
 | Forum | containers `dessalines/lemmy:0.19.22`, `dessalines/lemmy-ui:0.19.22`, `asonix/pictrs:0.5.24` | Not in the official repos. pict-rs tag taken from the repo template, not registry-checked. |

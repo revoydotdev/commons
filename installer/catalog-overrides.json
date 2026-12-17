@@ -273,7 +273,7 @@
         {
           "name": "nocodb",
           "image": "nocodb/nocodb",
-          "pin": "0.301.5",
+          "pin": "2026.10.2",
           "envFile": "/etc/plinth/nocodb.env",
           "volumes": [
             "/var/lib/plinth/nocodb:/usr/app/data"

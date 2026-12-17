@@ -89,7 +89,7 @@ services:
       - ../../nextcloud/projecthub:/var/www/html/custom_apps/projecthub:ro
 
   nocodb:
-    image: nocodb/nocodb:latest
+    image: nocodb/nocodb:2026.10.2
     restart: unless-stopped
     depends_on:
       postgres-init:

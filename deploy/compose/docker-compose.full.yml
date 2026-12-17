@@ -164,7 +164,7 @@ services:
       - plinth
 
   nocodb:
-    image: nocodb/nocodb:latest
+    image: nocodb/nocodb:2026.10.2
     restart: unless-stopped
     depends_on:
       postgres:

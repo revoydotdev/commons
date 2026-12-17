@@ -8,7 +8,7 @@ A local reference deployment of Plinth's supporting services:
 | `lldap` | `lldap/lldap:stable` | Lightweight LDAP directory for org users and groups | 3890, 17170 |
 | `authelia` | `authelia/authelia:4.38` | SSO portal in front of Nextcloud | 9091 |
 | `nextcloud` | `nextcloud:34-apache` | Nextcloud with ProjectHub mounted from `nextcloud/projecthub` | 8080 |
-| `nocodb` | `nocodb/nocodb:latest` | No-code database UI for project data | 8081 |
+| `nocodb` | `nocodb/nocodb:2026.10.2` | No-code database UI for project data | 8081 |
 
 Everything binds to `127.0.0.1`. This stack is a development and reference
 scaffold, not a production hardening guide.

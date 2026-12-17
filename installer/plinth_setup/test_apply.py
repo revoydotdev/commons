@@ -150,7 +150,7 @@ class ApplyAllTests(unittest.TestCase):
         A.apply_plan(plan, ex, source=ROOT)
         ran = [c["argv"] for c in ex.commands]
         self.assertTrue(any(a[:4] == ["pacman", "-S", "--needed", "--noconfirm"] and "postgresql" in a for a in ran))
-        self.assertTrue(any(a[:2] == ["docker", "pull"] and a[2] == "nocodb/nocodb:0.301.5" for a in ran))
+        self.assertTrue(any(a[:2] == ["docker", "pull"] and a[2] == "nocodb/nocodb:2026.10.2" for a in ran))
         self.assertTrue(any("initdb" in a for a in ran))
         self.assertTrue(any(a[:3] == ["systemctl", "enable", "--now"] and a[3] == "plinth-nocodb.service" for a in ran))
         self.assertTrue(any("/app/lldap_set_password" in a for a in ran))
@@ -223,7 +223,7 @@ class DryRunTests(unittest.TestCase):
         A.apply_plan(plan, ex, source=ROOT)
         text = "\n".join(lines)
         self.assertIn("+ pacman -S --needed --noconfirm", text)
-        self.assertIn("+ docker pull nocodb/nocodb:0.301.5", text)
+        self.assertIn("+ docker pull nocodb/nocodb:2026.10.2", text)
         self.assertIn("+ write /etc/plinth/secrets.json", text)
         self.assertNotIn("BEGIN " + "PRIVATE KEY", text)
 
