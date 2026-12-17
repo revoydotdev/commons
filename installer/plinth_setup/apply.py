@@ -7,6 +7,7 @@ import json
 import os
 import re
 import secrets as pysecrets
+import shlex
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional
 
@@ -214,7 +215,7 @@ def _release_run(ctx: Ctx) -> None:
     if not ctx.ex.exists(RELEASE_DIR + "/apps/api/src/server.mjs"):
         src = ctx.source
         ctx.run("release", ["sh", "-c",
-                            f"mkdir -p {RELEASE_DIR} && tar -C {src} --exclude=.git --exclude=node_modules --exclude=installer -cf - . | tar -C {RELEASE_DIR} -xf -"])
+                            f"mkdir -p {shlex.quote(RELEASE_DIR)} && tar -C {shlex.quote(str(src))} --exclude=.git --exclude=node_modules --exclude=installer -cf - . | tar -C {shlex.quote(RELEASE_DIR)} -xf -"])
     ctx.run("release", ["npm", "ci", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund"], cwd=RELEASE_DIR)
 
 
