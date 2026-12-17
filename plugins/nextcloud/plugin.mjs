@@ -610,6 +610,8 @@ function invokeProbe(cfg, ctx) {
 const PROVIDES = Object.freeze([
   Object.freeze({ interface: 'files/v1', kind: 'upstream-adapter' }),
   Object.freeze({ interface: 'projects/v1', kind: 'upstream-adapter' }),
+  Object.freeze({ interface: 'calendar/v1', kind: 'upstream-adapter' }),
+  Object.freeze({ interface: 'chat/v1', kind: 'upstream-adapter' }),
 ]);
 
 const SOVEREIGNTY = Object.freeze({
