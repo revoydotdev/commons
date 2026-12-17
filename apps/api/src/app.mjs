@@ -20,6 +20,8 @@ import { createMembershipModule } from '../../../modules/membership/server.mjs';
 import { createDirectoryModule } from '../../../modules/directory/server.mjs';
 import { createCmsModule } from '../../../modules/cms/server.mjs';
 import { createOpsModule } from '../../../modules/ops/server.mjs';
+import { createUsageLedger, buildSovereigntyReport } from '../../../packages/core/src/sovereignty.mjs';
+import { createSovereigntyRoutes } from './routes-sovereignty.mjs';
 
 import { createNocodbPlugin } from '../../../plugins/nocodb/plugin.mjs';
 import { createNextcloudPlugin } from '../../../plugins/nextcloud/plugin.mjs';
@@ -302,6 +304,9 @@ export function createPlinthApp({
   plugins,
   jobs: injectedJobs,
   commands: injectedCommands,
+  usageLedger: injectedLedger,
+  manifests: injectedManifests,
+  sovereignty: sovereigntyOptions = {},
 } = {}) {
   const resolvedConfig = normalizeConfig(config);
   const identityAdapter = identity ?? createInMemoryIdentityAdapter();
@@ -324,11 +329,24 @@ export function createPlinthApp({
     identity: identityAdapter,
   });
   const cms = createCmsModule({ commands });
+  const usageLedger = injectedLedger ?? createUsageLedger();
+  function sovereigntyReport() {
+    const manifests = injectedManifests
+      ?? pluginList.map((p) => ({
+        id: p.id,
+        contractVersion: p.contractVersion,
+        provides: p.provides,
+        sovereignty: p.sovereignty,
+      }));
+    return buildSovereigntyReport({ manifests, usage: usageLedger, ...sovereigntyOptions });
+  }
+  const sovereigntyRoutes = createSovereigntyRoutes({ getReport: sovereigntyReport });
   const ops = createOpsModule({
     jobs,
     commands,
     plugins: pluginList,
     identity: identityAdapter,
+    sovereignty: sovereigntyReport,
   });
 
   const contexts = new Map();
@@ -455,6 +473,8 @@ export function createPlinthApp({
       const report = await collectHealth();
       return sendJson(res, report.status === 'ok' ? 200 : 503, report);
     }
+
+    if (await sovereigntyRoutes(req, res, pathname)) return;
 
     if (pathname === '/api/metrics') {
       if (method !== 'GET') return methodNotAllowed(res, ['GET']);
@@ -629,6 +649,7 @@ export function createPlinthApp({
     directory,
     cms,
     ops,
+    usageLedger,
     modules: { membership, directory, cms, ops },
     policy: resolvedConfig.policy,
   };
