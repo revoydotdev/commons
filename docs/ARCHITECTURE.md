@@ -178,8 +178,13 @@ maps `capabilityProviders: { 'tables/v1': 'tables-native' }`, core rejects two
 providers for one interface, and a missing provider is reported as `unknown`
 health, never `ok` (ADR-002).
 
-Status: contract v2 and the registry are in progress. Today's shipped plugins
-are `upstream-adapter` providers on contract v1.
+Status: contract v2, the registry and the native tables provider are built and
+wired into `apps/api` (the registry is built from the enabled plugins and
+`capabilityProviders`, feeds `/api/healthz` and the sovereignty report), with
+tests; none of this has run in production. The API also accepts
+`capabilityProviders` in the org config, validated at startup. A provider named
+there that is not enabled, or a second provider for one interface with no choice
+made, stops startup instead of being guessed.
 
 ## AI inference and the compute pool
 
@@ -212,7 +217,27 @@ Talk call -> live_transcription ExApp -> router (on the hub)
   default `owned-only`); see [`GOVERNANCE.md`](../GOVERNANCE.md).
 
 Status: GPU-node-plus-hosted-fallback routing and the NLLB sidecar are shipped.
-Multi-node registration and scheduling are in progress.
+The multi-node pool (`plugins/compute`) is built and mounted by `apps/api`, with
+an end-to-end test (`apps/api/test/e2e-compute-tables.test.mjs`); it has not run
+in production and the live-caption router does not use it yet.
+
+Mounting and authentication in `apps/api`:
+
+- `POST /node/<op>` (node agents): `Authorization: Bearer <per-node token>`. Each
+  token belongs to one node id; a body naming another node is refused (403).
+  Tokens come from `PLINTH_COMPUTE_NODE_TOKENS[_FILE]` (JSON `{nodeId: token}`),
+  never from the org config, and are compared in constant time. No tokens
+  configured means no node can register.
+- `/api/compute/lookup|warm|report-stream|nodes|capacity` (pool callers):
+  `Authorization: Bearer <service token>` from `PLINTH_COMPUTE_SERVICE_TOKEN[_FILE]`.
+  A bearer token was chosen over a loopback-only rule because the API normally sits
+  behind a reverse proxy, which makes every request look like loopback. With no
+  token set the routes answer 503.
+- AI grants are held by `createAiGovernance` (default off, owned-only) and changed
+  through `GET|PUT /api/admin/ai-grants` and `GET /api/admin/ai-grants/audit`,
+  guarded by `PLINTH_ADMIN_TOKEN[_FILE]`. Grants and their audit log are in memory
+  and are lost on restart; persisting them is not done. Hosted fallback cannot be
+  switched on through config yet, so `allow-hosted-fallback` has no effect.
 
 ## Sovereignty ledger data flow
 
@@ -231,7 +256,10 @@ text; the ingest rejects fields outside the allowlist. The ledger joins events
 with each provider's declared `sovereignty` block to compute the share served
 on owned hardware and to flag where observed use contradicts the declaration.
 Unknown owners count against the share, and an empty period reads "no data".
-User-facing explanation: [`SOVEREIGNTY.md`](SOVEREIGNTY.md). Status: in progress.
+User-facing explanation: [`SOVEREIGNTY.md`](SOVEREIGNTY.md). Status: built and
+wired (`app.ctx.usageLedger` receives the compute plugin's events; `/api/sovereignty`
+reads the registry's selected providers); not yet in production. The ledger is in
+memory.
 
 ## Health, drift and observability
 

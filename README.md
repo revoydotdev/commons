@@ -52,11 +52,11 @@ at that. It adds four things they do not:
 | NLLB translation sidecar | shipped (extracted from production) |
 | Monitoring and 45 runbooks | shipped (extracted from production) |
 | Honest health and drift reporting ([ADR-002](docs/ADR-002-honest-health-and-drift.md)) | shipped (extracted from production) |
-| Plugin contract v2 (provider declarations, capability registry) | in progress |
-| Compute pool (member nodes register outbound, owned-first scheduling) | in progress |
-| Sovereignty ledger | in progress |
-| Bespoke tables provider and NocoDB importer | in progress |
-| Group-governed AI grants | in progress |
+| Plugin contract v2 (provider declarations, capability registry) | built and wired into the API, not yet in production |
+| Compute pool (member nodes register outbound, owned-first scheduling) | built and wired into the API, not yet in production |
+| Sovereignty ledger and `/api/sovereignty` report | built and wired into the API, not yet in production |
+| Bespoke tables provider and NocoDB importer | built, not yet in production (provider wired into the API) |
+| Group-governed AI grants | built and wired (admin routes, audit log); grants are held in memory, not yet in production |
 | Public sovereignty dashboard | planned |
 | Bespoke projects/files providers | planned |
 | Live translated captions | planned |
