@@ -1,0 +1,19 @@
+# Test files that fail in the public tree because of the extraction, not
+# because of the code under test. The runner skips them by default and prints
+# them on every run; `node tools/run-tests.mjs --include-quarantined` runs them.
+# Format: <path> | <reason>. Remove a line when its cause is fixed. Do not add
+# lines for new failures: fix the test or the code.
+nextcloud/projecthub/tests/board-logic.test.mjs | one case asserts on PHP source that differs in the public tree
+nextcloud/projecthub/tests/calendar-links.test.mjs | PHP harness requires nextcloud/spreed-project-chat/overlay (not in repo)
+nextcloud/projecthub/tests/global-admins.test.mjs | assertion mismatch against extracted source
+nextcloud/projecthub/tests/group-options.test.mjs | reads built js/projecthub-widgets.js (build output, not committed)
+nextcloud/projecthub/tests/import-board.test.mjs | assertion mismatch against extracted source
+nextcloud/projecthub/tests/invite-timezone.test.mjs | imports nextcloud/spreed-project-chat/overlay (not in repo)
+nextcloud/projecthub/tests/projecthub-ui.test.mjs | needs jsdom, which is not a root dependency
+nextcloud/projecthub/tests/public-room.test.mjs | reads spreed-project-chat/patches (not in repo)
+nextcloud/projecthub/tests/recording-settings.test.mjs | reads spreed-project-chat/patches (not in repo)
+nextcloud/projecthub/tests/resource-resolver.test.mjs | assertion mismatch against extracted PHP source
+nextcloud/projecthub/tests/talk-project-room.test.mjs | reads spreed-project-chat/patches (not in repo)
+nextcloud/projecthub/tests/talk-schedule-calendar.test.mjs | imports nextcloud/spreed-project-chat/overlay (not in repo)
+nextcloud/projecthub/tests/version-gate.test.mjs | imports scripts/ci/checkProjecthubVersion.mjs (not in repo)
+nextcloud/projecthub/tests/wg-roles.test.mjs | reads docs/infra/nextcloud/working-group-chairs.json (not in repo)

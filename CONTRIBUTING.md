@@ -64,14 +64,24 @@ unprovenanced assets. It is required locally and in CI.
 Before opening a pull request:
 
 ```bash
-npm run scrub:check
-npm run test:scrub
-npm run test:core
-npm run test:bridges
+npm run scrub:check     # working tree, public pattern set (private set too if configured)
+npm run scrub:history   # commit messages, identities and file names on every ref
+npm test                # discovers every *.test.mjs in the repo; no list to edit
+npm run test:py         # python3 -m unittest in plugins/*/ that have test_*.py
 ```
 
-Run the test commands for the areas you touched; during early phases some
-suites may not exist yet (see [`ROADMAP.md`](ROADMAP.md)).
+`npm test` finds new `*.test.mjs` files by itself. A few files that fail
+because of the repository extraction are listed with reasons in
+`tools/test-quarantine.txt` and skipped visibly; do not add new failures there.
+The ProjectHub component tests (`nextcloud/projecthub/src/**/*.test.js`) need
+vitest and the Vue toolchain, so they run separately: `npm --prefix
+nextcloud/projecthub ci && npm run test:projecthub`.
+
+The scrub-gate always applies the public patterns in
+`tools/scrub-gate/public-patterns.txt`. Maintainers additionally set
+`SCRUB_FORBIDDEN_FILE` (or `SCRUB_FORBIDDEN_PATTERNS`) to a private list; you
+do not need it. Intentional examples (such as `.env.example`) go in
+`tools/scrub-gate/allowlist.txt` as `<path> | <reason>`.
 
 Rules for every contribution:
 

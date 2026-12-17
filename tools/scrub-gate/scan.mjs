@@ -13,14 +13,28 @@ export const SKIP_DIRS = new Set(['.git', 'node_modules', '.staging-input']);
 const SELF_TEST_PATTERN = 'PLINTH_SCRUB_SELFTEST_TOKEN_[0-9A-F]+';
 const SELF_TEST_TOKEN = 'PLINTH_SCRUB_SELFTEST_TOKEN_9F3A2C';
 
-const USAGE = `Usage: node tools/scrub-gate/scan.mjs [target] [--patterns <file>] [--self-test]
+const TOOL_DIR = path.dirname(fileURLToPath(import.meta.url));
+export const PUBLIC_PATTERNS_FILE = path.join(TOOL_DIR, 'public-patterns.txt');
+export const ALLOWLIST_FILE = path.join(TOOL_DIR, 'allowlist.txt');
+
+const USAGE = `Usage: node tools/scrub-gate/scan.mjs [target] [--history] [--patterns <file>] [--self-test]
 
 Scans every file under target (default: .) for forbidden regex patterns.
-Patterns may also be supplied by setting SCRUB_FORBIDDEN_FILE.
-Blank lines and lines starting with # in the patterns file are ignored.
+The public pattern set (tools/scrub-gate/public-patterns.txt) is always applied.
+A private pattern set is applied in addition when --patterns <file>,
+SCRUB_FORBIDDEN_FILE (a file) or SCRUB_FORBIDDEN_PATTERNS (the text itself) is set.
+Blank lines and lines starting with # in a patterns file are ignored.
+A pattern prefixed with "name:" is matched against file paths only.
+Public-pattern hits in paths listed in tools/scrub-gate/allowlist.txt
+("<glob> | <reason>" per line) are ignored.
 
 Options:
-  --patterns <file>  Read forbidden regex patterns (one per line) from <file>
+  --history          Scan git history of target instead of the working tree:
+                     commit messages, author/committer names and emails, and
+                     every file name ever committed, on all refs
+  --patterns <file>  Read private forbidden regex patterns from <file>
+  --redact           Print private pattern numbers instead of pattern text
+                     (automatic when GITHUB_ACTIONS=true)
   --self-test        Verify a planted synthetic token exits 1
   -h, --help         Show this help
 
@@ -35,13 +49,14 @@ export function parsePatterns(text) {
   for (const rawLine of text.split(/\r?\n/)) {
     const source = rawLine.trim();
     if (!source || source.startsWith('#')) continue;
+    const nameOnly = source.startsWith('name:');
     let regex;
     try {
-      regex = new RegExp(source);
+      regex = new RegExp(nameOnly ? source.slice('name:'.length) : source);
     } catch (err) {
       throw new Error(`invalid pattern ${JSON.stringify(source)}: ${err.message}`);
     }
-    patterns.push({ source, regex });
+    patterns.push({ source, regex, nameOnly });
   }
   return patterns;
 }
@@ -67,8 +82,51 @@ export async function walkFiles(rootDir) {
   return files;
 }
 
-/** Scan relative filenames and UTF-8 text contents; binary files skip contents. */
-export async function scanDirectory(targetDir, patterns) {
+/**
+ * Parse an allowlist: "<glob> | <reason>" per line. A reason is mandatory.
+ * Globs: ** matches across directories, * within one path segment.
+ */
+export function parseAllowlist(text) {
+  const entries = [];
+  for (const [i, rawLine] of text.split(/\r?\n/).entries()) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const sep = line.indexOf('|');
+    const glob = sep < 0 ? line : line.slice(0, sep).trim();
+    const reason = sep < 0 ? '' : line.slice(sep + 1).trim();
+    if (!glob || !reason) {
+      throw new Error(`allowlist line ${i + 1}: expected "<glob> | <reason>"`);
+    }
+    const re = new RegExp(
+      '^' +
+        glob
+          .replace(/[.+^${}()|[\]\\?]/g, '\\$&')
+          .replace(/\*\*/g, '\u0000')
+          .replace(/\*/g, '[^/]*')
+          .replace(/\u0000/g, '.*') +
+        '$',
+    );
+    entries.push({ glob, reason, regex: re, used: false });
+  }
+  return entries;
+}
+
+function isAllowed(allowlist, rel) {
+  for (const entry of allowlist) {
+    if (entry.regex.test(rel)) {
+      entry.used = true;
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Scan relative filenames and UTF-8 text contents; binary files skip contents.
+ * `patterns` are applied everywhere. `publicPatterns` are applied too but
+ * their hits are dropped for paths matched by `allowlist`.
+ */
+export async function scanDirectory(targetDir, patterns, { publicPatterns = [], allowlist = [] } = {}) {
   const root = path.resolve(targetDir);
   const rootStat = await stat(root);
   if (!rootStat.isDirectory()) {
@@ -80,10 +138,12 @@ export async function scanDirectory(targetDir, patterns) {
 
   for (const file of files) {
     const rel = path.relative(root, file).split(path.sep).join('/');
+    const allowed = publicPatterns.length > 0 && isAllowed(allowlist, rel);
+    const active = allowed ? patterns : [...patterns, ...publicPatterns];
 
-    for (const { source, regex } of patterns) {
-      if (regex.test(rel)) {
-        violations.push({ file: rel, line: 0, pattern: source });
+    for (const p of active) {
+      if (p.regex.test(rel)) {
+        violations.push({ file: rel, line: 0, pattern: p.source, private: p.private });
       }
     }
 
@@ -92,10 +152,10 @@ export async function scanDirectory(targetDir, patterns) {
 
     const lines = buffer.toString('utf8').split(/\r?\n/);
     for (let i = 0; i < lines.length; i += 1) {
-      for (const { source, regex } of patterns) {
-        regex.lastIndex = 0;
-        if (regex.test(lines[i])) {
-          violations.push({ file: rel, line: i + 1, pattern: source });
+      for (const p of active) {
+        if (p.nameOnly) continue;
+        if (p.regex.test(lines[i])) {
+          violations.push({ file: rel, line: i + 1, pattern: p.source, private: p.private });
         }
       }
     }
@@ -104,14 +164,76 @@ export async function scanDirectory(targetDir, patterns) {
   return violations;
 }
 
+function git(cwd, args) {
+  const r = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 1 << 30 });
+  if (r.error || r.status !== 0) {
+    throw new Error(`git ${args[0]} failed: ${(r.error?.message ?? r.stderr ?? '').trim()}`);
+  }
+  return r.stdout;
+}
+
+/**
+ * Scan git history on all refs: commit messages, author and committer
+ * identities, and every file name ever present in a commit.
+ */
+export function scanHistory(targetDir, patterns, { publicPatterns = [], allowlist = [] } = {}) {
+  const cwd = path.resolve(targetDir);
+  const violations = [];
+  const all = [...patterns, ...publicPatterns];
+  const contentPatterns = all.filter((p) => !p.nameOnly);
+
+  const meta = git(cwd, [
+    'log', '--all', '--format=%H%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%B%x1e',
+  ]);
+  const fields = ['author-name', 'author-email', 'committer-name', 'committer-email', 'message'];
+  for (const record of meta.split('\x1e')) {
+    const parts = record.replace(/^\n/, '').split('\x1f');
+    if (parts.length < 6) continue;
+    const sha = parts[0].slice(0, 12);
+    fields.forEach((field, i) => {
+      for (const p of contentPatterns) {
+        if (p.regex.test(parts[i + 1])) {
+          violations.push({ file: `history:${sha}`, line: field, pattern: p.source, private: p.private });
+        }
+      }
+    });
+  }
+
+  const names = git(cwd, ['log', '--all', '--format=%x01%H', '--name-only', '-z', '--no-renames']);
+  let sha = '';
+  const seen = new Set();
+  for (const token of names.split('\0')) {
+    if (token.startsWith('\x01')) {
+      sha = token.slice(1, 13);
+      continue;
+    }
+    const rel = token.replace(/^\n+/, '');
+    if (!rel) continue;
+    const key = `${sha}\0${rel}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const active = isAllowed(allowlist, rel) ? patterns : all;
+    for (const p of active) {
+      if (p.regex.test(rel)) {
+        violations.push({ file: `history:${sha}`, line: `file ${rel}`, pattern: p.source, private: p.private });
+      }
+    }
+  }
+  return violations;
+}
+
 function parseArgs(argv) {
-  const options = { target: '.', patterns: undefined, selfTest: false, help: false };
+  const options = { target: '.', patterns: undefined, selfTest: false, help: false, history: false, redact: false };
   let positionalSeen = false;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--help' || arg === '-h') {
       options.help = true;
+    } else if (arg === '--history') {
+      options.history = true;
+    } else if (arg === '--redact') {
+      options.redact = true;
     } else if (arg === '--self-test') {
       options.selfTest = true;
     } else if (arg === '--patterns') {
@@ -202,34 +324,70 @@ export async function main(argv = process.argv.slice(2)) {
     return runSelfTest();
   }
 
-  const patternsFile = options.patterns ?? process.env.SCRUB_FORBIDDEN_FILE;
-  if (!patternsFile) {
-    console.error('scrub-gate: no pattern file specified; use --patterns <file> or set SCRUB_FORBIDDEN_FILE');
+  let publicPatterns;
+  let allowlist;
+  try {
+    publicPatterns = parsePatterns(await readFile(PUBLIC_PATTERNS_FILE, 'utf8'));
+    allowlist = parseAllowlist(await readFile(ALLOWLIST_FILE, 'utf8').catch(() => ''));
+  } catch (err) {
+    console.error(`scrub-gate: cannot load public patterns or allowlist: ${err.message}`);
+    return 2;
+  }
+  if (publicPatterns.length === 0) {
+    console.error(`scrub-gate: no patterns found in ${PUBLIC_PATTERNS_FILE}`);
     return 2;
   }
 
-  let patterns;
+  let patterns = [];
+  const patternsFile = options.patterns ?? process.env.SCRUB_FORBIDDEN_FILE;
+  const inline = process.env.SCRUB_FORBIDDEN_PATTERNS;
   try {
-    patterns = parsePatterns(await readFile(patternsFile, 'utf8'));
+    let privateText = '';
+    if (patternsFile) privateText += `${await readFile(patternsFile, 'utf8')}\n`;
+    if (!options.patterns && inline && inline.trim()) privateText += `${inline}\n`;
+    patterns = parsePatterns(privateText).map((p) => ({ ...p, private: true }));
   } catch (err) {
     console.error(`scrub-gate: cannot load patterns: ${err.message}`);
     return 2;
   }
-  if (patterns.length === 0) {
-    console.error(`scrub-gate: no patterns found in ${patternsFile}`);
+  const hasPrivate = Boolean(patternsFile) || Boolean(inline && inline.trim());
+  if (hasPrivate && patterns.length === 0) {
+    console.error('scrub-gate: private pattern source was set but contains no patterns');
     return 2;
   }
+  console.error(
+    hasPrivate
+      ? `scrub-gate: public set (${publicPatterns.length}) + private set (${patterns.length}) patterns`
+      : `scrub-gate: public set only (${publicPatterns.length} patterns); private set not configured`,
+  );
 
+  const redact = options.redact || process.env.GITHUB_ACTIONS === 'true';
+  const opts = { publicPatterns, allowlist };
   let violations;
   try {
-    violations = await scanDirectory(options.target, patterns);
+    if (options.history) {
+      violations = scanHistory(options.target, patterns, opts);
+    } else {
+      violations = await scanDirectory(options.target, patterns, opts);
+    }
   } catch (err) {
     console.error(`scrub-gate: ${err.message}`);
     return 2;
   }
 
+  let privateIndex = new Map();
   for (const violation of violations) {
-    console.log(`${violation.file}:${violation.line}: ${violation.pattern}`);
+    let label = violation.pattern;
+    if (violation.private && redact) {
+      if (!privateIndex.has(label)) privateIndex.set(label, privateIndex.size + 1);
+      label = `private-pattern-${privateIndex.get(label)}`;
+    }
+    console.log(`${violation.file}:${violation.line}: ${label}`);
+  }
+  if (!options.history) {
+    for (const entry of allowlist) {
+      if (!entry.used) console.error(`scrub-gate: warning: allowlist entry matched nothing: ${entry.glob}`);
+    }
   }
   return violations.length > 0 ? 1 : 0;
 }

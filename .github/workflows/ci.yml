@@ -15,20 +15,21 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4.2.2
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4.4.0
         with:
           node-version: 20
 
-      - name: Scrub gate tests
-        run: node --test tools/scrub-gate/scan.test.mjs
+      - uses: actions/setup-python@v5.6.0
+        with:
+          python-version: '3.12'
 
-      - name: Core tests
-        run: node --test packages/core/test/*.test.mjs
+      - name: Node tests (discovered by tools/run-tests.mjs)
+        run: npm test
 
-      - name: SSO bridge tests
-        run: node --test plugins/*/sso-bridge/*.test.mjs
+      - name: Python tests
+        run: npm run test:py
 
       - name: ProjectHub vitest
         working-directory: nextcloud/projecthub

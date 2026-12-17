@@ -17,12 +17,12 @@ jobs:
   gitleaks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4.2.2
         with:
           fetch-depth: 0
 
       - name: Run gitleaks
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v2.3.9
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_CONFIG: .gitleaks.toml
@@ -30,21 +30,32 @@ jobs:
   scrub-gate:
     runs-on: ubuntu-latest
     env:
+      # Empty on forks and pull requests from forks; the public set still runs.
       SCRUB_FORBIDDEN_PATTERNS: ${{ secrets.SCRUB_FORBIDDEN_PATTERNS }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4.2.2
+        with:
+          fetch-depth: 0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4.4.0
         with:
           node-version: 20
 
-      - name: Run scrub-gate self-test
-        run: node tools/scrub-gate/scan.mjs --self-test
-
-      - name: Run scrub-gate with configured patterns
-        if: env.SCRUB_FORBIDDEN_PATTERNS != ''
+      - name: Scrub gate self-test and unit tests
         run: |
-          patterns_file="$(mktemp)"
-          trap 'rm -f "$patterns_file"' EXIT
-          printf '%s\n' "$SCRUB_FORBIDDEN_PATTERNS" > "$patterns_file"
-          node tools/scrub-gate/scan.mjs . --patterns "$patterns_file"
+          node tools/scrub-gate/scan.mjs --self-test
+          npm run test:scrub
+
+      - name: Say which pattern sets will run
+        run: |
+          if [ -n "$SCRUB_FORBIDDEN_PATTERNS" ]; then
+            echo "Private pattern set: configured (SCRUB_FORBIDDEN_PATTERNS secret); running public + private."
+          else
+            echo "Private pattern set: NOT configured (secret absent, e.g. a fork); running the public set only."
+          fi
+
+      - name: Scrub check (working tree)
+        run: npm run scrub:check
+
+      - name: Scrub check (git history)
+        run: npm run scrub:history
