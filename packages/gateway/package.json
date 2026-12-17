@@ -1,0 +1,27 @@
+{
+  "name": "@plinth/gateway",
+  "version": "0.1.0",
+  "description": "Unified GraphQL gateway composed at startup from the capabilities a deployment enabled.",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": {
+      "import": "./src/index.mjs"
+    }
+  },
+  "files": [
+    "src"
+  ],
+  "dependencies": {
+    "@plinth/core": "0.1.0",
+    "graphql": "^16.15.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "sideEffects": false
+}
