@@ -17,6 +17,7 @@
     "test:scrub": "node --test tools/scrub-gate/scan.test.mjs",
     "test:core": "node --test packages/core/test/*.test.mjs",
     "test:modules": "node --test modules/test/*.test.mjs",
+    "test:bridges": "node --test plugins/*/sso-bridge/*.test.mjs",
     "test:plugins": "node --test plugins/*/sso-bridge/*.test.mjs plugins/test/*.test.mjs",
     "test:api": "node --test apps/api/test/*.test.mjs",
     "test:web": "node --test apps/web/test/*.test.mjs"
