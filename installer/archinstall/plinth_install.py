@@ -69,7 +69,10 @@ def load_catalog(path: Path | None = None) -> dict:
 
 
 def catalog_entries(catalog: dict) -> list[dict]:
-    entries = catalog.get("services", catalog) if isinstance(catalog, dict) else catalog
+    if isinstance(catalog, dict):
+        entries = catalog.get("components", catalog.get("services", catalog))
+    else:
+        entries = catalog
     if isinstance(entries, dict):
         entries = list(entries.values())
     return list(entries)
@@ -88,11 +91,13 @@ def build_selection(*, services: list[str], domain: str, hostname: str,
 
 
 def resolve_plan(catalog: dict, selection: dict):
-    """plinth_setup.resolve.resolve(catalog, selection) -> Plan."""
+    """plinth_setup.resolve.resolve(catalog, ids, *, domain, admin_email) -> Plan."""
     if _import_setup() is None:
         raise RuntimeError("plinth_setup is not importable; expected installer/plinth_setup/")
     from plinth_setup.resolve import resolve  # type: ignore
-    return resolve(catalog, selection)
+    return resolve(catalog, list(selection.get("select") or []),
+                   domain=selection.get("domain") or "example.org",
+                   admin_email=selection.get("admin_email"))
 
 
 def plan_field(plan, name: str, default=None):
@@ -113,14 +118,12 @@ def ask_services(catalog: dict, ask=input, out=print, preselected: list[str] | N
     """Checklist for services. Prefers plinth_setup's UI, else a minimal one."""
     setup = _import_setup()
     if setup is not None:
-        for modname, fname in (("ui", "checklist"), ("cli", "checklist"), ("checklist", "checklist")):
-            try:
-                mod = __import__(f"plinth_setup.{modname}", fromlist=[fname])
-            except ImportError:
-                continue
-            fn = getattr(mod, fname, None)
-            if callable(fn):
-                return [str(s) for s in fn(catalog)]  # type: ignore[union-attr]
+        from plinth_setup.shellui import checklist  # type: ignore
+        default = [c["id"] for c in catalog_entries(catalog) if c.get("default") and not c.get("core")]
+        chosen = checklist(catalog, preselected if preselected is not None else default, input_fn=ask, out=out)
+        if chosen is None:
+            raise SystemExit("plinth-install: cancelled")
+        return [str(c) for c in chosen]
     return minimal_checklist(catalog, ask=ask, out=out, preselected=preselected)
 
 
@@ -484,7 +487,29 @@ def parse_args(argv=None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
-def main(argv=None, *, ask=input, out=print, run=subprocess.run) -> int:
+def verify_layout_with_archinstall(cfg_path: Path, device_path: str) -> str | None:
+    """Parse the config with archinstall itself; return an error string or None.
+
+    archinstall 4.5 silently skips a device_modifications entry whose device it
+    cannot find (DiskLayoutConfiguration.parse_arg: `if not device: continue`),
+    which would turn a wrong disk path into an install with no partitioning.
+    """
+    try:
+        from archinstall.lib.args import ArchConfig, Arguments  # type: ignore
+    except Exception as exc:  # noqa: BLE001 - any import failure means we cannot check
+        return f"cannot import archinstall to check the disk layout: {exc}"
+    with open(cfg_path, encoding="utf-8") as fh:
+        parsed = ArchConfig.from_config(json.load(fh), Arguments())
+    mods = list(getattr(parsed.disk_config, "device_modifications", None) or [])
+    if not mods:
+        return f"archinstall did not recognise {device_path}; the disk layout would be dropped"
+    if not any(getattr(m, "partitions", None) for m in mods):
+        return f"archinstall parsed no partitions for {device_path}"
+    return None
+
+
+def main(argv=None, *, ask=input, out=print, run=subprocess.run,
+         verify_layout=verify_layout_with_archinstall) -> int:
     args = parse_args(argv)
     dry = args.dry_run
     if not dry and os.geteuid() != 0:
@@ -537,6 +562,11 @@ def main(argv=None, *, ask=input, out=print, run=subprocess.run) -> int:
         out("--dry-run: nothing was run and no disk was touched.")
         return 0
 
+    problem = verify_layout(cfg_path, disk["path"])
+    if problem:
+        out(f"Refusing to continue: {problem}. Nothing was changed.")
+        creds_path.unlink(missing_ok=True)
+        return 1
     if not confirm_destructive(disk, ask=ask, out=out):
         out("Aborted. Nothing was changed.")
         creds_path.unlink(missing_ok=True)

@@ -245,7 +245,8 @@ class MainFlow(unittest.TestCase):
     def test_typed_device_name_runs_archinstall_then_copies_tree(self):
         run, calls = fake_run_factory()
         out = []
-        rc = pi.main(self.argv, ask=lambda _p: "/dev/sda", out=out.append, run=run)
+        rc = pi.main(self.argv, ask=lambda _p: "/dev/sda", out=out.append, run=run,
+                     verify_layout=lambda _c, _d: None)
         self.assertEqual(rc, 0)
         ai = self.archinstall_calls(calls)
         self.assertEqual(len(ai), 1)
