@@ -97,3 +97,95 @@ export function aggregateHealth(
     | Record<string, HealthProbeInput>
     | null,
 ): AggregatedHealth;
+
+export type HardwareOwner = 'member' | 'organisation' | 'third-party' | 'unknown';
+export const HARDWARE_OWNERS: readonly HardwareOwner[];
+
+export interface UsageEvent {
+  readonly type: 'inference';
+  readonly capability: string;
+  readonly model: string;
+  readonly providerId: string;
+  readonly nodeId: string | null;
+  readonly hardwareOwner: HardwareOwner;
+  readonly startedAt: string;
+  readonly durationMs: number;
+  readonly ok: boolean;
+}
+
+export interface UsageLedger {
+  record(event: UsageEvent): UsageEvent;
+  events(range?: { start?: number; end?: number }): UsageEvent[];
+  size(): number;
+  now(): number;
+}
+
+export interface SovereigntyManifest {
+  readonly id: string;
+  readonly contractVersion?: number;
+  readonly provides?: readonly { interface: string; kind: string }[];
+  readonly sovereignty?: Readonly<Record<string, unknown>>;
+}
+
+export interface SovereigntyReport {
+  readonly generatedAt: string;
+  readonly window: { start: string; end: string; durationMs: number };
+  readonly status: HealthStatus;
+  readonly reasons: readonly { status: HealthStatus; reason: string }[];
+  readonly overall: {
+    events: number;
+    hostedShare: number | null;
+    unknownShare: number | null;
+    ownedShare: number | null;
+  };
+  readonly capabilities: readonly {
+    capability: string;
+    basis: 'durationMs' | 'events';
+    events: number;
+    durationMs: number;
+    counts: Record<HardwareOwner, number>;
+    share: Record<HardwareOwner, number | null>;
+    ownedShare: number;
+    hostedShare: number | null;
+    unknownShare: number | null;
+  }[];
+  readonly providers: readonly Record<string, unknown>[];
+  readonly dependencies: readonly Record<string, unknown>[];
+  readonly flags: readonly Record<string, unknown>[];
+}
+
+export function validateUsageEvent(event: unknown): UsageEvent;
+export function createUsageLedger(options?: {
+  clock?: (() => number) | { now(): number };
+  retention?: number;
+  maxEvents?: number;
+}): UsageLedger;
+export function buildSovereigntyReport(options?: {
+  manifests?: readonly SovereigntyManifest[];
+  usage?: UsageLedger | readonly UsageEvent[];
+  window?: { hours?: number; durationMs?: number };
+  clock?: (() => number) | { now(): number };
+  hostedThreshold?: number;
+}): SovereigntyReport;
+export function summarizeSovereignty(report: SovereigntyReport): Record<string, unknown>;
+export function renderSovereigntyMetrics(report: SovereigntyReport): string;
+
+export type AiCapability = 'ai-captions' | 'ai-translation' | 'ai-transcription' | 'ai-transcript-retention';
+export type HardwarePolicy = 'owned-only' | 'allow-hosted-fallback';
+export const AI_CAPABILITIES: readonly AiCapability[];
+export const HARDWARE_POLICIES: readonly HardwarePolicy[];
+export function evaluateAiGrant(
+  grants: Record<string, Record<string, { enabled: boolean; hardwarePolicy?: HardwarePolicy }>>,
+  query: { groupId: string; capability: string; hardwareOwner?: string },
+): { allowed: boolean; reason: string; hardwarePolicy?: HardwarePolicy };
+export function createAiGovernance(options?: {
+  clock?: () => number;
+  policy?: object;
+  requireAdmin?: boolean;
+}): {
+  setGrant(input: { actor: { id: string; isAdmin?: boolean; groups?: string[] }; groupId: string; capability: AiCapability; enabled: boolean; hardwarePolicy?: HardwarePolicy }): Record<string, unknown>;
+  getGrant(groupId: string, capability: string): { enabled: boolean; hardwarePolicy: HardwarePolicy };
+  listGrants(groupId?: string): Record<string, unknown>;
+  checkAiGrant(query: { groupId: string; capability: string; hardwareOwner?: string }): { allowed: boolean; reason: string; hardwarePolicy?: HardwarePolicy };
+  auditLog(): Record<string, unknown>[];
+};

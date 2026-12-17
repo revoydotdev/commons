@@ -26,3 +26,19 @@ export { createJobQueue } from './jobs.mjs';
 export { createCommandBus } from './commands.mjs';
 export { createInMemoryIdentityAdapter } from './identity.mjs';
 export { createLldapAutheliaAdapter } from './lldap-adapter.mjs';
+
+export {
+  HARDWARE_OWNERS,
+  validateUsageEvent,
+  createUsageLedger,
+  buildSovereigntyReport,
+  summarizeSovereignty,
+  renderSovereigntyMetrics,
+} from './sovereignty.mjs';
+
+export {
+  AI_CAPABILITIES,
+  HARDWARE_POLICIES,
+  evaluateAiGrant,
+  createAiGovernance,
+} from './ai-governance.mjs';
