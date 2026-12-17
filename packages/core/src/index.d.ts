@@ -53,10 +53,13 @@ export interface OrgConfig {
     readonly cloudUrl: string;
   };
   readonly policy: PartialPolicyConfig;
+  /** Interface id (for example "tables/v1") to the id of the one plugin that provides it. */
+  readonly capabilityProviders?: Readonly<Record<string, string>>;
 }
 
 export function validatePolicyConfig(policy: unknown): ValidationResult;
 export function validateOrgConfig(config: unknown): ValidationResult;
+export function validateCapabilityProviders(value: unknown): ValidationResult;
 
 export function resolvePolicyConfig(policyConfig?: PartialPolicyConfig): PolicyConfig;
 

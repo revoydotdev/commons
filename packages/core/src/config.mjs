@@ -111,6 +111,32 @@ export function validatePolicyConfig(policy) {
   return { ok: errors.length === 0, errors };
 }
 
+const INTERFACE_PATTERN = /^[a-z][a-z0-9-]*\/v[0-9]+$/;
+const PLUGIN_ID_PATTERN = /^[a-z][a-z0-9-]*$/;
+
+/**
+ * Validate the optional `capabilityProviders` map: interface id (for example
+ * `tables/v1`) to the id of the one plugin that provides it.
+ * @param {unknown} value
+ * @returns {{ ok: boolean, errors: string[] }}
+ */
+export function validateCapabilityProviders(value) {
+  if (value === undefined) return { ok: true, errors: [] };
+  if (!isPlainObject(value)) {
+    return { ok: false, errors: ['capabilityProviders must be an object'] };
+  }
+  const errors = [];
+  for (const [iface, id] of Object.entries(value)) {
+    if (!INTERFACE_PATTERN.test(iface)) {
+      errors.push(`capabilityProviders key "${iface}" must look like "name/v1"`);
+    }
+    if (typeof id !== 'string' || !PLUGIN_ID_PATTERN.test(id)) {
+      errors.push(`capabilityProviders["${iface}"] must be a lowercase plugin id`);
+    }
+  }
+  return { ok: errors.length === 0, errors };
+}
+
 /**
  * Validate an organisation configuration: identity/URL fields plus policy.
  * @param {unknown} config
@@ -149,6 +175,9 @@ export function validateOrgConfig(config) {
 
   const policyResult = validatePolicyConfig(config.policy);
   if (!policyResult.ok) errors.push(...policyResult.errors);
+
+  const providersResult = validateCapabilityProviders(config.capabilityProviders);
+  if (!providersResult.ok) errors.push(...providersResult.errors);
 
   return { ok: errors.length === 0, errors };
 }

@@ -194,3 +194,14 @@ test('aggregateHealth precedence is down > degraded > unknown > ok', () => {
   assert.deepEqual(report.counts, { ok: 1, degraded: 1, down: 0, unknown: 1 });
   assert.equal(report.probes.find((p) => p.name === 'cache').status, 'degraded');
 });
+
+test('validateOrgConfig validates capabilityProviders when present', () => {
+  const base = {
+    org: { name: 'Example', shortName: 'Ex', slug: 'example', domain: 'example.org', portalUrl: 'https://portal.example.org', cloudUrl: 'https://cloud.example.org' },
+    policy: { roleGroups: { admins: 'org-admins', members: 'org-members' }, siloPrefix: 'proj-', capabilityPrefix: 'cap-' },
+  };
+  assert.equal(validateOrgConfig({ ...base, capabilityProviders: { 'tables/v1': 'tables-native' } }).ok, true);
+  assert.equal(validateOrgConfig({ ...base, capabilityProviders: { tables: 'tables-native' } }).ok, false);
+  assert.equal(validateOrgConfig({ ...base, capabilityProviders: { 'tables/v1': 'Not An Id' } }).ok, false);
+  assert.equal(validateOrgConfig({ ...base, capabilityProviders: [] }).ok, false);
+});

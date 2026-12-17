@@ -2,6 +2,10 @@
   "name": "Open Civic Research Network",
   "slug": "civicnet",
   "domain": "example.org",
+  "capabilityProviders": {
+    "tables/v1": "tables-native",
+    "ai-inference/v1": "compute"
+  },
   "policy": {
     "roleGroups": {
       "admins": "org-admins",

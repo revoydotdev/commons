@@ -6,6 +6,7 @@
 export {
   DEFAULT_POLICY_CONFIG,
   validateOrgConfig,
+  validateCapabilityProviders,
   validatePolicyConfig,
 } from './config.mjs';
 
