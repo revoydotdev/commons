@@ -120,7 +120,7 @@ def ask_services(catalog: dict, ask=input, out=print, preselected: list[str] | N
                 continue
             fn = getattr(mod, fname, None)
             if callable(fn):
-                return list(fn(catalog))
+                return [str(s) for s in fn(catalog)]  # type: ignore[union-attr]
     return minimal_checklist(catalog, ask=ask, out=out, preselected=preselected)
 
 
@@ -467,7 +467,7 @@ def copy_plinth_tree(dest_root: Path, src: Path = REPO_ROOT) -> Path:
 
 
 def parse_args(argv=None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(prog="plinth-install", description=__doc__.split("\n\n")[0])
+    p = argparse.ArgumentParser(prog="plinth-install", description=(__doc__ or "").split("\n\n")[0])
     p.add_argument("--disk", help="target disk, e.g. /dev/sda (otherwise asked)")
     p.add_argument("--hostname")
     p.add_argument("--domain")
