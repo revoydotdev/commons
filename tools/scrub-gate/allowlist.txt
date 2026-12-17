@@ -1,0 +1,12 @@
+# Reviewed exceptions to the PUBLIC scrub patterns. Format: <glob> | <reason>
+# Every line needs a reason. Adding or widening a line needs maintainer review
+# (see CONTRIBUTING.md). Globs: ** crosses directories, * stays in one segment.
+# Allowlisted paths are still checked against the private pattern set.
+tools/scrub-gate/public-patterns.txt | defines the patterns, so it contains their regex text
+examples/demo-org/.env.example | example env file; every secret value is a CHANGE_ME placeholder
+deploy/compose/lldap.env.example | example env file with a CHANGE_ME placeholder in a connection URL
+plugins/forum/infra/lemmy.env.example | example env file with a REPLACE_ME placeholder in a connection URL
+deploy/monitoring/exporters/README.md | documentation snippet with a CHANGE_ME placeholder in a connection URL
+deploy/monitoring/remediation/README.md | documentation snippet with a CHANGE_ME placeholder in a connection URL
+plugins/nocodb/sso-bridge/server.test.mjs | test fixture: synthetic user:pass credentials on an example.org host
+tools/scrub-gate/scan.test.mjs | test plants synthetic secrets to prove the public set catches them
