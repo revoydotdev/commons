@@ -1,0 +1,4 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+exec /usr/bin/python3 /opt/plinth-installer/installer/archinstall/plinth_install.py "$@"
