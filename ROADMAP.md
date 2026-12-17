@@ -1,168 +1,157 @@
 # Plinth Roadmap
 
-Plinth is pre-1.0. This roadmap describes seven outcomes, from the repository
-scaffold and initial ProjectHub/SSO work through full extraction and a stable
-release. Phases are ordered by dependency, but some work can proceed in
-parallel across packages. Dates are intentionally omitted; status is updated
-as phases land.
+Plinth is pre-1.0. This is a twelve-month plan, four quarters starting June
+2027. The goal for the year: a member network can run its tables, projects and
+AI on hardware it owns, can measure how true that is, and three or more
+organisations other than the original one do so.
 
-| Phase | Theme | Status |
+Each quarter lists a concrete deliverable and how we would verify it. Anything
+not met is reported as not met. Status of what exists today is in the
+[README](README.md#status).
+
+| Quarter | Months | Deliverable |
 | --- | --- | --- |
-| 1 | Repository scaffold, legal/governance, and quality gates | In progress |
-| 2 | ProjectHub for Nextcloud extraction | Planned |
-| 3 | Federated identity contracts and SSO bridges | Planned |
-| 4 | Plugin integration framework | Planned |
-| 5 | Portal, modules, and administration | Planned |
-| 6 | Full core and plugin extraction | Planned |
-| 7 | Hardening, documentation, and stable release | Planned |
+| Q1 | Jun-Aug 2027 | Contract v2 and capability registry; bespoke tables provider and NocoDB importer |
+| Q2 | Sep-Nov 2027 | Compute pool across member GPUs; live translated captions |
+| Q3 | Dec 2027-Feb 2028 | Sovereignty ledger and public dashboard; group-governed AI |
+| Q4 | Mar-May 2028 | Projects/files decomposition decisions and first bespoke provider; Talk upstreaming; outside deployments |
 
-## Phase 1 — Repository scaffold and foundations
+Work overlaps across quarters; the quarter is when the deliverable is due.
 
-Establish the monorepo, project policies, and the guardrails every later phase
-depends on.
+## Q1 (Jun-Aug 2027): contract v2, capability registry, bespoke tables
 
-- npm workspaces for `packages/*` and `plugins/*/sso-bridge` under the
-  `@plinth/*` scope, with AGPL-3.0-or-later licensing and `NOTICE`;
-- governance, contribution, security, conduct, trademark, asset, and roadmap
-  documents;
-- scrub-gate scanner and tests (`tools/scrub-gate`, `npm run scrub:check`,
-  `npm run test:scrub`) with CI enforcement;
-- baseline scripts, ignore rules, and test wiring for core and bridge
-  packages;
-- public-safe examples and `PLINTH_*` configuration conventions.
+**Deliverable.**
 
-**Exit criteria:** a clean checkout installs, `npm run scrub:check` passes,
-governance/license files are present, and no private identifiers or
-unprovenanced assets exist in the tree.
+- Plugin contract v2: providers declare the interface they provide
+  (`tables/v1`), their kind (`bespoke`, `upstream-adapter`, `hosted`) and a
+  `sovereignty` block (where it runs, upstream, data location, every external
+  service and whether it is on by default, exit path). v1 plugins keep loading.
+- A capability registry in core that resolves interface to provider per
+  deployment, rejects two providers for one interface, and reports a missing
+  provider as `unknown` health.
+- `tables-native`: a bespoke tables provider on the deployment's own Postgres,
+  with a conformance suite for `tables/v1`, and an importer that reads a
+  NocoDB base (schema, rows, relations, attachments metadata) into it.
+  The NocoDB adapter passes the same suite, so both are interchangeable.
 
-## Phase 2 — ProjectHub for Nextcloud
+**Verification.**
 
-Extract and package ProjectHub as a maintainable Nextcloud app under
-`nextcloud/projecthub/`.
+- The `tables/v1` conformance suite passes against both providers in CI.
+- The importer round-trips a synthetic NocoDB base and a base of realistic size
+  from the source network (record counts and checksums match; the dataset
+  itself stays private and only the report is published).
+- A v1 plugin loads unmodified under the v2 registry (regression test).
+- A deployment with the provider unset shows `unknown`, not `ok`.
 
-- move ProjectHub source, templates, styles, and localizations into the
-  monorepo with a reproducible build;
-- verify every SVG, icon, font, and binary and complete its row in
-  [`ASSETS.md`](ASSETS.md), including first-party ProjectHub SVGs and,
-  separately, Nunito under `OFL-1.1`;
-- keep generated JS/CSS chunks out of version control and document the build
-  and packaging flow;
-- validate installation, enable/disable, upgrade, permissions, and
-  accessibility in a supported Nextcloud environment;
-- remove hard-coded deployment paths, hostnames, and private settings in favor
-  of Nextcloud conventions and documented configuration.
+## Q2 (Sep-Nov 2027): compute pool and live translated captions
 
-**Exit criteria:** ProjectHub installs and runs from a built source archive,
-its asset ledger is complete, and it contains no private deployment coupling.
+**Deliverable.**
 
-## Phase 3 — Federated identity contracts and SSO bridges
+- A compute pool: members' and hubs' GPU machines register with the router
+  over an outbound connection (no inbound ports opened on a member's home
+  network), advertise models and capacity, and the router schedules owned
+  nodes first. A hosted fallback exists only when the group's policy allows it.
+- Live translated captions in Talk: transcription feeds the NLLB sidecar, and
+  each participant can choose a caption language.
+- Usage events from the router and sidecar in the ledger's event shape.
 
-Define the identity boundary between lldap, Authelia, Plinth, and upstream
-apps, then implement the initial bridges.
+**Verification.**
 
-- shared identity/membership contracts for users, groups, roles, and
-  capabilities in core packages;
-- Authelia session/SSO integration and lldap directory/group lookup contracts,
-  with a test harness using synthetic accounts;
-- SSO bridge implementations and documentation for **NocoDB**, **Nextcloud**,
-  **Stalwart**, and **Lemmy** under `plugins/*/sso-bridge/`;
-- group-to-role mapping, scoped claim release, secret handling via environment
-  or secret stores, and least-privilege defaults;
-- bridge tests covering login flows, group mapping, disabled accounts, and
-  misconfiguration failures.
+- Scheduler tests: owned node preferred over hosted; a node dropping mid-call
+  does not end the stream; a node that registers late is picked up.
+- A staged call with at least three nodes on different home connections,
+  including one forced to fail, with measured caption latency published.
+- Caption quality checked by speakers of each language in the pilot
+  (<!-- FILL: languages used in the pilot -->) in a documented review, not a
+  single benchmark number.
+- With hosted fallback disabled, a call with no node available shows captions
+  as unavailable rather than silently using a hosted API.
 
-**Exit criteria:** each target bridge completes an end-to-end SSO login and
-group-mapping path against test fixtures, and no bridge stores member
-passwords.
+## Q3 (Dec 2027-Feb 2028): sovereignty ledger, dashboard, governed AI
 
-## Phase 4 — Plugin integration framework
+**Deliverable.**
 
-Turn integrations into a coherent, versioned plugin system rather than
-one-off glue.
+- Ledger: ingests usage events, stores aggregates only, computes the share of
+  capability time served on owned hardware with the rules in
+  [`docs/SOVEREIGNTY.md`](docs/SOVEREIGNTY.md) (unknown is not sovereign; no
+  data is not good news; declared versus observed mismatches flagged).
+- Public dashboard publishing the same figures operators see, for the source
+  network and for any deployment that opts in.
+- Group-governed AI: `ai-captions`, `ai-translation`, `ai-transcription` and
+  `ai-transcript-retention` as per-group grants, default off, with a
+  `hardwarePolicy` of `owned-only` or `allow-hosted-fallback`; providers check
+  the grant before inference.
 
-- plugin manifests, capability declarations, configuration schemas, and
-  compatibility/version checks;
-- enablement lifecycle, health checks, and operator diagnostics with
-  redacted output;
-- consistent naming, error handling, and documentation across plugins and
-  bridges;
-- safe defaults for optional plugins so a deployment only runs what it needs;
-- integration tests covering enabled, disabled, and partially configured
-  plugins.
+**Verification.**
 
-**Exit criteria:** all four integrations install through a documented plugin
-contract, a deployment can enable or omit any plugin, and configuration
-errors are actionable without leaking secrets.
+- Ledger tests with fixtures covering unknown owners, empty periods and
+  mismatched declarations, each asserting the non-flattering outcome.
+- A test that events contain no member identifier, audio or text (schema
+  allowlist, not a denylist).
+- A provider run without a grant is refused, and the refusal is visible in the
+  group's audit trail.
+- The dashboard is rebuilt from raw events by a script anyone can run, and its
+  numbers match.
 
-## Phase 5 — Portal, modules, and administration
+## Q4 (Mar-May 2028): projects and files, Talk upstreaming, outside deployments
 
-Deliver the member-facing portal and the module runtime that sits on the core
-contracts.
+**Deliverable.**
 
-- authenticated portal shell with navigation for enabled modules and
-  plugin launch surfaces;
-- module contracts, registration, visibility rules, and group-based access;
-- member profile/account views backed by lldap without duplicating directory
-  storage;
-- operator setup and administration views for module/plugin enablement and
-  safe configuration status;
-- portal design system and local Nunito font assets with provenance recorded
-  in [`ASSETS.md`](ASSETS.md);
-- end-to-end tests for sign-in, role/group visibility, and module routing.
+- **A per-capability decision on Nextcloud.** Nextcloud is a good tool for some
+  jobs. For each of files, projects (Collectives, Deck), calendar, calls and
+  office editing we write a short decision record: keep, wrap, or replace, with
+  the specific dependency cost that justifies replacing. This is not a plan to
+  replace Nextcloud wholesale; the default for a capability is to keep it
+  unless the record shows a concrete cost to the community (an upgrade cycle we
+  cannot follow, a licence boundary, data we cannot export).
+- A first bespoke provider for whichever capability the records rank highest,
+  most likely projects, behind a conformance suite, with an importer.
+- Talk patches: the patches that are not specific to this network are proposed
+  upstream, starting with the smaller ones, and the patch series is rebased
+  onto the current stable Talk. The count that merged, or was declined with
+  reasons, is published.
+- At least three organisations other than the source network (union locals,
+  co-ops, research networks) running Plinth in production.
 
-**Exit criteria:** a member signs in through Authelia, sees only enabled
-modules for their groups, and an administrator can configure the deployment
-using documented `PLINTH_*` settings.
+**Verification.**
 
-## Phase 6 — Full core and plugin extraction
+- Decision records exist for each named capability and are reviewed under the
+  [`GOVERNANCE.md`](GOVERNANCE.md) substantive-decision process.
+- The projects provider passes its conformance suite, and an import from a
+  Nextcloud-backed deployment preserves content (documented diff report).
+- Upstream pull requests are linked in the repository, with status.
+- Each outside deployment has a public entry (with its consent) listing its
+  providers, its ledger summary and one thing that did not work. We count a
+  deployment only if it ran for at least 30 days with real members.
 
-Complete the extraction of all remaining capability and deployment-specific
-logic into the public core/plugin structure.
+## Always-on work
 
-- inventory remaining functionality still coupled to legacy deployment
-  layouts, scripts, or hard-coded assumptions;
-- move generic behavior into `@plinth/*` core packages and integration-specific
-  behavior into plugins or SSO bridges;
-- replace transitional shims, manual setup steps, and duplicated configuration
-  with documented interfaces and migration paths;
-- expand unit, integration, and security regression tests across core, portal,
-  plugins, bridges, and ProjectHub;
-- run scrub-gate and provenance audits across all historical and new files,
-  including assets and docs.
+- Keep the scrub-gate and `scrub:history` green. Every release is scanned.
+- Keep honest health: no probe silently reports ok ([ADR-002](docs/ADR-002-honest-health-and-drift.md)).
+- Documentation, runbooks and upgrade notes for each shipped change.
+- Security review and dependency/licence audit before each tagged release;
+  the first stable release (1.0) is a goal for after this plan, not inside it.
 
-**Exit criteria:** no deployment-specific code or data remains in the
-repository, every integration is reachable through the plugin/bridge
-contracts, and compatibility tests cover the documented upgrade path.
+## Risks we know about
 
-## Phase 7 — Hardening, documentation, and stable release
-
-Prepare a dependable release that self-hosters can run and upgrade safely.
-
-- threat model, security review, dependency/license audit, SBOM, and
-  reproducible release artifacts;
-- performance and reliability passes for the portal, bridges, and ProjectHub;
-- accessibility review targeting WCAG 2.2 AA for member-facing interfaces;
-- complete operator, upgrade, backup/restore, troubleshooting, and source-offer
-  documentation for AGPL section 13 compliance;
-- CI release pipeline with signed/checksummed artifacts, smoke tests, and
-  published release notes;
-- tag the first stable release and establish maintenance/security support
-  windows.
-
-**Exit criteria:** the release artifacts build reproducibly from public source,
-the security and license reviews are closed or documented, upgrade tests pass,
-and operators have an end-to-end deployment and maintenance guide.
+- **Member hardware is unreliable.** The compute pool assumes nodes come and
+  go; the owned-first policy needs a fallback, and the ledger will show how
+  often the fallback was used.
+- **A native tables provider is a long tail.** NocoDB has years of edge cases.
+  The first provider targets what the source network uses, and the importer
+  reports what it could not convert instead of dropping it.
+- **Outside deployments depend on people, not code.** Three is a target, not a
+  promise; the quarter's report will state the actual number.
 
 ## Non-goals
 
 Plinth does not aim to replace Authelia or lldap as identity systems, fork the
 upstream applications it integrates with, or require a proprietary hosted
-service. The project also does not accept private deployment code, real member
-data, or assets without public provenance.
+service. It does not accept private deployment code, real member data, or
+assets without public provenance.
 
 ## Updating this roadmap
 
-Proposals that change phase scope or ordering follow the substantive-decision
-process in [`GOVERNANCE.md`](GOVERNANCE.md). Pull requests may update status
-and check off completed exit criteria once the corresponding deliverables and
-tests are merged.
+Changes to scope or ordering follow the substantive-decision process in
+[`GOVERNANCE.md`](GOVERNANCE.md). Pull requests may update status once the
+deliverables and their verification are merged.
