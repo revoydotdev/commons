@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# User unit: runs as you, not root, and only while you are logged in (add `loginctl enable-linger`
+# if you want it to survive logout). Install:
+#   install -D plinth_node_agent.py ~/.local/share/plinth-node/plinth_node_agent.py
+#   install -D -m 0644 plinth-node-agent.service ~/.config/systemd/user/plinth-node-agent.service
+#   systemctl --user daemon-reload && systemctl --user enable --now plinth-node-agent.service
+# Stop for good:  systemctl --user disable --now plinth-node-agent.service
+[Unit]
+Description=Plinth compute node agent (offers this machine's AI models to the network pool)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/.local/share/plinth-node/plinth_node_agent.py run
+Restart=on-failure
+RestartSec=15
+# The agent needs the network and its own config, nothing else.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=%h/.config/plinth-node
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# `%h` is your home directory.
+
+[Install]
+WantedBy=default.target

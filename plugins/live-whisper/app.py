@@ -17,9 +17,13 @@ partial.
 
 Modes (LW_MODE):
   gpu     Whisper on a local CUDA GPU (faster-whisper).
-  router  Proxies each stream to WHISPER_TUNNEL_URL (a GPU/vosk-protocol upstream) when it
-          is reachable, otherwise handles the stream with a hosted engine: OpenRouter's
+  router  Proxies each stream to the first reachable upstream (Vosk-protocol ASR servers on
+          community-owned hardware): the ordered WHISPER_UPSTREAMS list, the single
+          WHISPER_TUNNEL_URL of earlier releases, and/or nodes found through the compute pool
+          (WHISPER_POOL_URL). When none is reachable the stream gets empty captions, unless
+          LW_ALLOW_HOSTED_FALLBACK=1, in which case a hosted engine handles it: OpenRouter's
           Whisper, or MiniMax asr-1.0 when MINIMAX_API_KEY is set. Sentences only, no partials.
+          Hosted fallback is off by default. See upstreams.py for the selection rules.
 
 HTTP GET /healthz on the same port reports the mode, model state and open streams.
 """
@@ -39,10 +43,24 @@ import websockets as ws
 from websockets.asyncio.client import connect as ws_connect
 from websockets.asyncio.server import serve
 
+from upstreams import (Candidate, PoolLookup, StreamAccount, UpstreamSelector, decide_route,
+	hosted_fallback_allowed, merge_candidates, parse_upstreams)
+
 MODE = os.environ.get("LW_MODE", "gpu")
 HOST = os.environ.get("LW_HOST", "127.0.0.1")
 PORT = int(os.environ.get("LW_PORT", "2702"))
-UPSTREAM = os.environ.get("WHISPER_TUNNEL_URL") or os.environ.get("LW_UPSTREAM", "ws://127.0.0.1:2702")
+# Ordered upstream list; WHISPER_TUNNEL_URL (one entry) keeps working. See upstreams.parse_upstreams.
+UPSTREAMS = parse_upstreams(os.environ)
+UPSTREAM_COOLDOWN_SEC = float(os.environ.get("LW_UPSTREAM_COOLDOWN_SEC", "20"))
+# Hosted APIs receive caption audio, so they are opt-in. Before this setting existed the router used
+# them whenever its upstream was down.
+ALLOW_HOSTED = hosted_fallback_allowed(os.environ)
+# Compute pool (plugins/compute). The router asks it which owned nodes can serve captions right now.
+POOL_URL = os.environ.get("WHISPER_POOL_URL", "").rstrip("/")
+POOL_TOKEN = os.environ.get("LW_POOL_TOKEN", "")
+POOL_GROUP = os.environ.get("LW_POOL_GROUP", "")
+POOL_CAPABILITY = os.environ.get("LW_POOL_CAPABILITY", "ai-captions")
+POOL_MODEL = os.environ.get("LW_POOL_MODEL", "")
 MODEL_NAME = os.environ.get("LW_MODEL", "large-v3-turbo")
 IDLE_UNLOAD_SEC = int(os.environ.get("LW_IDLE_UNLOAD_SEC", "600"))
 PARTIAL_EVERY_SEC = float(os.environ.get("LW_PARTIAL_EVERY_SEC", "0.8"))
@@ -210,6 +228,18 @@ class OpenRouterEngine:
 				STATE["fallback_errors"] += 1
 				break
 		STATE["fallback_dropped"] += 1
+		return ""
+
+
+class NullEngine:
+	"""Engine for a stream with no owned upstream and no permitted hosted fallback. It transcribes
+	nothing: the caller sees empty captions, and health reports the refusal."""
+
+	model = "none"
+	key = ""
+	streams = 0
+
+	async def transcribe(self, audio, lang: str, final: bool) -> str:
 		return ""
 
 
@@ -408,39 +438,68 @@ async def _with_first(conn, first):
 class RouterStream:
 	"""One caller stream in router mode, in lock-step with the client (one reply per message).
 
-	Each message goes to the GPU upstream when it is connected, otherwise to the hosted fallback. A
-	failed upstream send or a late reply moves the stream to the fallback for that very message (the
-	client is never left without its reply); while on the fallback the GPU is re-dialled every
-	GPU_RETRY_SEC and, once it answers, the stream's config is replayed and the stream moves back.
-	The engine is chosen per message: a stream opened while the GPU is down moves back as soon as
-	the upstream answers, and a GPU blip affects only the message that hit it.
+	Each message goes to the connected upstream when there is one. A failed send or a late reply moves
+	the stream to the local engine for that very message (the client is never left without its reply):
+	the hosted engine when hosted fallback is permitted (see upstreams.decide_route), otherwise
+	NullEngine, which yields empty captions. While off an upstream the candidates are re-dialled every
+	GPU_RETRY_SEC and, once one answers, the stream's config is replayed and the stream moves back.
 	"""
 
-	def __init__(self, fallback):
-		self.fallback = fallback
-		self.local = Stream(fallback)
+	def __init__(self, hosted):
+		self.hosted = hosted  # OpenRouterEngine or None
+		self.local = Stream(NULL_ENGINE)
 		self.up = None
+		self.node_id = None
 		self.configs: list[str] = []  # config messages so far, replayed on every (re)connect
 		self.next_dial = 0.0
+		self.account = StreamAccount()
+
+	def engine_name(self) -> str:
+		return self.local.engine.model
+
+	async def candidates(self):
+		pool, pool_allows = await asyncio.to_thread(POOL.lookup)
+		return merge_candidates(pool, SELECTOR.ordered()), pool_allows
 
 	async def dial(self) -> bool:
 		self.next_dial = time.monotonic() + GPU_RETRY_SEC
-		try:
-			up = await asyncio.wait_for(ws_connect(UPSTREAM, max_size=None, ping_interval=20), 3)
-			for c in self.configs:
-				await up.send(c)
-				if expects_reply(c):
-					await asyncio.wait_for(up.recv(), UPSTREAM_REPLY_SEC)
-		except Exception as e:
-			LOG.info("GPU upstream unavailable (%s); stream stays on %s", type(e).__name__, self.fallback.model)
-			return False
-		self.up = up
-		return True
+		cands, pool_allows = await self.candidates()
+		for c in cands:
+			try:
+				up = await asyncio.wait_for(ws_connect(c.url, max_size=None, ping_interval=20), 3)
+				for cfg in self.configs:
+					await up.send(cfg)
+					if expects_reply(cfg):
+						await asyncio.wait_for(up.recv(), UPSTREAM_REPLY_SEC)
+			except Exception as e:
+				LOG.info("upstream %s unavailable (%s)", c.node_id or c.url, type(e).__name__)
+				if c.source == "static":
+					SELECTOR.mark_failed(c.url)
+				continue
+			SELECTOR.mark_ok(c.url)
+			self.up, self.node_id = up, c.node_id
+			self._report(self.account.start(c.node_id))
+			return True
+		route = decide_route([], ALLOW_HOSTED, self.hosted is not None, pool_allows)
+		self.local.engine = self.hosted if route.kind == "hosted" else NULL_ENGINE
+		if route.kind == "none":
+			STATE["no_capacity"] += 1
+			STATE["last_refusal"] = route.reason
+			LOG.warning("%s", route.reason)
+		else:
+			if not self.account.on_hosted():
+				self._report(self.account.start(None, hosted=True))
+		return False
+
+	def _report(self, rep):
+		if rep and POOL.enabled and POOL_URL:
+			asyncio.get_running_loop().create_task(asyncio.to_thread(post_usage, rep))
 
 	async def drop_up(self, why: str):
-		LOG.warning("GPU upstream lost mid-stream (%s); moving the stream to %s", why, self.fallback.model)
+		LOG.warning("upstream lost mid-stream (%s); moving the stream to the local engine", why)
 		STATE["upstream_lost"] += 1
-		up, self.up = self.up, None
+		up, self.up, self.node_id = self.up, None, None
+		self._report(self.account.stop(ok=False))
 		self.next_dial = time.monotonic() + GPU_RETRY_SEC
 		try:
 			await up.close()
@@ -450,38 +509,65 @@ class RouterStream:
 	async def step(self, msg):
 		if isinstance(msg, str) and _parse_config(msg) is not None:
 			self.configs.append(msg)
-			await local_step(self.local, self.fallback, msg)  # keep the fallback's rate and language current
+			await local_step(self.local, self.local.engine, msg)  # keep the local engine's rate and language current
 		if self.up is None and time.monotonic() >= self.next_dial:
 			was_local = STATE_ON_FALLBACK.get(id(self), False)
 			if await self.dial():
 				if was_local:
 					STATE["returned_to_gpu"] += 1
-					LOG.info("GPU upstream back; stream returns to it")
+					LOG.info("upstream back; stream returns to it")
 				STATE_ON_FALLBACK[id(self)] = False
 		if self.up is not None:
 			try:
 				await self.up.send(msg)
 				reply = await asyncio.wait_for(self.up.recv(), UPSTREAM_REPLY_SEC) if expects_reply(msg) else None
 				if self.local.finals and reply is not None and not isinstance(msg, str) and '"partial"' in reply:
-					# Sentences the fallback finished before the switch go out in place of GPU partials
-					# (never in place of a GPU sentence, which would lose it).
+					# Sentences the local engine finished before the switch go out in place of upstream partials
+					# (never in place of an upstream sentence, which would lose it).
 					return json.dumps({"text": self.local.finals.pop(0)}), False
 				return reply, _is(msg, "eof")
 			except (ws.exceptions.ConnectionClosed, asyncio.TimeoutError, OSError) as e:
 				await self.drop_up(type(e).__name__)
 		STATE_ON_FALLBACK[id(self)] = True
 		if not isinstance(msg, str) or _parse_config(msg) is None:
-			return await local_step(self.local, self.fallback, msg)
+			return await local_step(self.local, self.local.engine, msg)
 		cfg = _parse_config(msg)
 		return (json.dumps({"success": str(cfg.get("language", "")).split("-")[0].lower() in WHISPER_LANGS}) if "language" in cfg else None), False
 
 	async def close(self):
 		STATE_ON_FALLBACK.pop(id(self), None)
+		self._report(self.account.stop())
 		if self.up is not None:
 			try:
 				await self.up.close()
 			except Exception:
 				pass
+
+
+def _pool_request(path: str, body: dict, timeout: float = 5.0):
+	import urllib.request
+	req = urllib.request.Request(POOL_URL + path, data=json.dumps(body).encode(), method="POST",
+		headers={"Content-Type": "application/json", **({"Authorization": f"Bearer {POOL_TOKEN}"} if POOL_TOKEN else {})})
+	with urllib.request.urlopen(req, timeout=timeout) as r:
+		return json.loads(r.read() or b"{}")
+
+
+def _pool_job() -> dict:
+	return {"capability": POOL_CAPABILITY, "groupId": POOL_GROUP, **({"model": POOL_MODEL} if POOL_MODEL else {})}
+
+
+def post_usage(rep: dict):
+	"""Tells the pool how long a stretch of a stream ran and where. Best effort; no audio or text."""
+	try:
+		_pool_request("/report-stream", {**_pool_job(), "nodeId": rep["nodeId"], "hosted": rep["hosted"],
+			"durationMs": rep["durationMs"], "ok": rep["ok"]})
+	except Exception as e:
+		LOG.info("usage report failed (%s)", type(e).__name__)
+
+
+SELECTOR = UpstreamSelector(UPSTREAMS, UPSTREAM_COOLDOWN_SEC)
+POOL = PoolLookup((lambda: _pool_request("/lookup", _pool_job())) if POOL_URL and POOL_GROUP else None)
+NULL_ENGINE = NullEngine()
 
 
 def read_active_calls(path: str = CALLS_FILE, now: float | None = None) -> int:
@@ -500,17 +586,26 @@ def read_active_calls(path: str = CALLS_FILE, now: float | None = None) -> int:
 
 
 async def warm_upstream() -> bool:
-	try:
-		async with asyncio.timeout(10):
-			up = await ws_connect(UPSTREAM, max_size=None)
-			try:
-				await up.send(json.dumps({"warm": 1}))
-				return bool(json.loads(await up.recv()).get("warm"))
-			finally:
-				await up.close()
-	except Exception as e:
-		LOG.info("warm ping failed (%s)", type(e).__name__)
-		return False
+	"""Asks the pool (and the first static upstream) to load their model. True if any answered."""
+	ok = False
+	if POOL.enabled and POOL_URL:
+		try:
+			r = await asyncio.to_thread(_pool_request, "/warm", _pool_job())
+			ok = bool(r.get("hinted") or r.get("alreadyWarm"))
+		except Exception as e:
+			LOG.info("pool warm failed (%s)", type(e).__name__)
+	for c in SELECTOR.ordered()[:1]:
+		try:
+			async with asyncio.timeout(10):
+				up = await ws_connect(c.url, max_size=None)
+				try:
+					await up.send(json.dumps({"warm": 1}))
+					ok = bool(json.loads(await up.recv()).get("warm")) or ok
+				finally:
+					await up.close()
+		except Exception as e:
+			LOG.info("warm ping failed (%s)", type(e).__name__)
+	return ok
 
 
 async def call_watch():
@@ -535,10 +630,10 @@ STATE_ON_FALLBACK: dict[int, bool] = {}
 FALLBACK_SLOTS: asyncio.Semaphore | None = None
 
 
-async def handle_router(conn, fallback):
-	rs = RouterStream(fallback)
+async def handle_router(conn, hosted):
+	rs = RouterStream(hosted)
 	STATE["streams_total"] += 1
-	fallback.streams += 1
+	NULL_ENGINE.streams += 1
 	try:
 		async for msg in conn:
 			reply, done = await rs.step(msg)
@@ -549,13 +644,13 @@ async def handle_router(conn, fallback):
 	except ws.exceptions.ConnectionClosed:
 		pass
 	finally:
-		fallback.streams -= 1
+		NULL_ENGINE.streams -= 1
 		await rs.close()
 
 
 # --------------------------------------------------------------------------- server
 
-STATE = {"streams_total": 0, "upstream_lost": 0, "returned_to_gpu": 0, "fallback_errors": 0, "fallback_dropped": 0,
+STATE = {"streams_total": 0, "no_capacity": 0, "last_refusal": "", "upstream_lost": 0, "returned_to_gpu": 0, "fallback_errors": 0, "fallback_dropped": 0,
 	"active_calls": -1, "warm_ok": 0, "warm_failed": 0}
 
 
@@ -563,12 +658,14 @@ def health(engine):
 	def process_request(conn, request):
 		if request.path != "/healthz":
 			return None
-		body = {"status": "ok", "mode": MODE, "streams": engine.streams}
+		body = {"status": "ok", "mode": MODE, "streams": engine.streams if engine is not None else NULL_ENGINE.streams}
 		if MODE == "gpu":
 			body.update(model=MODEL_NAME, model_loaded=engine.model is not None,
 				idle_sec=round(time.monotonic() - engine.last_used), unload_after_sec=IDLE_UNLOAD_SEC)
 		else:
-			body.update(STATE, upstream=UPSTREAM, fallback=engine.model, fallback_configured=bool(engine.key),
+			body.update(STATE, upstreams=SELECTOR.state(), pool=bool(POOL.enabled), pool_errors=POOL.errors,
+				hosted_fallback_allowed=ALLOW_HOSTED, hosted_configured=engine is not None and bool(engine.key),
+				hosted_engine=engine.model if engine is not None else None,
 				on_fallback=sum(1 for v in STATE_ON_FALLBACK.values() if v))
 		return conn.respond(HTTPStatus.OK, json.dumps(body) + "\n")
 	return process_request
@@ -583,7 +680,7 @@ async def main():
 	elif MODE == "router":
 		global FALLBACK_SLOTS
 		FALLBACK_SLOTS = asyncio.Semaphore(FALLBACK_CONCURRENCY)
-		engine = OpenRouterEngine()
+		engine = OpenRouterEngine() if ALLOW_HOSTED else None  # no hosted engine unless explicitly allowed
 		asyncio.create_task(call_watch())
 		handler = lambda c: handle_router(c, engine)  # noqa: E731
 	else:
