@@ -3,7 +3,8 @@
 Plugins connect Plinth to an upstream application (NocoDB, Nextcloud, mail or
 a new integration). They are pure ESM Node 20+ modules with no external npm
 dependencies, and they depend only on `@plinth/core` contracts. This guide
-describes contract version 1: the factory shape, lifecycle hooks,
+describes contract version 1 (still valid) and, in the final section, the
+additions in version 2: the factory shape, lifecycle hooks,
 reconciliation, repair, health, version pins, error handling and testing.
 
 License: AGPL-3.0-or-later, copyright SL Revoy / Plinth contributors.
@@ -44,7 +45,7 @@ Required properties:
 | Property | Meaning |
 | --- | --- |
 | `id` | Stable lowercase identifier matching the plugin directory and ops configuration. |
-| `contractVersion` | Must be `1`. The ops/app composition rejects unknown versions. |
+| `contractVersion` | `1` or `2`. Version 2 adds `provides` and `sovereignty` (see "Contract v2" below). `validatePluginManifest` rejects other values. |
 | `capabilities` | Array of capability names the plugin implements (for example `cap-nocodb-read`, `cap-nocodb-edit`, `cap-nextcloud`, `members`, `mail-reply`). |
 | `health(context)` | Required. Returns a `HealthReport`; never throws for expected upstream unreachability. |
 | `versionPins` | Frozen array of `{ provider, min, max, reason }` entries describing supported upstream version ranges (inclusive semver bounds). Used by preflight checks and upgrade guards. |
@@ -284,7 +285,7 @@ Conventions:
   composition's plugin map and enabled-plugin list (defaults include `nocodb`,
   `nextcloud`, `mail`), and adding any bridge/deployment config to
   `deploy/bare-metal/README.md` and the relevant runbook.
-- Keep `contractVersion: 1` until a breaking contract change is agreed in a
+- Keep `contractVersion` unchanged until a breaking contract change is agreed in a
   new ADR. Additive optional methods/properties are allowed within v1.
 
 ## Minimal compliant example
@@ -361,3 +362,105 @@ export function createExamplePlugin(config = {}) {
 
 See [`docs/ADR-001-plugin-architecture.md`](ADR-001-plugin-architecture.md) and
 [`docs/ADR-002-honest-health-and-drift.md`](ADR-002-honest-health-and-drift.md).
+
+## Contract v2: providers and sovereignty
+
+Version 2 keeps every v1 field and hook. It adds two required manifest
+properties so a deployment can ask which implementation backs each capability
+and what it depends on outside its own hardware. See ADR-003.
+
+```js
+{
+  id: 'tables-native',
+  contractVersion: 2,
+  capabilities: ['cap-tables-read', 'cap-tables-edit'],
+  provides: [{ interface: 'tables/v1', kind: 'bespoke' }],
+  sovereignty: {
+    runsOn: 'self-hosted',
+    upstream: null,
+    dataLocation: 'deployment-postgres',
+    externalServices: [],
+    exitPath: 'pg_dump of the plinth_tables schema; CSV export per table',
+  },
+  // ...v1 hooks: health, reconcile, repair, onUserProvisioned, ...
+}
+```
+
+### `provides`
+
+A non-empty array of `{ interface, kind }`. `interface` is `<name>/v<major>`
+(for example `tables/v1`) and appears once per plugin. `kind` is one of:
+
+- `bespoke`: Plinth's own implementation.
+- `upstream-adapter`: Plinth wraps an open-source upstream project.
+- `hosted`: a third-party service operated by someone else.
+
+`capabilities` keeps its v1 meaning (access-grant names such as
+`cap-nocodb-edit`); `provides` says which interface the plugin implements.
+
+### `sovereignty`
+
+| Field | Rule |
+| --- | --- |
+| `runsOn` | `self-hosted`, `member-hardware`, `third-party` or `mixed`. |
+| `upstream` | `null`, or `{ name, license?, project? }` for the wrapped project. Required key. |
+| `dataLocation` | Optional free text, non-secret, saying where the data lives. |
+| `externalServices` | Required array (may be empty). Every network dependency outside the deployment. |
+| `exitPath` | Required string: how a deployment leaves this provider with its data. |
+
+Each `externalServices` entry needs `name`, `purpose`, `dataShared` (array of
+data kinds, `[]` if none), `optional` (boolean), `defaultEnabled` (boolean) and
+`exitPath`. A `hosted` provider with `defaultEnabled: true` on an external
+service validates with a warning: hosted services should be opt-in.
+
+A v2 plugin without a `sovereignty` block is invalid. Declarations must be
+true; list a service if the plugin can send data to it under any supported
+configuration, and say in `defaultEnabled` whether it does so out of the box.
+
+### Validation
+
+```js
+import { validatePluginManifest } from '@plinth/core';
+
+const { ok, errors, warnings } = validatePluginManifest(plugin);
+```
+
+Messages name the offending field and never include configuration values.
+v1 manifests validate as before.
+
+### Capability registry
+
+```js
+import { createCapabilityRegistry } from '@plinth/core';
+
+const registry = createCapabilityRegistry({
+  plugins,
+  capabilityProviders: { 'tables/v1': 'nocodb' },
+});
+registry.resolve('tables/v1');   // the provider plugin, or null
+await registry.health();         // HealthReport, one probe per interface
+registry.describe();             // plain data for status pages and the ledger
+```
+
+- With one provider for an interface no configuration is needed. With more
+  than one, `capabilityProviders` must name exactly one; otherwise
+  construction throws. Naming a plugin that does not provide the interface
+  also throws.
+- Every key of `capabilityProviders` (and each id in `required`) is a required
+  interface. A required interface with no loaded provider is an `unknown`
+  probe, so the aggregate cannot be `ok` (ADR-002).
+- `describe()` returns `{ interfaces: [{ interface, required, provider:
+  { pluginId, kind, sovereignty } | null, candidates: [pluginId] }] }`.
+  It contains no secrets and survives `JSON.stringify`.
+- The registry rejects any plugin whose manifest is invalid.
+
+### Migrating a v1 plugin
+
+1. Choose the interface id(s) the plugin implements and the `kind`.
+2. Add `provides` and `sovereignty`; set `contractVersion: 2`.
+3. Read the plugin's code and README and list every outside network service it
+   can call, including optional ones, in `externalServices`.
+4. Add a test that runs `validatePluginManifest` on the factory output.
+
+No hook signatures change, and the ops composition needs no change for v2
+plugins; it does not inspect `provides` or `sovereignty`.
