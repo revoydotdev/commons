@@ -34,6 +34,7 @@ import { matchToken } from './auth-tokens.mjs';
 import { createNocodbPlugin } from '../../../plugins/nocodb/plugin.mjs';
 import { createNextcloudPlugin } from '../../../plugins/nextcloud/plugin.mjs';
 import { createMailPlugin } from '../../../plugins/mail/plugin.mjs';
+import { createLearningMoodlePlugin } from '../../../plugins/learning/plugin.mjs';
 
 const MAX_BODY_BYTES = 1024 * 1024;
 
@@ -41,6 +42,7 @@ const PLUGIN_FACTORIES = Object.freeze({
   nocodb: createNocodbPlugin,
   nextcloud: createNextcloudPlugin,
   mail: createMailPlugin,
+  'learning-moodle': createLearningMoodlePlugin,
 });
 
 const PUBLIC_ORG_KEYS = Object.freeze([

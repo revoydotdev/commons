@@ -273,8 +273,13 @@ server {
     add_header X-Robots-Tag "noindex, nofollow" always;
     add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()" always;
 
-    # Moodle podcast pilot runs in an isolated, localhost-bound container.
-    # The app's canonical wwwroot is https://${ORG_DOMAIN}/learn.
+    # Learning (plugins/learning): Moodle in an isolated, loopback-bound container.
+    # PLINTH_LEARN_PORT in plugins/learning/infra/.env must match the port below, and
+    # PLINTH_LEARN_URL must be https://${ORG_DOMAIN}/learn (Moodle's canonical wwwroot).
+    # Not behind forward-auth on purpose: guest preview must work without a session, and
+    # members sign in to Moodle itself (LDAP, same directory). Remove this block if the
+    # learning plugin is not deployed. Uploads above 32m need client_max_body_size raised
+    # here and upload_max_filesize in infra/php.ini.
     location = /learn { return 301 /learn/; }
     location ^~ /learn/ {
         client_max_body_size 32m;
