@@ -84,3 +84,5 @@ License: AGPL-3.0-or-later, copyright SL Revoy / Plinth contributors.
   any `pacman -Syu` on `${PLINTH_HOST}`.
 - [Talk call quality triage](./talk-call-quality.md)
 - [Talk film screenings ("Screen a film")](./talk-screening.md)
+- [Forum export](./forum-export.md)
+- [Forum UI patch rebase](./forum-ui-patch-rebase.md)
