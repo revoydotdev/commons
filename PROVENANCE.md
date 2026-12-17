@@ -66,4 +66,4 @@ five extraction commits are ordinary, small, reviewable changes.
   something that does, report it under [`SECURITY.md`](SECURITY.md); it is
   treated as a defect in the scrub, and the report is handled privately.
 - The source network does not own Plinth's code; its marks and data stay with
-  it. <!-- FILL: confirm ownership/licensing statement with the source organisation before publishing -->
+  it.

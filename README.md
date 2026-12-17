@@ -24,10 +24,13 @@ at that. It adds four things they do not:
    first native provider replaces NocoDB (tables); pieces of Nextcloud follow,
    capability by capability, only where the dependency costs the community
    more than the replacement would.
-2. **AI served from hardware the community owns.** Live captions, translation
-   and transcription run on a pool of member-donated GPUs and a hub's own
-   machines. Nodes register outbound, and the router schedules owned hardware
-   first. Hosted APIs exist only as declared fallbacks, off by default.
+2. **AI served from hardware the community owns.** Live captions and
+   translation already run on hardware the network controls: in production,
+   caption audio goes to one member's GPU workstation, with hosted APIs used
+   only when it is offline. The work in progress turns that single machine
+   into a pool of member-donated GPUs and a hub's own machines: nodes register
+   outbound, the router schedules owned hardware first, and hosted fallbacks
+   are declared and off by default.
 3. **A sovereignty ledger that does not flatter you.** It records which
    hardware actually served each capability and reports the share that ran on
    hardware the network owns. If a provider cannot say where it runs, the
@@ -59,7 +62,8 @@ at that. It adds four things they do not:
 | Live translated captions | planned |
 
 "Shipped" means the code ran in production before extraction and its tests pass
-here. It does not mean the packaging is polished: Docker/Compose packaging is
+here, except for the test files listed in `tools/test-quarantine.txt`, whose
+inputs did not survive the extraction and are being restored. It does not mean the packaging is polished: Docker/Compose packaging is
 a local demo stack, and a documented upgrade path is on the [roadmap](ROADMAP.md).
 Dated plans and how each is verified are in [`ROADMAP.md`](ROADMAP.md).
 
