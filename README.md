@@ -17,9 +17,9 @@ Nextcloud AIO install and update apps well, and Plinth does not try to compete
 at that. It adds four things they do not:
 
 1. **Capabilities, each owned by the network.** Tables, files, projects,
-   chat and calls, mail and AI inference are *interfaces*. A deployment picks
+   calendar, chat, mail, forum, learning and AI inference are *interfaces*. A deployment picks
    one *provider* per interface: an adapter over an upstream project (NocoDB,
-   Nextcloud, Stalwart, Lemmy), Plinth's own native implementation, or a hosted
+   Nextcloud, Stalwart, Lemmy, Moodle), Plinth's own native implementation, or a hosted
    third-party service that must be declared and is never the default. The
    first native provider replaces NocoDB (tables); pieces of Nextcloud follow,
    capability by capability, only where the dependency costs the community
@@ -57,9 +57,61 @@ at that. It adds four things they do not:
 | Sovereignty ledger and `/api/sovereignty` report | built and wired into the API, not yet in production |
 | Bespoke tables provider and NocoDB importer | built, not yet in production (provider wired into the API) |
 | Group-governed AI grants | built and wired (admin routes, audit log); grants are held in memory, not yet in production |
+| Unified GraphQL gateway (`POST /graphql`, [`docs/GATEWAY.md`](docs/GATEWAY.md)) | built and wired into the API, not yet in production |
+| Portal sign-in composed into the API (`apps/api/src/sessions.mjs`) | built and wired into the API, not yet in production |
+| Installer: `plinth-setup`, `plinth-install`, ISO profile | built and tested in pieces; no real install was run and no ISO was built (see below) |
+| Learning (Moodle) and forum (Lemmy) providers | built against fakes only (see the interface table) |
+| Files, projects, calendar, chat (Nextcloud) and mail (Stalwart/Mailgun) adapters | built against fakes only (see the interface table) |
 | Public sovereignty dashboard | planned |
-| Bespoke projects/files providers | planned |
+| Bespoke projects/files/learning/forum providers | planned (design notes: [`docs/BESPOKE-NEXTCLOUD.md`](docs/BESPOKE-NEXTCLOUD.md), [`docs/BESPOKE-LEARNING.md`](docs/BESPOKE-LEARNING.md), [`docs/BESPOKE-FORUM.md`](docs/BESPOKE-FORUM.md)) |
 | Live translated captions | planned |
+
+### Interfaces and providers
+
+One row per interface a deployment can enable. "Tested against the real
+upstream" is **no** for every adapter that wraps an upstream: each was written
+against the upstream's documented API and is tested only against a fake server
+in this repository (`fake-nextcloud.mjs`, `fake-moodle.mjs`, `fake-lemmy.mjs`,
+`fake-mail.mjs`, `fake-nocodb.mjs`). Each plugin README lists the specific
+behaviours that are still unverified.
+
+| Interface | Provider (plugin) | Kind | Tested against the real upstream |
+| --- | --- | --- | --- |
+| `tables/v1` | `tables-native` (`plugins/tables`) | bespoke | not applicable (runs on the deployment's Postgres) |
+| `tables/v1` | NocoDB (`plugins/nocodb`) | upstream-adapter | no, fake only; the NocoDB SSO bridge and plugin ran in production before extraction, the `tables/v1` adapter is new |
+| `files/v1` | Nextcloud (`plugins/nextcloud/adapters`) | upstream-adapter | no, fake only |
+| `projects/v1` | Nextcloud (`plugins/nextcloud/adapters`) | upstream-adapter | no, fake only |
+| `calendar/v1` | Nextcloud (`plugins/nextcloud/adapters`) | upstream-adapter | no, fake only |
+| `chat/v1` | Nextcloud (`plugins/nextcloud/adapters`) | upstream-adapter | no, fake only |
+| `mail/v1` | Stalwart (JMAP) and Mailgun (`plugins/mail`) | upstream-adapter | no, fake only |
+| `forum/v1` | Lemmy (`plugins/forum`) | upstream-adapter | no, fake only |
+| `learning/v1` | Moodle (`plugins/learning`) | upstream-adapter | no, fake only |
+| `ai-inference/v1` | compute pool (`plugins/compute`) | bespoke | no; tested with in-process nodes, not on member hardware |
+
+No hosted provider is enabled by default. Hosted services (for example
+Mailgun, or a hosted caption API) appear in a plugin's `sovereignty` block as
+declared external services. The interface contracts are in
+`plugins/<name>/interface.mjs`, with the conformance suite beside them. A
+native `learning/v1` or `forum/v1` provider does not exist; the design notes
+above say what writing one would take.
+
+The Nextcloud `chat/v1` post and `files/v1` write operations are refused by the
+adapter for now: it talks to Nextcloud as one service account, and a write
+would be attributed to that account, not to the member. See the
+[roadmap](ROADMAP.md).
+
+### Pick and choose
+
+An organisation enables only the capabilities it wants. A deployment that runs
+no forum has no `forum/v1` provider, and then no forum fields exist in the
+GraphQL schema, no forum row appears in the capability list, and the installer
+does not ask for Lemmy. The catalog the installer shows is generated from the
+plugin manifests (`installer/build-catalog.mjs`), and the GraphQL schema is
+composed at API startup from the interfaces that resolved, so neither can
+advertise something the deployment does not run. A field that links two
+capabilities would appear only when both are enabled (the mechanism exists; no
+plugin ships one yet). Where an interface has more than one provider (tables:
+`tables-native` or NocoDB), you choose one; two for one interface is refused.
 
 "Shipped" means the code ran in production before extraction and its tests pass
 here, except for the test files listed in `tools/test-quarantine.txt`, whose
@@ -76,8 +128,8 @@ capability/provider model, compute pool and ledger data flow, is in
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ```text
-Member browser
-      |
+Member browser or script
+      |  POST /graphql, /api/*
       v
 +--------------------+        +------------------------------+
 | Portal + modules   |  --->  | Authelia (SSO / sessions)   |
@@ -100,11 +152,16 @@ Member browser
 
 - **Core (`packages/`)**: identity, membership, plugin manifests, health
   aggregation, durable jobs. Integration-agnostic.
+- **Gateway (`packages/gateway`)**: builds one GraphQL schema at startup from
+  the interfaces the registry resolved and enforces per-field access
+  ([`docs/GATEWAY.md`](docs/GATEWAY.md),
+  [`ADR-004`](docs/ADR-004-unified-gateway.md)).
 - **Modules**: membership, directory, CMS, ops, auth and webmail use cases that
   run in the portal.
 - **Portal**: signs members in against lldap (or accepts Authelia forward-auth
-  from a trusted proxy), resolves roles and groups from lldap, and stores no
-  member passwords.
+  from a trusted proxy, or a bearer token), resolves roles and groups from
+  lldap, and stores no member passwords. The API composes this in
+  `apps/api/src/sessions.mjs`.
 - **Plugins and SSO bridges**: provider implementations and thin adapters that
   map a Plinth identity onto each upstream's auth model. Upstream permissions
   remain authoritative.
@@ -131,18 +188,39 @@ Member browser
 ```text
 packages/                    @plinth/* core and contracts
 modules/                     membership, directory, cms, ops, auth, webmail
-plugins/                     providers: nocodb, nextcloud, mail, forum,
-                             live-whisper (captions), nllb (translation)
+plugins/                     providers and interfaces: tables, nocodb, nextcloud
+                             (adapters/), files, projects, calendar, chat, mail,
+                             forum, learning, compute, live-whisper, nllb
 plugins/*/sso-bridge/        per-integration SSO bridges and tests
+packages/gateway/            GraphQL gateway (composed from enabled interfaces)
 apps/                        API, worker, web portal
+installer/                   plinth-setup, plinth-install, ISO profile, catalog
 nextcloud/projecthub/        ProjectHub Nextcloud app
 nextcloud/talk-patches/      90 patches on Nextcloud Talk
-deploy/, docs/runbooks/      packaging, monitoring, 45 runbooks
+deploy/, docs/runbooks/      Compose, bare-metal units, monitoring, 45 runbooks
 tools/scrub-gate/            repository leak scanner and tests
 ```
 
 See [`ASSETS.md`](ASSETS.md) for font, SVG, and binary provenance, and
 [`ROADMAP.md`](ROADMAP.md) for what lands in each phase.
+
+## Install
+
+Details, flags and what is untested are in
+[`installer/README.md`](installer/README.md). Three ways in, one engine
+(`plinth-setup`, `installer/plinth_setup/`):
+
+| Situation | Command |
+| --- | --- |
+| Blank machine | Boot the Plinth ISO and run `plinth-install` |
+| Existing Arch host, shell | `plinth-setup` (checklist) or `plinth-setup --select a,b,c --yes` |
+| Existing Arch host, browser | `plinth-setup --gui` (127.0.0.1 only, one-time token on the console; use an SSH tunnel) |
+
+Honest state: the engine's resolver and apply steps have unit tests with a
+fake executor, and the GUI server and the `plinth-install` config generator
+have tests. **No real install has been run, no ISO has been built, and no VM
+has booted.** Treat the installer as a reviewed draft until the roadmap item
+for a first real install is closed. The installer targets Arch Linux only.
 
 ## Quickstart
 
@@ -150,8 +228,9 @@ See [`ASSETS.md`](ASSETS.md) for font, SVG, and binary provenance, and
 
 - A current Node.js LTS release with npm (the repository uses npm workspaces).
 - For a deployed stack: TLS reverse proxy, Authelia, lldap, and any upstream
-  apps whose plugins you enable. Docker/Compose packaging is tracked in the
-  roadmap; deployments can also run the services directly.
+  apps whose plugins you enable. `deploy/compose` builds a `plinth-api` image
+  and refuses to start without `PLINTH_SESSION_SECRET` (32+ characters);
+  deployments can also run the services directly (`deploy/bare-metal`).
 
 ### Local development
 
@@ -203,7 +282,10 @@ service behind TLS.
 | [`ROADMAP.md`](ROADMAP.md) | Twelve-month plan, Q1-Q4 from June 2027 |
 | [`PROVENANCE.md`](PROVENANCE.md) | Where this code came from and how it was scrubbed |
 | [`docs/SOVEREIGNTY.md`](docs/SOVEREIGNTY.md) | What the sovereignty ledger measures, and what it does not |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Layers, capability/provider model, compute pool, ledger |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Layers, capability/provider model, gateway, installer flow, compute pool, ledger |
+| [`docs/GATEWAY.md`](docs/GATEWAY.md), [`docs/ADR-004-unified-gateway.md`](docs/ADR-004-unified-gateway.md) | The GraphQL gateway: use, configuration, how to add a schema or link module |
+| [`installer/README.md`](installer/README.md) | The three install paths, ISO profile, what is untested |
+| [`docs/BESPOKE-NEXTCLOUD.md`](docs/BESPOKE-NEXTCLOUD.md), [`docs/BESPOKE-LEARNING.md`](docs/BESPOKE-LEARNING.md), [`docs/BESPOKE-FORUM.md`](docs/BESPOKE-FORUM.md) | Design notes: what replacing each upstream would take |
 | [`NOTICE`](NOTICE) | Copyright, licensing, and third-party notices |
 
 ## License

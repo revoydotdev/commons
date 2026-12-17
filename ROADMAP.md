@@ -7,7 +7,8 @@ organisations other than the original one do so.
 
 Each quarter lists a concrete deliverable and how we would verify it. Anything
 not met is reported as not met. Status of what exists today is in the
-[README](README.md#status).
+[README](README.md#status); what is already built and what is known to be
+open are in the two sections after the table.
 
 | Quarter | Months | Deliverable |
 | --- | --- | --- |
@@ -17,6 +18,48 @@ not met is reported as not met. Status of what exists today is in the
 | Q4 | Mar-May 2028 | Projects/files decomposition decisions and first bespoke provider; Talk upstreaming; outside deployments |
 
 Work overlaps across quarters; the quarter is when the deliverable is due.
+
+## Done so far
+
+Built and tested in this repository (against fakes or in-process fixtures where
+an upstream is involved); none of it has run in production. Status per piece is
+in the [README](README.md#status).
+
+- Plugin contract v2, capability registry, `tables-native` and the NocoDB importer (Q1 deliverable, code complete; the realistic-size import check is still open).
+- Compute pool, sovereignty ledger and group-governed AI grants (Q2/Q3 code; see open items below).
+- Interfaces `files/v1`, `projects/v1`, `calendar/v1`, `chat/v1` with Nextcloud adapters (`plugins/nextcloud/adapters`), `mail/v1` with a Stalwart/Mailgun adapter, `forum/v1` with a Lemmy adapter (`plugins/forum`, design note `docs/BESPOKE-FORUM.md`), `learning/v1` with a Moodle adapter (`plugins/learning`, design note `docs/BESPOKE-LEARNING.md`). Each has a conformance suite and a gateway schema module. All adapters are tested against fakes only.
+- Unified GraphQL gateway (`packages/gateway`, `apps/api/src/routes-graphql.mjs`, [`docs/GATEWAY.md`](docs/GATEWAY.md), [ADR-004](docs/ADR-004-unified-gateway.md)).
+- Portal sign-in composed into the API: cookie session, trusted-proxy forward-auth, bearer tokens (`apps/api/src/sessions.mjs`).
+- Installer: `plinth-setup` (shell and `--gui`), `plinth-install` (archinstall 4.5), minimal ISO profile, catalog generated from plugin manifests ([`installer/README.md`](installer/README.md)).
+- `deploy/compose` builds a `plinth-api` image and requires `PLINTH_SESSION_SECRET`.
+
+## Open items from the integration work
+
+These were reported while building the items above. Each is a known gap, not
+a plan with a date.
+
+**Governance and AI**
+
+- AI grants and their audit log are held in memory and lost on restart.
+- `allow-hosted-fallback` cannot be switched on through config yet, so it has no effect.
+- The live-caption router (`plugins/live-whisper`) does not use the compute pool.
+- There is no HTTP route to submit a compute job: jobs enter the pool only through code that calls it directly.
+- Health double-counts: `/api/healthz` includes both the registry's probe and the plugin's own probe for the same provider.
+- JWT group claims are frozen for the 15-minute token life, so a group change shows up in the gateway only after the next refresh.
+
+**Adapters**
+
+- The Nextcloud, Moodle, Lemmy and JMAP/Mailgun adapters have not been run against a live upstream. Each plugin README lists the specific unverified behaviours.
+- The Nextcloud adapter refuses `chat/v1` posts and `files/v1` writes. It uses one service account, so writes would not be attributed to the member. Fixing this needs per-member credentials or delegated tokens.
+- The installer does not wire Nextcloud `user_oidc` to Authelia, so Nextcloud sign-in after an install needs manual configuration.
+- `plugins/live-whisper` and `plugins/nllb` have no installer manifest, so the installer cannot offer them.
+
+**Installer and deployment**
+
+- No real install has been run and no ISO has been built. The releng package removals in `installer/iso/packages.x86_64` were written without an archiso to diff against and are unverified.
+- `deploy/bare-metal/nginx/cloud.conf.tmpl` assumes php-fpm; the installer uses its own proxy template.
+- The Authelia template's LDAP bind DN looks wrong for lldap and needs checking against a running lldap.
+- The Stalwart template hard-codes a Let's Encrypt certificate path.
 
 ## Q1 (Jun-Aug 2027): contract v2, capability registry, bespoke tables
 

@@ -35,7 +35,7 @@ Dependencies point strictly inward:
    factories (`createMembershipModule`, `createDirectoryModule`,
    `createCmsModule`, `createOpsModule`). Plugins implement upstream
    integration contracts (`createNocodbPlugin`, `createNextcloudPlugin`,
-   `createMailPlugin`). Neither layer imports the other; cross-cutting
+   `createMailPlugin`, and the forum, learning, tables and compute plugins). Neither layer imports the other; cross-cutting
    behaviour goes through core ports injected at composition time.
 3. **Composition** (`apps/*`) is the outermost layer. `apps/api` wires the
    concrete identity adapter, job queue, command bus, modules and enabled
@@ -140,8 +140,8 @@ under "Capabilities and providers" above) with declared
 capabilities and identity hooks (user provisioned, access changed, silo
 created). They implement reconciliation (`reconcile`), targeted repair
 (`repair`) and honest health probes (`health`), and declare upstream
-compatibility via `versionPins`. The shipped adapters are NocoDB, Nextcloud
-and mail. NocoDB and other services without native OIDC use small Node SSO
+compatibility via `versionPins`. The adapters are NocoDB, Nextcloud,
+mail, forum (Lemmy) and learning (Moodle). NocoDB and other services without native OIDC use small Node SSO
 bridges behind nginx forward-auth; those bridges derive deterministic upstream
 sessions and bind cookies to the authenticated identity. See
 [`docs/PLUGIN-CONTRACT.md`](PLUGIN-CONTRACT.md).
@@ -187,6 +187,50 @@ tests; none of this has run in production. The API also accepts
 `capabilityProviders` in the org config, validated at startup. A provider named
 there that is not enabled, or a second provider for one interface with no choice
 made, stops startup instead of being guessed.
+
+## Gateway, interfaces, providers and link modules
+
+`POST /graphql` is the one typed entry point to every enabled capability
+(`apps/api/src/routes-graphql.mjs`, `packages/gateway`; use and configuration
+in [`GATEWAY.md`](GATEWAY.md), reasoning in
+[`ADR-004`](ADR-004-unified-gateway.md)).
+
+```text
+request
+  |  cookie <slug>.sid | forward-auth headers (trusted proxy only) | bearer JWT | bearer static token
+  v
+apps/api/src/sessions.mjs   -> viewer { id, displayName, groups } | anonymous | 401
+  v
+packages/gateway            -> schema built once at startup; depth/cost limits;
+  |                            per-field access from the viewer's groups; CSRF check on cookie mutations
+  v
+capability registry         -> interface id -> the one resolved provider
+  v
+provider (plugin)           -> tables-native | NocoDB | Nextcloud adapter | Moodle | Lemmy | ...
+```
+
+Three kinds of module cooperate:
+
+- **Interface.** `plugins/<x>/interface.mjs` defines a contract such as
+  `files/v1`, with `conformance.mjs` as the provider-agnostic test suite. The
+  interfaces today: `tables/v1`, `files/v1`, `projects/v1`, `calendar/v1`,
+  `chat/v1`, `mail/v1`, `forum/v1`, `learning/v1`, `ai-inference/v1`.
+- **Provider.** A plugin that declares `provides: [{ interface, kind }]` and
+  passes the suite. One plugin may provide several interfaces (the Nextcloud
+  plugin provides four through `plugins/nextcloud/adapters`). Kinds are
+  `bespoke`, `upstream-adapter` and `hosted`.
+- **Schema module and link module.** Each provider directory may hold a
+  `graphql.mjs` that adds types for its own interface, and a link module
+  (`graphql-links.mjs`) may add a field that spans two interfaces, for example
+  a project's forum community (the mechanism exists and is tested; no
+  shipped plugin has a link module yet). A schema module may extend only its own types.
+  A link module loads only when every interface it requires is enabled.
+
+An interface with no provider contributes no types and no fields, so the schema
+is also the list of what a deployment runs; `gateway.describe()` reports what
+was skipped and why. Anonymous callers can read only the `capabilities` and
+`sovereignty` fields. Group claims come from the access JWT, so a group change
+reaches the gateway at the next token refresh (15 minutes at most).
 
 ## AI inference and the compute pool
 
@@ -302,6 +346,42 @@ organisation URL, logo, taxonomy or member list is baked in. Its supported
 Nextcloud major range is pinned for the Nextcloud plugin's upgrade guard; see
 [`docs/RUNBOOKS.md`](RUNBOOKS.md).
 
+## Installer flow
+
+The installer (`installer/`) applies the same "enable only what you want"
+model to a host. [`installer/README.md`](../installer/README.md) and
+[`installer/plinth_setup/README.md`](../installer/plinth_setup/README.md) have
+the detail.
+
+```text
+plugin manifests + installer/catalog-overrides.json
+        |  node installer/build-catalog.mjs
+        v
+installer/catalog.json   (components: interfaces, kinds, packages, containers,
+        |                 units, ports, secrets, sovereignty facts)
+        |  selection: checklist | --select | --gui | /etc/plinth/selection.json
+        v
+resolve(catalog, selection) -> Plan   (pure: dependency closure, conflicts,
+        |                              capability_providers, secrets to generate)
+        v
+apply_plan(plan, executor)   (preflight, secrets, packages, postgres, containers,
+                              render config, services, migrations, app, nginx,
+                              first admin; each step skipped if already done)
+```
+
+- The catalog is generated from the plugin manifests, so a plugin that declares
+  an interface shows up as a choice, and the resolved plan writes
+  `capabilityProviders` into the org config. Two components providing one
+  interface, or claiming one port, are refused.
+- `plinth-setup` runs on an existing Arch host (terminal checklist, flags, or
+  `--gui` on 127.0.0.1). `plinth-install` partitions a blank disk with
+  archinstall 4.5, writes `/etc/plinth/selection.json` and installs a
+  `plinth-firstboot.service` oneshot that runs `plinth-setup --config
+  /etc/plinth/selection.json --yes` on first boot, retrying until it succeeds.
+- Status: the resolver and apply steps are tested with a fake executor. No real
+  install has run, no ISO has been built, and the first-boot unit has not run
+  on a real boot.
+
 ## Deployment topology
 
 ```text
@@ -322,6 +402,11 @@ and [`docs/RUNBOOKS.md`](RUNBOOKS.md).
 
 - [`docs/ADR-001-plugin-architecture.md`](ADR-001-plugin-architecture.md)
 - [`docs/ADR-002-honest-health-and-drift.md`](ADR-002-honest-health-and-drift.md)
+- [`docs/ADR-003-capability-providers.md`](ADR-003-capability-providers.md)
+- [`docs/ADR-004-unified-gateway.md`](ADR-004-unified-gateway.md)
+- [`docs/GATEWAY.md`](GATEWAY.md)
 - [`docs/PLUGIN-CONTRACT.md`](PLUGIN-CONTRACT.md)
+- [`docs/BESPOKE-NEXTCLOUD.md`](BESPOKE-NEXTCLOUD.md), [`docs/BESPOKE-LEARNING.md`](BESPOKE-LEARNING.md), [`docs/BESPOKE-FORUM.md`](BESPOKE-FORUM.md)
+- [`installer/README.md`](../installer/README.md)
 - [`docs/SOVEREIGNTY.md`](SOVEREIGNTY.md)
 - [`docs/RUNBOOKS.md`](RUNBOOKS.md)
