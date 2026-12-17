@@ -1,0 +1,95 @@
+// Styles for markup that theme_plinth renders itself (navbar brand, front page).
+
+// Navbar brand: the compact logo beside the site name.
+.pl-brand {
+    gap: .6rem;
+    font-size: .9rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.pl-brand-mark {
+    width: 2rem;
+    height: 2rem;
+    flex: none;
+}
+
+// Front page body: title, subtitle and copy, like regular site pages.
+.pl-welcome {
+    max-width: 52rem;
+    margin: 2rem 0 2.5rem;
+
+    h1 {
+        font: 700 clamp(2rem, 3.6vw, 2.75rem)/1.15 $pl-font;
+        letter-spacing: -.02em;
+        margin-bottom: .75rem;
+    }
+    p {
+        font-size: 1.05rem;
+        line-height: 1.7;
+        max-width: 44rem;
+    }
+    .pl-welcome-subtitle {
+        color: $pl-muted;
+        font-size: 1.25rem;
+        line-height: 1.5;
+        margin-bottom: 1.25rem;
+    }
+}
+
+// course category rail: inline after the welcome on narrow screens, anchored to the viewport's
+// left edge (below the fixed navbar) from lg up.
+$pl-series-width: 16rem;
+.pl-series {
+    border-top: 2px solid $pl-line;
+    padding-top: 1rem;
+    margin-bottom: 2rem;
+}
+.pl-series-heading {
+    margin: 0 0 .75rem;
+    color: $pl-muted;
+    font-size: .75rem;
+    font-weight: 800;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+}
+.pl-series-nav {
+    li {
+        margin-bottom: 1rem;
+    }
+    a {
+        display: block;
+        color: $pl-text;
+        font-size: 1.1rem;
+        font-weight: 600;
+        text-decoration: none;
+
+        &:hover,
+        &:focus {
+            color: $pl-purple;
+        }
+    }
+    span {
+        display: block;
+        color: $pl-muted;
+        font-size: .85rem;
+    }
+}
+@include media-breakpoint-up(lg) {
+    #page.pl-has-series {
+        padding-left: $pl-series-width;
+    }
+    .pl-series {
+        position: fixed;
+        z-index: $zindex-fixed - 1;
+        top: $navbar-height;
+        bottom: 0;
+        left: 0;
+        width: $pl-series-width;
+        margin: 0;
+        overflow-y: auto;
+        padding: 2.5rem 1.5rem;
+        border-top: 0;
+        border-right: 1px solid $pl-line;
+        background: $pl-surface;
+    }
+}

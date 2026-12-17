@@ -147,7 +147,7 @@ else
 fi
 
 paths=(
-  "$BACKUP_ROOT/lldap" "$BACKUP_ROOT/nocodb"
+  "$BACKUP_ROOT/lldap" "$BACKUP_ROOT/nocodb" "$BACKUP_ROOT/moodle"
   /etc /root /usr/local/lib /usr/local/bin /var/lib/plinth
   /var/lib/nextcloud/apps /var/lib/nocodb
   /var/lib/grafana/grafana.db

@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# Moodle behind a host reverse proxy. The database has no host port; the web container is
+# published on 127.0.0.1 only. Project name is fixed so backups can find the db container.
+name: plinth-learning
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PLINTH_LEARN_DB_NAME:-moodle}
+      POSTGRES_USER: ${PLINTH_LEARN_DB_USER:-moodle}
+      POSTGRES_PASSWORD: ${PLINTH_LEARN_DB_PASSWORD:?run scripts/setup-env.sh first}
+    volumes:
+      - moodle-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks:
+      - backend
+
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    ports:
+      - "127.0.0.1:${PLINTH_LEARN_PORT:-8094}:80"
+    # lldap usually listens on the host. host.docker.internal lets the container reach it;
+    # lldap must be bound to an address the Docker bridge can reach (see README).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - moodle-data:/var/www/moodledata
+      - moodle-config:/var/www/moodle-config
+    networks:
+      - backend
+
+  cron:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      web:
+        condition: service_started
+    env_file: .env
+    command: ["sh", "-c", "while :; do su -s /bin/sh www-data -c 'php /var/www/html/admin/cli/cron.php'; sleep 60; done"]
+    volumes:
+      - moodle-data:/var/www/moodledata
+      - moodle-config:/var/www/moodle-config
+    networks:
+      - backend
+
+volumes:
+  moodle-db:
+  moodle-data:
+  moodle-config:
+
+networks:
+  backend:
+    driver: bridge

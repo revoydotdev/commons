@@ -20,6 +20,7 @@ after any change to these scripts.
 | `backup-nextcloud-data.sh` | Maintenance-mode-safe hard-linked rsync snapshot of Nextcloud data and config. |
 | `backup-stalwart-mail.sh` | Stop Stalwart briefly, tar its data directory, restart, verify archive. |
 | `backup-nocodb.sh` | Gzip-compressed plain SQL dump of the NocoDB database (`DB_NAME`). |
+| `backup-moodle.sh` | Optional. `pg_dump` of the Moodle database from its compose container, plus a tar of `moodledata`; one timestamped directory per run. |
 | `offsite-backup.sh` | Restic files snapshot plus streamed Stalwart tar to `OFFSITE_TARGET`, with textfile metrics. |
 | `systemd/plinth-backup-*.service`, `.timer` | One service and timer per script. |
 | `backup.env.example` | Reference configuration; copy to `/etc/plinth/backup.env`. |
@@ -67,6 +68,12 @@ after any change to these scripts.
      plinth-backup-offsite.timer
    ```
 
+   Optional, only on a host running the `learning-moodle` stack: also install
+   `backup-moodle.sh` into `/usr/local/lib/plinth/` and enable
+   `plinth-backup-moodle.timer`. Restore the `moodle.dump` and `moodledata.tar.gz`
+   from the same timestamp together (`pg_restore` into an empty database, extract
+   the archive into the `moodle-data` volume).
+
 4. Run each local job once manually and check `journalctl -u
    plinth-backup-<job>` before trusting the schedule:
 
@@ -92,6 +99,7 @@ maintenance window differs.
 | --- | --- | --- | --- |
 | 02:15 | `plinth-backup-postgres.timer` | `postgres/<stamp>/` | `POSTGRES_RETENTION_DAYS` (30) |
 | 02:30 | `plinth-backup-nocodb.timer` | `nocodb/<DB_NAME>-<stamp>.sql.gz` | `NOCODB_RETENTION_DAYS` (60) |
+| 02:45 | `plinth-backup-moodle.timer` (optional) | `moodle/<stamp>/{moodle.dump,moodledata.tar.gz}` | `MOODLE_RETENTION_DAYS` (30) |
 | 03:00 | `plinth-backup-lldap.timer` | `lldap/lldap-<stamp>.tar.gz` | `LLDAP_RETENTION_DAYS` (60) |
 | 03:10 | `plinth-backup-stalwart-mail.timer` | `stalwart-mail/stalwart-mail-<stamp>.tar.gz` | `STALWART_RETENTION_DAYS` (30) |
 | 03:30 | `plinth-backup-nextcloud-data.timer` | `nextcloud-data/<stamp>/{data,config}` | `NEXTCLOUD_SNAPSHOT_RETENTION` (7) |
@@ -169,6 +177,7 @@ main variables are:
 | `POSTGRES_OS_USER`, `POSTGRES_RETENTION_DAYS` | postgres, nocodb | OS user for `pg_dump`/`psql`; retention days. |
 | `EXTRA_POSTGRES_COMPOSE_PROJECT`, `EXTRA_POSTGRES_COMPOSE_SERVICE`, `EXTRA_POSTGRES_DB_NAME` | postgres | Optional extra containerized Postgres database. |
 | `DB_NAME`, `NOCODB_RETENTION_DAYS` | nocodb | Database name and retention days. |
+| `MOODLE_COMPOSE_PROJECT`, `MOODLE_BACKUP_DATAROOT`, `MOODLE_RETENTION_DAYS` | moodle | Compose project to find the containers, whether to archive `moodledata`, retention days. |
 | `LLDAP_DATA_DIR`, `LLDAP_RETENTION_DAYS` | lldap | Source directory and retention days. |
 | `STALWART_DATA_DIR`, `STALWART_SERVICE`, `STALWART_RETENTION_DAYS` | stalwart | Source directory, unit, and retention days. |
 | `NEXTCLOUD_DATA_DIR`, `NEXTCLOUD_CONFIG_DIR`, `NEXTCLOUD_OCC`, `NEXTCLOUD_USER`, `NEXTCLOUD_PHP_BIN`, `NEXTCLOUD_SNAPSHOT_RETENTION` | nextcloud | Paths, runtime user/php binary, and snapshot count. |
@@ -185,6 +194,8 @@ temp-file + rename, mode `0644`) into `TEXTFILE_DIR`:
 - `plinth_backup_postgres_failures`
 - `plinth_backup_postgres_bytes`
 - `plinth_backup_postgres_last_success_timestamp_seconds`
+- `plinth_backup_moodle_failures`
+- `plinth_backup_moodle_last_success_timestamp_seconds`
 - `plinth_backup_offsite_failures`
 - `plinth_backup_offsite_added_bytes`
 - `plinth_backup_offsite_duration_seconds`
