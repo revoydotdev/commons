@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+[Unit]
+Description=Plinth forum SSO bridge (Lemmy)
+After=network-online.target plinth-lemmy.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+EnvironmentFile=/etc/plinth/forum-sso.env
+ExecStart=/usr/bin/node /opt/plinth/plugins/forum/sso-bridge/server.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

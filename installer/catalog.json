@@ -1,0 +1,1178 @@
+{
+  "catalogVersion": 1,
+  "generatedBy": "installer/build-catalog.mjs",
+  "components": [
+    {
+      "id": "postgres",
+      "title": "PostgreSQL",
+      "summary": "Database for the portal and every service that needs one.",
+      "interfaces": [],
+      "providers": {},
+      "kinds": {},
+      "pluginIds": [],
+      "capabilities": [],
+      "requires": [],
+      "pacman": [
+        "postgresql"
+      ],
+      "containers": [],
+      "compose": null,
+      "commands": [],
+      "units": [
+        "postgresql.service"
+      ],
+      "ports": [
+        {
+          "port": 5432,
+          "bind": "127.0.0.1",
+          "purpose": "postgres"
+        }
+      ],
+      "databases": [
+        "plinth"
+      ],
+      "files": [],
+      "envFiles": [],
+      "env": {},
+      "vars": {},
+      "secrets": [
+        "POSTGRES_PASSWORD"
+      ],
+      "requiredEnv": [],
+      "externalEnv": [],
+      "sovereignty": {
+        "runsOn": "self-hosted",
+        "upstream": null,
+        "dataLocation": "/var/lib/postgres on this host",
+        "exitPath": "pg_dump of each database",
+        "note": "Runs on this host. No external services.",
+        "externalServices": []
+      },
+      "note": "",
+      "default": true,
+      "core": true
+    },
+    {
+      "id": "identity",
+      "title": "Identity (lldap + Authelia)",
+      "summary": "Member directory and single sign-on for every other service.",
+      "interfaces": [],
+      "providers": {},
+      "kinds": {},
+      "pluginIds": [],
+      "capabilities": [],
+      "requires": [
+        "postgres"
+      ],
+      "pacman": [
+        "valkey"
+      ],
+      "containers": [
+        {
+          "name": "lldap",
+          "image": "lldap/lldap",
+          "pin": "v0.6.4",
+          "unit": true,
+          "envFile": "/etc/plinth/lldap.env",
+          "volumes": [],
+          "dirs": []
+        },
+        {
+          "name": "authelia",
+          "image": "authelia/authelia",
+          "pin": "4.38.19",
+          "unit": true,
+          "envFile": "/etc/plinth/authelia.env",
+          "volumes": [
+            "/etc/authelia:/config:ro",
+            "/var/lib/plinth/authelia:/var/lib/authelia"
+          ],
+          "dirs": [
+            "/var/lib/plinth/authelia"
+          ]
+        }
+      ],
+      "compose": null,
+      "commands": [],
+      "units": [
+        "valkey.service"
+      ],
+      "ports": [
+        {
+          "port": 6379,
+          "bind": "127.0.0.1",
+          "purpose": "valkey (Authelia sessions)"
+        },
+        {
+          "port": 3890,
+          "bind": "127.0.0.1",
+          "purpose": "lldap LDAP"
+        },
+        {
+          "port": 17170,
+          "bind": "127.0.0.1",
+          "purpose": "lldap web UI and API"
+        },
+        {
+          "port": 9091,
+          "bind": "127.0.0.1",
+          "purpose": "Authelia"
+        }
+      ],
+      "databases": [
+        "lldap"
+      ],
+      "files": [
+        {
+          "src": "installer/plinth_setup/templates/valkey.conf.tmpl",
+          "dest": "/etc/valkey/valkey.conf",
+          "mode": "0640",
+          "group": "valkey",
+          "backup": true
+        },
+        {
+          "src": "deploy/bare-metal/authelia/configuration.yml.tmpl",
+          "dest": "/etc/authelia/configuration.yml",
+          "mode": "0640"
+        }
+      ],
+      "envFiles": [
+        {
+          "path": "/etc/plinth/lldap.env",
+          "entries": {
+            "LLDAP_LDAP_BASE_DN": "${LLDAP_BASE_DN}",
+            "LLDAP_LDAP_USER_PASS": "${LLDAP_ADMIN_PASSWORD}",
+            "LLDAP_JWT_SECRET": "${LLDAP_JWT_SECRET}",
+            "LLDAP_DATABASE_URL": "${LLDAP_DATABASE_URL}",
+            "LLDAP_LDAP_HOST": "127.0.0.1",
+            "LLDAP_HTTP_HOST": "127.0.0.1"
+          }
+        },
+        {
+          "path": "/etc/plinth/authelia.env",
+          "entries": {
+            "AUTHELIA_SESSION_REDIS_PASSWORD": "${REDIS_PASSWORD}",
+            "AUTHELIA_AUTHENTICATION_BACKEND_LDAP_PASSWORD": "${LLDAP_ADMIN_PASSWORD}"
+          }
+        }
+      ],
+      "env": {},
+      "vars": {},
+      "secrets": [
+        "LLDAP_ADMIN_PASSWORD",
+        "LLDAP_JWT_SECRET",
+        "REDIS_PASSWORD",
+        "AUTHELIA_STORAGE_ENCRYPTION_KEY",
+        "AUTHELIA_SESSION_SECRET",
+        "AUTHELIA_JWT_SECRET",
+        "AUTHELIA_OIDC_HMAC_SECRET",
+        "AUTHELIA_OIDC_JWKS_KEY",
+        "AUTHELIA_OIDC_NEXTCLOUD_SECRET",
+        "AUTHELIA_SMTP_PASSWORD",
+        "LLDAP_SMTP_PASSWORD"
+      ],
+      "requiredEnv": [],
+      "externalEnv": [],
+      "sovereignty": {
+        "runsOn": "self-hosted",
+        "upstream": null,
+        "dataLocation": "lldap database in this host's PostgreSQL; Authelia sqlite under /var/lib/plinth/authelia",
+        "exitPath": "LDAP export from lldap; all data is on this host",
+        "note": "Both run as pinned containers on this host. Nothing is sent outside.",
+        "externalServices": []
+      },
+      "note": "",
+      "default": true,
+      "core": true
+    },
+    {
+      "id": "portal",
+      "title": "Portal API and worker",
+      "summary": "The Plinth API, job worker and gateway.",
+      "interfaces": [],
+      "providers": {},
+      "kinds": {},
+      "pluginIds": [],
+      "capabilities": [],
+      "requires": [
+        "postgres",
+        "identity"
+      ],
+      "pacman": [
+        "nodejs",
+        "npm"
+      ],
+      "containers": [],
+      "compose": null,
+      "commands": [],
+      "units": [
+        "plinth-api.service",
+        "plinth-worker.service"
+      ],
+      "ports": [
+        {
+          "port": 5000,
+          "bind": "127.0.0.1",
+          "purpose": "Plinth API"
+        }
+      ],
+      "databases": [],
+      "files": [
+        {
+          "src": "deploy/bare-metal/plinth-api.service",
+          "dest": "/etc/systemd/system/plinth-api.service",
+          "mode": "0644"
+        },
+        {
+          "src": "deploy/bare-metal/plinth-worker.service",
+          "dest": "/etc/systemd/system/plinth-worker.service",
+          "mode": "0644"
+        }
+      ],
+      "envFiles": [],
+      "env": {},
+      "vars": {},
+      "secrets": [
+        "PLINTH_ADMIN_TOKEN"
+      ],
+      "requiredEnv": [],
+      "externalEnv": [],
+      "sovereignty": {
+        "runsOn": "self-hosted",
+        "upstream": null,
+        "dataLocation": "PostgreSQL database plinth on this host",
+        "exitPath": "pg_dump of the plinth database",
+        "note": "Runs on this host. No external services.",
+        "externalServices": []
+      },
+      "note": "",
+      "default": true,
+      "core": true
+    },
+    {
+      "id": "nginx",
+      "title": "nginx",
+      "summary": "Public web front door with Authelia forward-auth and TLS.",
+      "interfaces": [],
+      "providers": {},
+      "kinds": {},
+      "pluginIds": [],
+      "capabilities": [],
+      "requires": [
+        "portal"
+      ],
+      "pacman": [
+        "nginx",
+        "openssl"
+      ],
+      "containers": [],
+      "compose": null,
+      "commands": [],
+      "units": [
+        "nginx.service"
+      ],
+      "ports": [
+        {
+          "port": 80,
+          "bind": "0.0.0.0",
+          "purpose": "http redirect"
+        },
+        {
+          "port": 443,
+          "bind": "0.0.0.0",
+          "purpose": "https"
+        }
+      ],
+      "databases": [],
+      "files": [
+        {
+          "src": "installer/plinth_setup/templates/nginx.conf.tmpl",
+          "dest": "/etc/nginx/nginx.conf",
+          "mode": "0644",
+          "backup": true
+        },
+        {
+          "src": "deploy/bare-metal/nginx-vhost.conf.tmpl",
+          "dest": "/etc/nginx/conf.d/plinth.conf",
+          "mode": "0644"
+        },
+        {
+          "src": "installer/plinth_setup/templates/auth-proxy.conf.tmpl",
+          "dest": "/etc/nginx/conf.d/plinth-auth.conf",
+          "mode": "0644"
+        }
+      ],
+      "envFiles": [],
+      "env": {},
+      "vars": {},
+      "secrets": [],
+      "requiredEnv": [],
+      "externalEnv": [],
+      "sovereignty": {
+        "runsOn": "self-hosted",
+        "upstream": null,
+        "dataLocation": "none (configuration only)",
+        "exitPath": "any reverse proxy that supports auth_request",
+        "note": "Runs on this host. A self-signed certificate is created if none exists; replace it before inviting members.",
+        "externalServices": []
+      },
+      "note": "",
+      "default": true,
+      "core": true
+    },
+    {
+      "id": "tables-native",
+      "title": "Tables (native)",
+      "summary": "Plinth's own table store in the deployment's PostgreSQL.",
+      "interfaces": [
+        "tables/v1"
+      ],
+      "providers": {
+        "tables/v1": "tables-native"
+      },
+      "kinds": {
+        "tables/v1": "bespoke"
+      },
+      "pluginIds": [
+        "tables-native"
+      ],
+      "capabilities": [
+        "cap-tables-read",
+        "cap-tables-edit"
+      ],
+      "requires": [
+        "portal"
+      ],
+      "pacman": [],
+      "containers": [],
+      "compose": null,
+      "commands": [],
+      "units": [],
+      "ports": [],
+      "databases": [],
+      "files": [],
+      "envFiles": [],
+      "env": {},
+      "vars": {},
+      "secrets": [],
+      "requiredEnv": [],
+      "externalEnv": [],
+      "sovereignty": {
+        "runsOn": "self-hosted",
+        "upstream": null,
+        "dataLocation": "deployment-postgres (schema plinth_tables)",
+        "exitPath": "pg_dump --schema=plinth_tables, or CSV export per table (exportCsv); no proprietary format",
+        "note": "",
+        "externalServices": []
+      },
+      "note": "Choose this or NocoDB for tables, not both.",
+      "default": true,
+      "core": false
+    },
+    {
+      "id": "nocodb",
+      "title": "Tables (NocoDB)",
+      "summary": "NocoDB as the tables provider, in a pinned container.",
+      "interfaces": [
+        "tables/v1"
+      ],
+      "providers": {
+        "tables/v1": "nocodb"
+      },
+      "kinds": {
+        "tables/v1": "upstream-adapter"
+      },
+      "pluginIds": [
+        "nocodb"
+      ],
+      "capabilities": [
+        "cap-nocodb-read",
+        "cap-nocodb-edit"
+      ],
+      "requires": [
+        "postgres",
+        "portal"
+      ],
+      "pacman": [],
+      "containers": [
+        {
+          "name": "nocodb",
+          "image": "nocodb/nocodb",
+          "pin": "0.301.5",
+          "unit": true,
+          "envFile": "/etc/plinth/nocodb.env",
+          "volumes": [
+            "/var/lib/plinth/nocodb:/usr/app/data"
+          ],
+          "dirs": [
+            "/var/lib/plinth/nocodb"
+          ]
+        }
+      ],
+      "compose": null,
+      "commands": [],
+      "units": [],
+      "ports": [
+        {
+          "port": 8081,
+          "bind": "127.0.0.1",
+          "purpose": "NocoDB"
+        }
+      ],
+      "databases": [
+        "nocodb"
+      ],
+      "files": [],
+      "envFiles": [
+        {
+          "path": "/etc/plinth/nocodb.env",
+          "entries": {
+            "PORT": "8081",
+            "NC_DB": "pg://127.0.0.1:5432?u=plinth&p=${POSTGRES_PASSWORD}&d=nocodb",
+            "NC_AUTH_JWT_SECRET": "${NOCODB_JWT_SECRET}"
+          }
+        }
+      ],
+      "env": {},
+      "vars": {},
+      "secrets": [
+        "NOCODB_JWT_SECRET"
+      ],
+      "requiredEnv": [],
+      "externalEnv": [],
+      "sovereignty": {
+        "runsOn": "self-hosted",
+        "upstream": "NocoDB",
+        "dataLocation": "NocoDB database on the deployment (its own Postgres)",
+        "exitPath": "Export each base from NocoDB (CSV or the NocoDB API) or dump its Postgres database; switch capabilityProviders[\"tables/v1\"] to another provider.",
+        "note": "",
+        "externalServices": []
+      },
+      "note": "Not in the official Arch repositories; runs as a pinned container.",
+      "default": false,
+      "core": false
+    },
+    {
+      "id": "nextcloud",
+      "title": "Files and projects (Nextcloud)",
+      "summary": "Nextcloud in a pinned container, for files and project spaces.",
+      "interfaces": [
+        "files/v1",
+        "projects/v1"
+      ],
+      "providers": {
+        "files/v1": "nextcloud",
+        "projects/v1": "nextcloud"
+      },
+      "kinds": {
+        "files/v1": "upstream-adapter",
+        "projects/v1": "upstream-adapter"
+      },
+      "pluginIds": [
+        "nextcloud"
+      ],
+      "capabilities": [
+        "cap-nextcloud"
+      ],
+      "requires": [
+        "postgres",
+        "identity",
+        "portal",
+        "nginx"
+      ],
+      "pacman": [],
+      "containers": [
+        {
+          "name": "nextcloud",
+          "image": "nextcloud",
+          "pin": "34.0.7-apache",
+          "unit": true,
+          "envFile": "/etc/plinth/nextcloud.env",
+          "volumes": [
+            "/var/lib/plinth/nextcloud:/var/www/html",
+            "/etc/plinth/nextcloud/ports.conf:/etc/apache2/ports.conf:ro",
+            "/etc/plinth/nextcloud/000-default.conf:/etc/apache2/sites-enabled/000-default.conf:ro"
+          ],
+          "dirs": [
+            "/var/lib/plinth/nextcloud"
+          ]
+        }
+      ],
+      "compose": null,
+      "commands": [],
+      "units": [],
+      "ports": [
+        {
+          "port": 8082,
+          "bind": "127.0.0.1",
+          "purpose": "Nextcloud"
+        }
+      ],
+      "databases": [
+        "nextcloud"
+      ],
+      "files": [
+        {
+          "src": "installer/plinth_setup/templates/cloud-proxy.conf.tmpl",
+          "dest": "/etc/nginx/conf.d/plinth-cloud.conf",
+          "mode": "0644"
+        },
+        {
+          "src": "installer/plinth_setup/templates/nextcloud-ports.conf",
+          "dest": "/etc/plinth/nextcloud/ports.conf",
+          "mode": "0644"
+        },
+        {
+          "src": "installer/plinth_setup/templates/nextcloud-vhost.conf",
+          "dest": "/etc/plinth/nextcloud/000-default.conf",
+          "mode": "0644"
+        }
+      ],
+      "envFiles": [
+        {
+          "path": "/etc/plinth/nextcloud.env",
+          "entries": {
+            "POSTGRES_HOST": "127.0.0.1",
+            "POSTGRES_DB": "nextcloud",
+            "POSTGRES_USER": "plinth",
+            "POSTGRES_PASSWORD": "${POSTGRES_PASSWORD}",
+            "NEXTCLOUD_ADMIN_USER": "admin",
+            "NEXTCLOUD_ADMIN_PASSWORD": "${NEXTCLOUD_ADMIN_PASSWORD}",
+            "NEXTCLOUD_TRUSTED_DOMAINS": "${CLOUD_HOST}",
+            "TRUSTED_PROXIES": "127.0.0.1",
+            "OVERWRITEPROTOCOL": "https"
+          }
+        }
+      ],
+      "env": {},
+      "vars": {},
+      "secrets": [
+        "NEXTCLOUD_ADMIN_PASSWORD"
+      ],
+      "requiredEnv": [],
+      "externalEnv": [],
+      "sovereignty": {
+        "runsOn": "self-hosted",
+        "upstream": "Nextcloud",
+        "dataLocation": "Nextcloud data directory and database on the deployment",
+        "exitPath": "Copy the Nextcloud data directory (files are plain files) and dump its database; group folders, collectives and calendars export through standard WebDAV, Markdown and iCalendar.",
+        "note": "",
+        "externalServices": []
+      },
+      "note": "Container, not the Arch package: the Nextcloud plugin supports versions 33-34 and Arch ships 35.",
+      "default": false,
+      "core": false
+    },
+    {
+      "id": "mail",
+      "title": "Mail (Stalwart)",
+      "summary": "Self-hosted mail server for member mailboxes.",
+      "interfaces": [
+        "mail/v1"
+      ],
+      "providers": {
+        "mail/v1": "mail"
+      },
+      "kinds": {
+        "mail/v1": "upstream-adapter"
+      },
+      "pluginIds": [
+        "mail"
+      ],
+      "capabilities": [
+        "cap-mail-admin"
+      ],
+      "requires": [
+        "portal"
+      ],
+      "pacman": [],
+      "containers": [
+        {
+          "name": "stalwart",
+          "image": "stalwartlabs/stalwart",
+          "pin": "v0.15.5",
+          "unit": true,
+          "envFile": "/etc/plinth/stalwart.env",
+          "volumes": [
+            "/etc/stalwart-mail:/opt/stalwart/etc",
+            "/var/lib/stalwart-mail:/opt/stalwart/data"
+          ],
+          "dirs": [
+            "/etc/stalwart-mail",
+            "/var/lib/stalwart-mail"
+          ]
+        }
+      ],
+      "compose": null,
+      "commands": [],
+      "units": [],
+      "ports": [
+        {
+          "port": 25,
+          "bind": "127.0.0.1",
+          "purpose": "loopback relay"
+        },
+        {
+          "port": 465,
+          "bind": "0.0.0.0",
+          "purpose": "submission (TLS)"
+        },
+        {
+          "port": 587,
+          "bind": "0.0.0.0",
+          "purpose": "submission (STARTTLS)"
+        },
+        {
+          "port": 993,
+          "bind": "0.0.0.0",
+          "purpose": "IMAP (TLS)"
+        },
+        {
+          "port": 8443,
+          "bind": "127.0.0.1",
+          "purpose": "Stalwart admin API"
+        }
+      ],
+      "databases": [],
+      "files": [
+        {
+          "src": "deploy/bare-metal/stalwart/config.toml.tmpl",
+          "dest": "/etc/stalwart-mail/config.toml",
+          "mode": "0640"
+        }
+      ],
+      "envFiles": [
+        {
+          "path": "/etc/plinth/stalwart.env",
+          "entries": {
+            "STALWART_PATH": "/opt/stalwart"
+          }
+        }
+      ],
+      "env": {},
+      "vars": {
+        "SMTP_RELAY_HOST": "localhost",
+        "MAIL_RELAY_USER": "relay"
+      },
+      "secrets": [
+        "STALWART_ADMIN_SECRET",
+        "STALWART_DKIM_RSA_PRIVATE_KEY",
+        "STALWART_DKIM_ED25519_PRIVATE_KEY"
+      ],
+      "requiredEnv": [],
+      "externalEnv": [],
+      "sovereignty": {
+        "runsOn": "mixed",
+        "upstream": "Stalwart Mail Server",
+        "dataLocation": "Mailboxes in the self-hosted mail server; reply-relay tokens in the portal database",
+        "exitPath": "Mailboxes are standard IMAP; export with an IMAP sync tool or copy the mail store. Reply tokens are rows in the portal database.",
+        "note": "",
+        "externalServices": [
+          {
+            "name": "Mailgun",
+            "purpose": "Outbound relay and inbound routing when the mailgun transport is configured",
+            "dataShared": [
+              "message content",
+              "recipient addresses"
+            ],
+            "optional": true,
+            "defaultEnabled": false,
+            "exitPath": "Switch the transport to smtp with a self-hosted or other relay and repoint MX records; mail already delivered stays in local mailboxes."
+          }
+        ]
+      },
+      "note": "The Arch package is Stalwart 1.x; the repo's config template targets 0.15, so it runs as the pinned 0.15.5 container.",
+      "default": false,
+      "core": false
+    },
+    {
+      "id": "forum",
+      "title": "Forum (Lemmy)",
+      "summary": "Members-only Lemmy forum behind SSO.",
+      "interfaces": [
+        "forum/v1"
+      ],
+      "providers": {
+        "forum/v1": "forum"
+      },
+      "kinds": {
+        "forum/v1": "upstream-adapter"
+      },
+      "pluginIds": [
+        "forum"
+      ],
+      "capabilities": [
+        "cap-lemmy"
+      ],
+      "requires": [
+        "postgres",
+        "identity",
+        "portal",
+        "nginx"
+      ],
+      "pacman": [],
+      "containers": [
+        {
+          "name": "lemmy",
+          "image": "dessalines/lemmy",
+          "pin": "0.19.22",
+          "unit": false,
+          "envFile": null,
+          "volumes": [],
+          "dirs": []
+        },
+        {
+          "name": "lemmy-ui",
+          "image": "dessalines/lemmy-ui",
+          "pin": "0.19.22",
+          "unit": false,
+          "envFile": null,
+          "volumes": [],
+          "dirs": []
+        },
+        {
+          "name": "pictrs",
+          "image": "asonix/pictrs",
+          "pin": "0.5.24",
+          "unit": false,
+          "envFile": null,
+          "volumes": [],
+          "dirs": []
+        }
+      ],
+      "compose": null,
+      "commands": [],
+      "units": [
+        "plinth-lemmy.service",
+        "plinth-lemmy-admin-mods.timer",
+        "plinth-forum-sso.service"
+      ],
+      "ports": [
+        {
+          "port": 8536,
+          "bind": "127.0.0.1",
+          "purpose": "Lemmy"
+        },
+        {
+          "port": 1236,
+          "bind": "127.0.0.1",
+          "purpose": "lemmy-ui"
+        },
+        {
+          "port": 8537,
+          "bind": "127.0.0.1",
+          "purpose": "pict-rs"
+        },
+        {
+          "port": 5051,
+          "bind": "127.0.0.1",
+          "purpose": "forum SSO bridge"
+        }
+      ],
+      "databases": [
+        "lemmy"
+      ],
+      "files": [
+        {
+          "src": "plugins/forum/infra/docker-compose.yml.tmpl",
+          "dest": "/etc/lemmy/docker-compose.yml",
+          "mode": "0644"
+        },
+        {
+          "src": "plugins/forum/infra/config.hjson.tmpl",
+          "dest": "/etc/lemmy/config.hjson",
+          "mode": "0640",
+          "owner": "1000"
+        },
+        {
+          "src": "plugins/forum/infra/plinth-lemmy.service",
+          "dest": "/etc/systemd/system/plinth-lemmy.service",
+          "mode": "0644"
+        },
+        {
+          "src": "plugins/forum/infra/apply-site-settings.sh",
+          "dest": "/usr/local/lib/lemmy/apply-site-settings.sh",
+          "mode": "0755"
+        },
+        {
+          "src": "plugins/forum/infra/sync-admin-mods.py",
+          "dest": "/usr/local/lib/lemmy/sync-admin-mods.py",
+          "mode": "0755"
+        },
+        {
+          "src": "plugins/forum/infra/plinth-lemmy-admin-mods.service",
+          "dest": "/etc/systemd/system/plinth-lemmy-admin-mods.service",
+          "mode": "0644"
+        },
+        {
+          "src": "plugins/forum/infra/plinth-lemmy-admin-mods.timer",
+          "dest": "/etc/systemd/system/plinth-lemmy-admin-mods.timer",
+          "mode": "0644"
+        },
+        {
+          "src": "installer/plinth_setup/templates/plinth-forum-sso.service",
+          "dest": "/etc/systemd/system/plinth-forum-sso.service",
+          "mode": "0644"
+        },
+        {
+          "src": "deploy/bare-metal/nginx/forum.conf.tmpl",
+          "dest": "/etc/nginx/conf.d/plinth-forum.conf",
+          "mode": "0644"
+        }
+      ],
+      "envFiles": [
+        {
+          "path": "/etc/lemmy/lemmy.env",
+          "entries": {
+            "LEMMY_DATABASE_URL": "postgres://plinth:${POSTGRES_PASSWORD}@127.0.0.1:5432/lemmy",
+            "PICTRS__SERVER__API_KEY": "${PICTRS_API_KEY}"
+          }
+        },
+        {
+          "path": "/etc/lemmy/admin.env",
+          "entries": {
+            "LEMMY_ADMIN_USER": "plinth_breakglass",
+            "LEMMY_ADMIN_PASSWORD": "${LEMMY_ADMIN_PASSWORD}"
+          }
+        },
+        {
+          "path": "/etc/plinth/forum-sso.env",
+          "entries": {
+            "ORG_DOMAIN": "${ORG_DOMAIN}",
+            "LEMMY_SSO_SHARED_SECRET": "${LEMMY_SSO_SHARED_SECRET}",
+            "LEMMY_REQUIRED_CAP": "cap-lemmy",
+            "PORT": "5051"
+          }
+        }
+      ],
+      "env": {},
+      "vars": {
+        "LEMMY_VERSION": "0.19.22",
+        "LEMMY_UI_IMAGE": "dessalines/lemmy-ui:0.19.22",
+        "LEMMY_ADMIN_USER": "plinth_breakglass",
+        "LEMMY_ADMIN_EMAIL": "${ADMIN_EMAIL}"
+      },
+      "secrets": [
+        "LEMMY_ADMIN_PASSWORD",
+        "PICTRS_API_KEY",
+        "LEMMY_SSO_SHARED_SECRET"
+      ],
+      "requiredEnv": [
+        "LEMMY_DATABASE_URL",
+        "LEMMY_ADMIN_USER",
+        "LEMMY_ADMIN_PASSWORD"
+      ],
+      "externalEnv": [],
+      "sovereignty": {
+        "runsOn": "self-hosted",
+        "upstream": "Lemmy",
+        "dataLocation": "Lemmy Postgres database and pict-rs image volume on the deployment",
+        "exitPath": "Content: `pg_dump` of the Lemmy database (tables post, comment, community, person, local_user, community_moderator) plus a copy of the pict-rs volume (/var/lib/lemmy/pictrs); the adapter's exportAll() gives a JSON copy of communities, posts and comments as seen by its service account. Lemmy's per-member export covers settings, follows, blocks and saved items, not authored posts. Software: Lemmy is AGPL-3.0, and the forum stays a private (members-only) instance with federation off.",
+        "note": "",
+        "externalServices": [
+          {
+            "name": "ActivityPub federation",
+            "purpose": "Lemmy can publish communities, posts and comments to other fediverse servers",
+            "dataShared": [
+              "posts",
+              "comments",
+              "member handles"
+            ],
+            "optional": true,
+            "defaultEnabled": false,
+            "exitPath": "Leave local_site.federation_enabled false. infra/apply-site-settings.sh enforces it on every start, and the forum has no proxy that routes ActivityPub traffic."
+          },
+          {
+            "name": "Link metadata fetch",
+            "purpose": "When a member posts a link, Lemmy fetches that page to read its title and description (upstream behaviour in 0.19.x; no configuration switch known)",
+            "dataShared": [
+              "posted link URLs",
+              "server IP address"
+            ],
+            "optional": false,
+            "defaultEnabled": true,
+            "exitPath": "Block outbound HTTP from the lemmy container with a host firewall rule. Posts still work; link titles are not filled in. Confirm with an egress capture before relying on it."
+          },
+          {
+            "name": "Third-party media in posts",
+            "purpose": "Images or links a member embeds from another site are loaded by each reader's browser, not by the server",
+            "dataShared": [
+              "reader IP address",
+              "reader user agent"
+            ],
+            "optional": true,
+            "defaultEnabled": true,
+            "exitPath": "Serve a Content-Security-Policy with img-src limited to the forum origin at the nginx perimeter; uploaded images go to the local pict-rs store instead."
+          },
+          {
+            "name": "Build-time package sources",
+            "purpose": "Docker Hub (Lemmy and pict-rs images), GitHub (lemmy-ui source and translations, raw.githubusercontent.com theme base variables) and the npm registry (lemmy-ui dependencies, Bootstrap, Sass)",
+            "dataShared": [
+              "builder IP address"
+            ],
+            "optional": false,
+            "defaultEnabled": true,
+            "exitPath": "Pull the pinned images once into a local registry or tarball, clone the pinned lemmy-ui tag into a local mirror, and build from a vendored npm cache. Nothing is contacted at run time."
+          }
+        ]
+      },
+      "note": "Uses the stock lemmy-ui image. The patched UI is an operator build (plugins/forum/ui/build.sh); set LEMMY_UI_IMAGE afterwards.",
+      "default": false,
+      "core": false
+    },
+    {
+      "id": "learning-moodle",
+      "title": "Learning (Moodle)",
+      "summary": "Moodle courses in a Docker stack built from pinned sources.",
+      "interfaces": [
+        "learning/v1"
+      ],
+      "providers": {
+        "learning/v1": "learning-moodle"
+      },
+      "kinds": {
+        "learning/v1": "upstream-adapter"
+      },
+      "pluginIds": [
+        "learning-moodle"
+      ],
+      "capabilities": [
+        "cap-learning-read",
+        "cap-learning-manage"
+      ],
+      "requires": [
+        "identity",
+        "portal",
+        "nginx"
+      ],
+      "pacman": [],
+      "containers": [],
+      "compose": {
+        "dir": "plugins/learning/infra",
+        "note": "image built locally by infra/scripts/up.sh"
+      },
+      "commands": [
+        {
+          "id": "learning-env",
+          "argv": [
+            "./scripts/setup-env.sh"
+          ],
+          "cwd": "plugins/learning/infra",
+          "creates": "plugins/learning/infra/.env",
+          "env": {
+            "PLINTH_LEARN_URL": "https://${ORG_DOMAIN}/learn",
+            "PLINTH_LDAP_URL": "ldap://host.docker.internal:3890",
+            "PLINTH_LDAP_BASE_DN": "ou=people,${LLDAP_BASE_DN}",
+            "PLINTH_LDAP_BIND_DN": "uid=admin,ou=people,${LLDAP_BASE_DN}",
+            "PLINTH_LDAP_BIND_PASSWORD": "${LLDAP_ADMIN_PASSWORD}"
+          }
+        },
+        {
+          "id": "learning-up",
+          "argv": [
+            "./scripts/up.sh"
+          ],
+          "cwd": "plugins/learning/infra"
+        },
+        {
+          "id": "learning-install",
+          "argv": [
+            "./scripts/install.sh"
+          ],
+          "cwd": "plugins/learning/infra",
+          "creates": "plugins/learning/infra/.ws-token"
+        }
+      ],
+      "units": [],
+      "ports": [
+        {
+          "port": 8094,
+          "bind": "127.0.0.1",
+          "purpose": "Moodle"
+        }
+      ],
+      "databases": [],
+      "files": [],
+      "envFiles": [],
+      "env": {
+        "PLINTH_LEARN_BASE_URL": "http://127.0.0.1:8094"
+      },
+      "vars": {},
+      "secrets": [],
+      "requiredEnv": [
+        "PLINTH_LEARN_BASE_URL",
+        "PLINTH_LEARN_WS_TOKEN"
+      ],
+      "externalEnv": [
+        "PLINTH_LEARN_WS_TOKEN"
+      ],
+      "sovereignty": {
+        "runsOn": "self-hosted",
+        "upstream": "Moodle",
+        "dataLocation": "Moodle Postgres database (compose volume moodle-db) and the moodledata volume (uploaded files, H5P packages, course backups) on the deployment host",
+        "exitPath": "Course backups (.mbz, from admin/cli/backup.php via infra/scripts/export-course.sh) restore into any Moodle; pg_dump of the moodle database plus a copy of the moodledata volume is a full copy; Moodle also offers per-course export formats beyond .mbz that depend on the release (check yours)",
+        "note": "",
+        "externalServices": [
+          {
+            "name": "GitHub (source checkout)",
+            "purpose": "Build time: clone the pinned Moodle tag and the pinned third-party plugins (StudentQuiz, Custom Certificate, Moove); each is checked against a commit hash",
+            "dataShared": [],
+            "optional": false,
+            "defaultEnabled": true,
+            "exitPath": "Vendor the pinned sources into your own registry or git host and change the clone URLs in infra/Dockerfile"
+          },
+          {
+            "name": "Docker Hub and Debian package mirrors",
+            "purpose": "Build time: base images (php, postgres) and OS packages",
+            "dataShared": [],
+            "optional": false,
+            "defaultEnabled": true,
+            "exitPath": "Mirror the images and apt sources internally"
+          },
+          {
+            "name": "Moodle update check (download.moodle.org)",
+            "purpose": "Moodle asks whether a newer release or plugin version exists",
+            "dataShared": [
+              "site release and plugin versions",
+              "server IP address"
+            ],
+            "optional": true,
+            "defaultEnabled": false,
+            "exitPath": "Left off: config.php sets disableupdatenotifications. Watch Moodle security announcements yourself"
+          },
+          {
+            "name": "H5P content-type hub",
+            "purpose": "Moodle downloads the catalogue of H5P content types",
+            "dataShared": [
+              "server IP address",
+              "installed H5P library versions"
+            ],
+            "optional": true,
+            "defaultEnabled": false,
+            "exitPath": "Left off: the scheduled task is disabled by cli/configure.php. Upload .h5p packages instead"
+          },
+          {
+            "name": "Moodle plugins directory (one-click install)",
+            "purpose": "An admin installs a plugin straight from moodle.org",
+            "dataShared": [
+              "server IP address",
+              "site URL"
+            ],
+            "optional": true,
+            "defaultEnabled": false,
+            "exitPath": "Left off: config.php sets disableonclickaddoninstall. Add plugins to the Dockerfile with a pin"
+          },
+          {
+            "name": "Moodle site registration (moodle.net)",
+            "purpose": "Optional registration of the site with Moodle HQ",
+            "dataShared": [
+              "site name and URL",
+              "admin contact",
+              "aggregate counts"
+            ],
+            "optional": true,
+            "defaultEnabled": false,
+            "exitPath": "Never registered by this plugin; an admin can do it by hand and can unregister"
+          },
+          {
+            "name": "MathJax CDN",
+            "purpose": "The MathJax text filter loads its script from a public CDN into members' browsers",
+            "dataShared": [
+              "member IP address (from the browser)"
+            ],
+            "optional": true,
+            "defaultEnabled": false,
+            "exitPath": "Left off: the filter is disabled by cli/configure.php. Self-host MathJax before enabling it"
+          },
+          {
+            "name": "SMTP relay",
+            "purpose": "Moodle notification email (forum posts, grades, enrolment)",
+            "dataShared": [
+              "member email addresses",
+              "notification text"
+            ],
+            "optional": true,
+            "defaultEnabled": false,
+            "exitPath": "Left off unless PLINTH_LEARN_SMTP_HOSTS is set; point it at your own mail server (see the mail plugin)"
+          }
+        ]
+      },
+      "note": "Build step downloads pinned sources from GitHub and base images from Docker Hub; the WS token is minted by install.sh and must be copied into /etc/plinth/plinth.env.",
+      "default": false,
+      "core": false
+    },
+    {
+      "id": "compute",
+      "title": "AI inference pool (member hardware)",
+      "summary": "Job pool for captions, translation and transcription run on hardware the network owns.",
+      "interfaces": [
+        "ai-inference/v1"
+      ],
+      "providers": {
+        "ai-inference/v1": "compute"
+      },
+      "kinds": {
+        "ai-inference/v1": "bespoke"
+      },
+      "pluginIds": [
+        "compute"
+      ],
+      "capabilities": [
+        "ai-captions",
+        "ai-translation",
+        "ai-transcription"
+      ],
+      "requires": [
+        "portal"
+      ],
+      "pacman": [],
+      "containers": [],
+      "compose": null,
+      "commands": [],
+      "units": [],
+      "ports": [],
+      "databases": [],
+      "files": [],
+      "envFiles": [],
+      "env": {},
+      "vars": {},
+      "secrets": [
+        "PLINTH_COMPUTE_SERVICE_TOKEN"
+      ],
+      "requiredEnv": [],
+      "externalEnv": [],
+      "sovereignty": {
+        "runsOn": "member-hardware",
+        "upstream": null,
+        "dataLocation": "Job input is fetched and processed on the node that runs it. The pool keeps node metadata, leases and counters in memory only.",
+        "exitPath": "Stop the pool and the node agents. Nothing is stored that needs exporting; nodes re-register against any pool that implements ai-inference/v1.",
+        "note": "",
+        "externalServices": [
+          {
+            "name": "OpenRouter",
+            "purpose": "ASR fallback when no owned node is available",
+            "dataShared": [
+              "audio"
+            ],
+            "optional": true,
+            "defaultEnabled": false,
+            "exitPath": "leave disabled; the pool serves owned hardware only"
+          },
+          {
+            "name": "MiniMax",
+            "purpose": "ASR fallback when no owned node is available",
+            "dataShared": [
+              "audio"
+            ],
+            "optional": true,
+            "defaultEnabled": false,
+            "exitPath": "leave disabled; the pool serves owned hardware only"
+          }
+        ]
+      },
+      "note": "Nodes dial in with their own tokens; hosted fallbacks stay off unless configured.",
+      "default": false,
+      "core": false
+    }
+  ]
+}

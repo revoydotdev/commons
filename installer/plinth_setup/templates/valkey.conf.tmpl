@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+# Valkey for Plinth: Authelia session store. Loopback only, password required,
+# no persistence (sessions are re-created by logging in again).
+bind 127.0.0.1 -::1
+protected-mode yes
+port 6379
+daemonize no
+supervised systemd
+requirepass ${REDIS_PASSWORD}
+maxmemory 128mb
+maxmemory-policy allkeys-lru
+save ""
+appendonly no
+dir /var/lib/valkey
