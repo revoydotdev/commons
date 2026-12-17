@@ -29,6 +29,7 @@ import { createComputePlugin } from '../../../plugins/compute/plugin.mjs';
 import { createTablesPlugin } from '../../../plugins/tables/plugin.mjs';
 import { createComputeRoutes } from './routes-compute.mjs';
 import { createGrantRoutes } from './routes-grants.mjs';
+import { createGraphqlRoutes } from './routes-graphql.mjs';
 import { matchToken } from './auth-tokens.mjs';
 
 import { createNocodbPlugin } from '../../../plugins/nocodb/plugin.mjs';
@@ -318,6 +319,7 @@ export function createPlinthApp({
   query,
   secrets = {},
   aiGovernance: injectedGovernance,
+  gateway: gatewayOptions = {},
 } = {}) {
   const resolvedConfig = normalizeConfig(config);
   const providersCheck = validateCapabilityProviders(resolvedConfig.capabilityProviders);
@@ -411,6 +413,18 @@ export function createPlinthApp({
   const grantRoutes = createGrantRoutes({
     governance: aiGovernance,
     adminToken: secrets.adminToken ?? null,
+    readBody: readJsonBody,
+  });
+  const graphqlRoutes = createGraphqlRoutes({
+    registry,
+    policy: resolvedConfig.policy,
+    aiGovernance,
+    sovereignty: () => sovereigntyReport(),
+    usageSink: usageLedger,
+    identity: identityAdapter,
+    secrets,
+    config: resolvedConfig.gateway ?? {},
+    options: gatewayOptions,
     readBody: readJsonBody,
   });
   const ops = createOpsModule({
@@ -557,6 +571,7 @@ export function createPlinthApp({
     if (await sovereigntyRoutes(req, res, pathname)) return;
     if (computeRoutes && (await computeRoutes(req, res, pathname))) return;
     if (await grantRoutes(req, res, pathname, url)) return;
+    if (await graphqlRoutes(req, res, pathname)) return;
 
     if (pathname === '/api/metrics') {
       if (method !== 'GET') return methodNotAllowed(res, ['GET']);
@@ -684,6 +699,7 @@ export function createPlinthApp({
 
   async function start(port = 0, host = '127.0.0.1') {
     if (server) return server;
+    await graphqlRoutes.ready(); // a broken schema module stops startup, not the first request
     server = createServer((req, res) => {
       handler(req, res).catch(() => {
         if (!res.headersSent) sendJson(res, 500, { error: 'internal_error' });
