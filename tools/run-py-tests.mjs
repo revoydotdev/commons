@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright SL Revoy / Plinth contributors
 
-// Runs `python3 -m unittest discover` in every plugins/*/ directory that
-// contains test_*.py (searched recursively; the discovery start dir is the
+// Runs `python3 -m unittest discover` in every plugins/*/ and installer/
+// directory that contains test_*.py (searched recursively; the discovery start dir is the
 // directory holding the tests). Skips cleanly when none exist.
 
 import { spawnSync } from 'node:child_process';
-import { readdir } from 'node:fs/promises';
+import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -34,10 +34,15 @@ let targets = [];
 for (const e of await readdir(pluginsDir, { withFileTypes: true })) {
   if (e.isDirectory()) targets.push(...(await pyTestDirs(path.join(pluginsDir, e.name))));
 }
+// The installer is Python stdlib only and tested the same way.
+const installerDir = path.join(root, 'installer');
+if (await stat(installerDir).then((st) => st.isDirectory(), () => false)) {
+  targets.push(...(await pyTestDirs(installerDir)));
+}
 targets.sort();
 
 if (targets.length === 0) {
-  console.log('test:py: no plugins/*/ test_*.py files found, skipping');
+  console.log('test:py: no plugins/*/ or installer/ test_*.py files found, skipping');
   process.exit(0);
 }
 let failed = 0;
