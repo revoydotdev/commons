@@ -47,6 +47,11 @@ PLINTH_WORKER_ID=plinth-1
 # PLINTH_ADMIN_TOKEN_FILE=/etc/plinth/admin.token
 # PLINTH_COMPUTE_SERVICE_TOKEN_FILE=/etc/plinth/compute-service.token
 # PLINTH_COMPUTE_NODE_TOKENS_FILE=/etc/plinth/compute-node-tokens.json
+# Portal sign-in and /graphql viewers (see docs/GATEWAY.md, Authentication):
+# PLINTH_SESSION_SECRET_FILE=/etc/plinth/session.secret
+# PLINTH_VIEWER_TOKENS_FILE=/etc/plinth/viewer-tokens.json
+# PLINTH_TRUST_FORWARD_AUTH=true
+# PLINTH_TRUSTED_PROXIES=127.0.0.1
 ```
 
 To choose providers, add `"capabilityProviders": { "tables/v1": "tables-native" }` to

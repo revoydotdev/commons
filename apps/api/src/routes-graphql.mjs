@@ -12,10 +12,12 @@
  *   POST /graphql   { query, variables?, operationName? } as application/json
  *   GET  /graphql   a small query page, only when config.gateway.playground is true (default off)
  *
- * The viewer comes from `Authorization: Bearer <token>`. Out of the box tokens are matched against
- * secrets.viewerTokens ({ "<username>": "<token>" }) and the username is looked up in the identity
- * adapter for its groups. A deployment with real sessions passes options.resolveViewer(req) instead.
- * A bearer token that matches nothing is a 401, never a silent downgrade to anonymous.
+ * The viewer comes from `sessions.authenticate(req)` (apps/api/src/sessions.mjs): the <slug>.sid
+ * cookie, trusted-proxy forward-auth headers, a bearer access JWT, or a bearer static token from
+ * secrets.viewerTokens, in that order. Cookie auth also needs the X-CSRF-Token header (403 CSRF).
+ * Without `sessions`, only static bearer tokens are read; options.resolveViewer(req) overrides both.
+ * A credential that matches nothing is a 401, never a silent downgrade to anonymous.
+ * No CORS headers are ever sent, so browsers cannot make credentialed cross-origin calls.
  */
 import { Buffer } from 'node:buffer';
 import { readdir, stat } from 'node:fs/promises';
@@ -118,6 +120,7 @@ export function createGraphqlRoutes({
   sovereignty,
   usageSink,
   identity,
+  sessions = null,
   secrets = {},
   config = {},
   options = {},
@@ -171,12 +174,29 @@ export function createGraphqlRoutes({
       return true;
     }
     const gateway = await ready();
-    const viewer = await resolveViewer(req);
+    let viewer;
+    let auth = null;
+    if (sessions && !options.resolveViewer) {
+      auth = await sessions.authenticate(req);
+      if (auth.state === 'ok') viewer = auth.viewer;
+      else viewer = auth.state === 'anonymous' ? null : undefined;
+    } else {
+      viewer = await resolveViewer(req);
+    }
     if (viewer === undefined) {
       send(res, 401, { errors: [{ message: 'Authentication required', extensions: { code: 'UNAUTHENTICATED' } }] }, { 'www-authenticate': 'Bearer' });
       return true;
     }
     const body = await readBody(req);
+    if (auth?.state === 'ok') {
+      // Only an operation that can change state needs the double-submit token; the word
+      // "mutation" must appear in any document that holds one.
+      const problem = sessions.csrfProblem(req, auth, { mutation: /\bmutation\b/i.test(String(body.query ?? '')) });
+      if (problem) {
+        send(res, 403, { errors: [{ message: problem, extensions: { code: 'CSRF' } }] });
+        return true;
+      }
+    }
     const result = await gateway.execute({
       query: body.query,
       variables: body.variables,

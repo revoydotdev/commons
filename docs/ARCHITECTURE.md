@@ -67,10 +67,12 @@ const identity = createInMemoryIdentityAdapter();
 
 The returned profile carries id, username, email, displayName, groups, and the
 role/silos/capabilities parsed from group naming conventions by the policy
-module. The portal never stores production passwords: in production the
-forward-auth proxy verifies members with Authelia against lldap, and Plinth
-receives verified identity headers plus the identity adapter for provisioning
-and group updates. The in-memory adapter is for tests and local development;
+module. The portal never stores production passwords. Members sign in either
+through Authelia (nginx forward-auth, then Plinth reads verified `Remote-*`
+headers from a configured trusted proxy only) or through `POST /api/auth/login`,
+which checks the identity adapter (lldap) and issues the three-cookie session
+(`<slug>.sid` access JWT, `<slug>.refresh`, `<slug>.csrf`). The API composes both in
+`apps/api/src/sessions.mjs`; `docs/GATEWAY.md` lists the order and the CSRF rules. The in-memory adapter is for tests and local development;
 `setPassword`/`setHealthy` are test helpers, not part of the production port.
 `health()` reports `unknown` if the adapter cannot determine its status.
 
@@ -304,7 +306,7 @@ Nextcloud major range is pinned for the Nextcloud plugin's upgrade guard; see
 
 ```text
 browser -> nginx (TLS, forward-auth to Authelia /api/authz/auth-request)
-             |-- verified identity headers --> Plinth API :5000
+             |-- verified identity headers --> Plinth API :5000 (trusted proxy only)
              |-- plugin/SSO bridge vhosts ----> upstream apps
 Plinth API  -- creates jobs --> queue contract <-- leased by worker(s)
 Plinth ops  -- reconciles ---> plugins --> upstream apps

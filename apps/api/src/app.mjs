@@ -31,6 +31,11 @@ import { createComputeRoutes } from './routes-compute.mjs';
 import { createGrantRoutes } from './routes-grants.mjs';
 import { createGraphqlRoutes } from './routes-graphql.mjs';
 import { matchToken } from './auth-tokens.mjs';
+import { createSessionResolver } from './sessions.mjs';
+import { createExtendedRouter } from './routes-extended.mjs';
+import { createAuthModule } from '../../../modules/auth/server.mjs';
+import { createWebmailModule } from '../../../modules/webmail/server.mjs';
+import { createListservModule } from '../../../modules/webmail/listserv.mjs';
 
 import { createNocodbPlugin } from '../../../plugins/nocodb/plugin.mjs';
 import { createNextcloudPlugin } from '../../../plugins/nextcloud/plugin.mjs';
@@ -322,6 +327,7 @@ export function createPlinthApp({
   secrets = {},
   aiGovernance: injectedGovernance,
   gateway: gatewayOptions = {},
+  auth: authOptions = {},
 } = {}) {
   const resolvedConfig = normalizeConfig(config);
   const providersCheck = validateCapabilityProviders(resolvedConfig.capabilityProviders);
@@ -417,7 +423,37 @@ export function createPlinthApp({
     adminToken: secrets.adminToken ?? null,
     readBody: readJsonBody,
   });
+  // Sign-in. Needs secrets.sessionSecret (32+ characters); without it there is no /api/auth/* and
+  // no cookie or JWT credential, and only static bearer tokens identify anyone.
+  // authOptions: { cookie: { slug, domain, secure }, trustedProxy: { enabled, addresses } }.
+  const sessionSecret = typeof secrets.sessionSecret === 'string' ? secrets.sessionSecret : '';
+  if (sessionSecret && sessionSecret.length < 32) {
+    throw new Error('secrets.sessionSecret must be at least 32 characters');
+  }
+  const cookieOpts = authOptions.cookie ?? {};
+  const authModule = sessionSecret
+    ? createAuthModule({
+        config: {
+          ...resolvedConfig,
+          slug: cookieOpts.slug ?? resolvedConfig.org.slug,
+          domain: cookieOpts.domain ?? resolvedConfig.org.domain,
+          secure: cookieOpts.secure !== false,
+        },
+        identity: identityAdapter,
+        secret: sessionSecret,
+      })
+    : null;
+  const sessions = createSessionResolver({
+    auth: authModule,
+    slug: cookieOpts.slug ?? resolvedConfig.org.slug,
+    policy: resolvedConfig.policy,
+    identity: identityAdapter,
+    viewerTokens: secrets.viewerTokens ?? {},
+    adminToken: secrets.adminToken ?? null,
+    trustedProxy: authOptions.trustedProxy ?? {},
+  });
   const graphqlRoutes = createGraphqlRoutes({
+    sessions,
     registry,
     policy: resolvedConfig.policy,
     aiGovernance,
@@ -436,6 +472,35 @@ export function createPlinthApp({
     identity: identityAdapter,
     sovereignty: sovereigntyReport,
   });
+
+  const extendedRouter = createExtendedRouter({
+    auth: authModule ?? {},
+    webmail: createWebmailModule({ mailPlugin: pluginMap.get('mail') ?? null, commands, jobs }),
+    listserv: createListservModule({ jobs, directory }),
+    forumPlugin: pluginMap.get('forum') ?? null,
+    resolveSession: async (req) => (await sessions.authenticate(req)).session ?? null,
+  });
+
+  /**
+   * Access rules for the extended routes. /api/auth/* is open (login has no session yet; refresh
+   * and logout carry their own cookies). Forum status needs any signed-in member. Webmail and
+   * listserv are admin-only: a group-admin session or PLINTH_ADMIN_TOKEN as a bearer token.
+   * Returns null to allow, else a response to send.
+   */
+  async function extendedDenial(req, pathname) {
+    if (pathname.startsWith('/api/auth/')) return null;
+    const result = await sessions.authenticate(req);
+    const adminOnly = pathname.startsWith('/api/webmail/') || pathname.startsWith('/api/listserv/');
+    if (adminOnly ? !sessions.isAdmin(result, req) : result.state !== 'ok') {
+      return result.state === 'ok'
+        ? { status: 403, body: { error: 'forbidden', message: 'administrator access required' } }
+        : { status: 401, body: { error: 'unauthenticated', message: 'authentication required' } };
+    }
+    const problem = result.state === 'ok' ? sessions.csrfProblem(req, result) : null;
+    return problem ? { status: 403, body: { error: 'csrf', message: problem } } : null;
+  }
+  const isExtendedPath = (p) => p.startsWith('/api/auth/') || p.startsWith('/api/webmail/')
+    || p.startsWith('/api/listserv/') || p === '/api/plugins/forum/status';
 
   const contexts = new Map();
   for (const id of enabledIds) {
@@ -568,6 +633,12 @@ export function createPlinthApp({
       if (method !== 'GET') return methodNotAllowed(res, ['GET']);
       const report = await collectHealth();
       return sendJson(res, report.status === 'ok' ? 200 : 503, report);
+    }
+
+    if (isExtendedPath(pathname) && (authModule || !pathname.startsWith('/api/auth/'))) {
+      const denial = await extendedDenial(req, pathname);
+      if (denial) return sendJson(res, denial.status, denial.body);
+      if (await extendedRouter(req, res)) return;
     }
 
     if (await sovereigntyRoutes(req, res, pathname)) return;

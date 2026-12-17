@@ -340,6 +340,7 @@ export function createExtendedRouter({
   forumPlugin = null,
   context = {},
   fallback = null,
+  resolveSession = null,
 } = {}) {
   const forumContext = isPlainObject(context) ? context : {};
 
@@ -401,7 +402,7 @@ export function createExtendedRouter({
       if (method !== 'POST') return methodNotAllowed(res, ['POST']), true;
       let cookies = [];
       if (typeof auth.logoutCookies === 'function') {
-        cookies = collectCookieHeaders(await auth.logoutCookies());
+        cookies = collectCookieHeaders(await auth.logoutCookies({ refreshToken: refreshTokenFromCookie(req) }));
       }
       return sendJson(res, 200, { ok: true }, cookies.length ? { 'set-cookie': cookies } : {}), true;
     }
@@ -410,7 +411,9 @@ export function createExtendedRouter({
       if (method !== 'GET') return methodNotAllowed(res, ['GET']), true;
       let result;
       try {
-        result = await auth.verifyForwardAuth(forwardAuthHeaders(req.headers || {}));
+        result = resolveSession
+          ? await resolveSession(req)
+          : await auth.verifyForwardAuth(forwardAuthHeaders(req.headers || {}));
       } catch (error) {
         const explicit = error && (Number.isInteger(error.status) || Number.isInteger(error.statusCode));
         if (explicit && errorStatus(error) >= 500) throw error;

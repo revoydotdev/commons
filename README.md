@@ -102,8 +102,9 @@ Member browser
   aggregation, durable jobs. Integration-agnostic.
 - **Modules**: membership, directory, CMS, ops, auth and webmail use cases that
   run in the portal.
-- **Portal**: delegates sign-in to Authelia, resolves roles and groups from
-  lldap, and stores no member passwords.
+- **Portal**: signs members in against lldap (or accepts Authelia forward-auth
+  from a trusted proxy), resolves roles and groups from lldap, and stores no
+  member passwords.
 - **Plugins and SSO bridges**: provider implementations and thin adapters that
   map a Plinth identity onto each upstream's auth model. Upstream permissions
   remain authoritative.

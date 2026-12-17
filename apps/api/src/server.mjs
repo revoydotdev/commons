@@ -59,6 +59,8 @@ async function secretFrom(env, name) {
  *   PLINTH_ADMIN_TOKEN[_FILE]            admin routes (AI grants)
  *   PLINTH_COMPUTE_SERVICE_TOKEN[_FILE]  pool callers under /api/compute/
  *   PLINTH_COMPUTE_NODE_TOKENS[_FILE]    JSON object { "<nodeId>": "<token>" }
+ *   PLINTH_VIEWER_TOKENS[_FILE]          JSON object { "<username>": "<token>" } for /graphql bearers
+ *   PLINTH_SESSION_SECRET[_FILE]         JWT signing key for portal sign-in (32+ characters)
  */
 export async function loadSecretsFromEnv(env = process.env) {
   const rawNodes = await secretFrom(env, 'PLINTH_COMPUTE_NODE_TOKENS');
@@ -71,11 +73,48 @@ export async function loadSecretsFromEnv(env = process.env) {
     }
     nodeTokens = parsed;
   }
+  const rawViewers = await secretFrom(env, 'PLINTH_VIEWER_TOKENS');
+  let viewerTokens = {};
+  if (rawViewers) {
+    const parsed = JSON.parse(rawViewers);
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)
+      || !Object.values(parsed).every((t) => typeof t === 'string' && t.length >= 16)) {
+      throw new Error('PLINTH_VIEWER_TOKENS must be a JSON object of username to token (16+ characters)');
+    }
+    viewerTokens = parsed;
+  }
+  const sessionSecret = await secretFrom(env, 'PLINTH_SESSION_SECRET');
+  if (sessionSecret && sessionSecret.length < 32) {
+    throw new Error('PLINTH_SESSION_SECRET must be at least 32 characters');
+  }
   return {
+    sessionSecret,
+    viewerTokens,
     adminToken: await secretFrom(env, 'PLINTH_ADMIN_TOKEN'),
     computeServiceToken: await secretFrom(env, 'PLINTH_COMPUTE_SERVICE_TOKEN'),
     nodeTokens,
   };
+}
+
+/**
+ * Sign-in settings that are not secret.
+ *   PLINTH_COOKIE_SLUG        cookie name prefix (default: the org slug)
+ *   PLINTH_COOKIE_DOMAIN      cookie Domain (default: the org domain)
+ *   PLINTH_COOKIE_SECURE      "false" drops the Secure flag (plain-http development only)
+ *   PLINTH_TRUST_FORWARD_AUTH "true" to accept Authelia Remote-* headers from trusted peers
+ *   PLINTH_TRUSTED_PROXIES    comma list of peer IPs or IPv4 CIDRs allowed to set them
+ */
+export function loadAuthOptionsFromEnv(env = process.env) {
+  const enabled = String(env.PLINTH_TRUST_FORWARD_AUTH ?? '').trim().toLowerCase() === 'true';
+  const addresses = String(env.PLINTH_TRUSTED_PROXIES ?? '').split(',').map((a) => a.trim()).filter(Boolean);
+  if (enabled && addresses.length === 0) {
+    throw new Error('PLINTH_TRUST_FORWARD_AUTH=true needs PLINTH_TRUSTED_PROXIES (the reverse proxy address)');
+  }
+  const cookie = {};
+  if (env.PLINTH_COOKIE_SLUG?.trim()) cookie.slug = env.PLINTH_COOKIE_SLUG.trim();
+  if (env.PLINTH_COOKIE_DOMAIN?.trim()) cookie.domain = env.PLINTH_COOKIE_DOMAIN.trim();
+  if (String(env.PLINTH_COOKIE_SECURE ?? '').trim().toLowerCase() === 'false') cookie.secure = false;
+  return { cookie, trustedProxy: { enabled, addresses } };
 }
 
 export async function main(env = process.env) {
@@ -94,7 +133,11 @@ export async function main(env = process.env) {
     query = (sql, params) => dbPool.query(sql, params);
   }
 
-  const app = createPlinthApp({ config, enabledPlugins, query, secrets });
+  const auth = loadAuthOptionsFromEnv(env);
+  if (!secrets.sessionSecret) {
+    console.warn(JSON.stringify({ event: 'plinth.api.sign_in_disabled', reason: 'PLINTH_SESSION_SECRET is not set' }));
+  }
+  const app = createPlinthApp({ config, enabledPlugins, query, secrets, auth });
   const server = await app.start(Number.isFinite(port) ? port : 5000, host);
   const address = typeof server.address === 'function' ? server.address() : null;
   const boundPort = address && typeof address === 'object' ? address.port : port;
