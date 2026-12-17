@@ -37,7 +37,7 @@ test('tierFor: admin > chair > active > observer, from one group list', () => {
 });
 
 test('chairs roster maps only to real proj groups and never invents chair groups for unmapped rows', () => {
-  const doc = JSON.parse(fs.readFileSync(new URL('../../../docs/infra/nextcloud/working-group-chairs.json', import.meta.url), 'utf8'));
+  const doc = JSON.parse(fs.readFileSync(new URL('fixtures/working-group-chairs.json', import.meta.url), 'utf8'));
   assert.ok(doc.groups.length > 15);
   for (const g of doc.groups) {
     assert.ok(g.chairs.length > 0, g.aboutPageGroup);

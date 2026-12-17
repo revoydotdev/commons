@@ -3,10 +3,3 @@
 # them on every run; `node tools/run-tests.mjs --include-quarantined` runs them.
 # Format: <path> | <reason>. Remove a line when its cause is fixed. Do not add
 # lines for new failures: fix the test or the code.
-nextcloud/projecthub/tests/board-logic.test.mjs | one case asserts on PHP source that differs in the public tree
-nextcloud/projecthub/tests/global-admins.test.mjs | assertion mismatch against extracted source
-nextcloud/projecthub/tests/group-options.test.mjs | reads built js/projecthub-widgets.js (build output, not committed)
-nextcloud/projecthub/tests/import-board.test.mjs | assertion mismatch against extracted source
-nextcloud/projecthub/tests/projecthub-ui.test.mjs | needs jsdom, which is not a root dependency
-nextcloud/projecthub/tests/resource-resolver.test.mjs | assertion mismatch against extracted PHP source
-nextcloud/projecthub/tests/wg-roles.test.mjs | reads docs/infra/nextcloud/working-group-chairs.json (not in repo)

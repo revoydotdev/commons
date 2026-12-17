@@ -6,14 +6,14 @@ require __DIR__ . '/../../lib/Service/BoardImportPlanner.php';
 use OCA\ProjectHub\Service\BoardImportPlanner as P;
 
 $idx = P::buildEmailIndex([
-    ['uid' => 'ann', 'email' => 'Test.User@Gmail.com'],
+    ['uid' => 'ann', 'email' => 'Pat.Example@Gmail.com'],
     ['uid' => 'bob', 'email' => 'bob@example.org'],
     ['uid' => 'dup1', 'email' => 'twin@example.org'],
     ['uid' => 'dup2', 'email' => 'TWIN@example.org'],
     ['uid' => 'nomail', 'email' => null],
 ]);
 $names = P::buildNameIndex([
-    ['uid' => 'ann', 'name' => 'Test User'], ['uid' => 'bob', 'name' => 'Bob Jones'],
+    ['uid' => 'ann', 'name' => 'Pat Example'], ['uid' => 'bob', 'name' => 'Bob Jones'],
     ['uid' => 't1', 'name' => 'Twin Person'], ['uid' => 't2', 'name' => 'twin  person'],
     ['uid' => 'roy', 'name' => 'Roy'], ['uid' => 'x', 'name' => null],
 ]);
@@ -25,14 +25,14 @@ $bundle = fn(array $over = []) => array_merge([
 echo json_encode([
     'canon' => [P::canonicalEmail(' A.B+x@GoogleMail.com '), P::canonicalEmail('A.B@Example.org')],
     'index' => $idx,
-    'matchDots' => P::attribute(['email' => 'testuser@gmail.com'], $idx, $names, [], 'cms-svc'),
-    'matchPlus' => P::attribute(['email' => 'test.user+bc@gmail.com'], $idx, $names, [], 'cms-svc'),
+    'matchDots' => P::attribute(['email' => 'patexample@gmail.com'], $idx, $names, [], 'cms-svc'),
+    'matchPlus' => P::attribute(['email' => 'pat.example+bc@gmail.com'], $idx, $names, [], 'cms-svc'),
     'matchCase' => P::attribute(['email' => 'BOB@example.org'], $idx, $names, [], 'cms-svc'),
     'ambiguous' => P::attribute(['email' => 'twin@example.org'], $idx, $names, [], 'cms-svc'),
     'unknown' => P::attribute(['email' => 'who@example.org', 'name' => 'Who Else'], $idx, $names, [], 'cms-svc'),
     'noEmail' => P::attribute([], $idx, $names, [], 'cms-svc'),
     'masked' => P::attribute(['email' => "a\u{2022}\u{2022}@\u{2022}\u{2022}.com", 'name' => 'Nobody'], $idx, $names, [], 'cms-svc'),
-    'byName' => P::attribute(['name' => 'Ann  SMITH (she/her)', 'email' => "a\u{2022}@\u{2022}.com"], $idx, $names, [], 'cms-svc'),
+    'byName' => P::attribute(['name' => 'Pat  EXAMPLE (she/her)', 'email' => "a\u{2022}@\u{2022}.com"], $idx, $names, [], 'cms-svc'),
     'nameAmbiguous' => P::attribute(['name' => 'Twin Person'], $idx, $names, [], 'cms-svc'),
     'singleName' => P::attribute(['name' => 'Roy'], $idx, $names, [], 'cms-svc'),
     'override' => P::attribute(['bcId' => '77', 'name' => 'Alex Example'], $idx, $names, ['77' => 'admin2'], 'cms-svc'),

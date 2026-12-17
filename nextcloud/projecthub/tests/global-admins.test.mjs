@@ -33,6 +33,6 @@ test('the managed group is the project group, falling back to org-admins, never 
   assert.deepEqual(run().pick, ['proj-alpha', 'org-admins', null, null]);
 });
 
-test('tiers: global admins are admin anywhere; memberTier ignores admin; the Admin project keeps chair-admin', opts, () => {
-  assert.deepEqual(run().tier, ['admin', 'admin', 'active', 'chair-admin', null]);
+test('tiers: global admins are admin anywhere; memberTier ignores admin; the Admin project keeps its chair group', opts, () => {
+  assert.deepEqual(run().tier, ['admin', 'admin', 'active', 'chair-staff', null]);
 });

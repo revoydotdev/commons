@@ -214,7 +214,7 @@ test('board service validates picks against members and tier before announcing, 
   const del = src.slice(src.indexOf('public function delete('), src.indexOf('private function savePicks('));
   assert.match(del, /\$this->savePicks\(\$postId, \[\]\)/);
   // Private projects: global admins are not pickable through the admin route.
-  assert.match(src.slice(src.indexOf('private function memberUsers(')), /if \(!\$private\) \{\s*\$gids\[\] = GlobalAdmins::group();/);
+  assert.match(src.slice(src.indexOf('private function memberUsers(')), /if \(!\$private\) \{\s*\$gids\[\] = GlobalAdmins::group\(\);/);
 });
 
 test('post_notify migration and the feed reading it', () => {
