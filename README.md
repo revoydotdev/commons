@@ -1,22 +1,75 @@
 # Plinth
 
-**Plinth** is a self-hosted, open-source member-network platform. It gives a
-community one authenticated portal for its people and services, connecting a
-federated **lldap + Authelia** identity layer to pluggable integrations for
-**NocoDB**, **Nextcloud**, **Stalwart**, and **Lemmy**. **ProjectHub**, a
-Nextcloud app for project work, is developed alongside Plinth.
+**Plinth** is open-source infrastructure for a member network that wants to own
+the services it runs on, including the AI. It is the platform behind a
+transnational research network's day-to-day tools, extracted and scrubbed so
+other organisations can run it ([`PROVENANCE.md`](PROVENANCE.md)).
 
 - License: [AGPL-3.0-or-later](LICENSE) (`SL Revoy and Plinth contributors`)
-- Package scope: `@plinth/*`
-- Environment prefix: `PLINTH_*`
-- Status: pre-1.0, under active development ([roadmap](ROADMAP.md))
+- Package scope: `@plinth/*`; environment prefix: `PLINTH_*`
+- Status: pre-1.0. Parts of this README describe shipped code and parts
+  describe work in progress; each is labelled below.
+
+## What is different here
+
+Plinth is not another bundle of self-hosted apps. YunoHost, Cloudron and
+Nextcloud AIO install and update apps well, and Plinth does not try to compete
+at that. It adds four things they do not:
+
+1. **Capabilities, each owned by the network.** Tables, files, projects,
+   chat and calls, mail and AI inference are *interfaces*. A deployment picks
+   one *provider* per interface: an adapter over an upstream project (NocoDB,
+   Nextcloud, Stalwart, Lemmy), Plinth's own native implementation, or a hosted
+   third-party service that must be declared and is never the default. The
+   first native provider replaces NocoDB (tables); pieces of Nextcloud follow,
+   capability by capability, only where the dependency costs the community
+   more than the replacement would.
+2. **AI served from hardware the community owns.** Live captions, translation
+   and transcription run on a pool of member-donated GPUs and a hub's own
+   machines. Nodes register outbound, and the router schedules owned hardware
+   first. Hosted APIs exist only as declared fallbacks, off by default.
+3. **A sovereignty ledger that does not flatter you.** It records which
+   hardware actually served each capability and reports the share that ran on
+   hardware the network owns. If a provider cannot say where it runs, the
+   answer is "unknown", and unknown is not counted as sovereign.
+4. **AI governed by the groups it affects.** Each AI capability is an access
+   grant. A group turns it on for its own space; the default is off, and the
+   default hardware policy is owned-only.
+
+## Status
+
+| Piece | Status |
+| --- | --- |
+| Portal, modules (membership, directory, CMS, ops), durable jobs, command bus | shipped (extracted from production) |
+| lldap + Authelia identity, SSO bridges | shipped (extracted from production) |
+| NocoDB, Nextcloud, Stalwart, Lemmy integrations | shipped (extracted from production) |
+| ProjectHub (Nextcloud app) | shipped (extracted from production) |
+| Nextcloud Talk patch series (90 patches) | shipped (extracted from production) |
+| Live-caption router: GPU node first, hosted API fallback | shipped (extracted from production) |
+| NLLB translation sidecar | shipped (extracted from production) |
+| Monitoring and 45 runbooks | shipped (extracted from production) |
+| Honest health and drift reporting ([ADR-002](docs/ADR-002-honest-health-and-drift.md)) | shipped (extracted from production) |
+| Plugin contract v2 (provider declarations, capability registry) | in progress |
+| Compute pool (member nodes register outbound, owned-first scheduling) | in progress |
+| Sovereignty ledger | in progress |
+| Bespoke tables provider and NocoDB importer | in progress |
+| Group-governed AI grants | in progress |
+| Public sovereignty dashboard | planned |
+| Bespoke projects/files providers | planned |
+| Live translated captions | planned |
+
+"Shipped" means the code ran in production before extraction and its tests pass
+here. It does not mean the packaging is polished: Docker/Compose packaging is
+a local demo stack, and a documented upgrade path is on the [roadmap](ROADMAP.md).
+Dated plans and how each is verified are in [`ROADMAP.md`](ROADMAP.md).
 
 ## Architecture
 
-Plinth is deliberately small at the core and explicit at the edges. The core
-owns identity, membership, configuration contracts, and module/plugin
-registration. Integrations live in plugins and SSO bridges so that upstream
-applications can be replaced or omitted without rewriting the portal.
+The core owns identity, membership, contracts and registration. Everything
+that touches an upstream or a model lives in a plugin or bridge, so a provider
+can be replaced without rewriting the portal. Full detail, including the
+capability/provider model, compute pool and ledger data flow, is in
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ```text
 Member browser
@@ -27,67 +80,59 @@ Member browser
 | core contracts     |        |            |                 |
 +---------+----------+        |            v                 |
           |                   |      lldap (directory,       |
-          | plugin registry   |      users and groups)       |
-          v                   +------------------------------+
+          | capability ->     |      users and groups)       |
+          | provider registry +------------------------------+
+          v
 +---------------------------------------------+
-| Plugins + SSO bridges                       |
-| NocoDB | Nextcloud | Stalwart | Lemmy       |
+| Providers: tables | files | mail | forum    |
+| AI inference (compute pool -> hosted fallback)|
 +---------------------------------------------+
-
-Nextcloud  --->  ProjectHub (`nextcloud/projecthub/`)
-
-Repository guard: scrub-gate (`tools/scrub-gate/`)
+          |  usage events (no content, no member ids)
+          v
+   Sovereignty ledger
 ```
 
 ### Components
 
-- **Core (`packages/`, `@plinth/*`)** — shared contracts and runtime for
-  identity, membership, module/plugin manifests, settings validation, and
-  capability registration. Core code stays integration-agnostic: vendor and
-  deployment details belong at the edge.
-- **Modules** — member-facing capabilities that run inside the portal, such as
-  directory-backed views and plugin launch surfaces. Modules consume core
-  contracts and can be enabled per deployment.
-- **Portal** — the authenticated entry point for members. It presents enabled
-  modules and integrations, delegates sign-in to Authelia, and resolves roles
-  and group membership from lldap. Plinth does not store member passwords.
-- **Plugins** — versioned integration descriptors and configuration for
-  upstream services. A deployment enables only the plugins it needs.
-- **SSO bridges (`plugins/*/sso-bridge/`)** — adapters that map an authenticated
-  Plinth identity and group claims into each integration's authentication
-  model (for example, OIDC, header-based SSO, or LDAP-backed lookup as
-  required by that app). Bridges are intentionally thin: upstream permissions
-  remain authoritative, secrets come from the environment or a secret store,
-  and least privilege is the default.
-- **Nextcloud / ProjectHub (`nextcloud/projecthub/`)** — ProjectHub is packaged
-  as a Nextcloud app. It is built and released from this repository, uses
-  Nextcloud's app conventions, and does not require the portal runtime to be
-  installed. Generated JS/CSS chunks are build outputs and are not committed.
-- **Scrub-gate (`tools/scrub-gate/`)** — a mandatory repository check that
-  scans paths and file contents for private organisation identifiers, real
-  member data, credentials, internal hostnames or IPs, and unprovenanced
-  assets. It runs locally and in CI via `npm run scrub:check`.
+- **Core (`packages/`)**: identity, membership, plugin manifests, health
+  aggregation, durable jobs. Integration-agnostic.
+- **Modules**: membership, directory, CMS, ops, auth and webmail use cases that
+  run in the portal.
+- **Portal**: delegates sign-in to Authelia, resolves roles and groups from
+  lldap, and stores no member passwords.
+- **Plugins and SSO bridges**: provider implementations and thin adapters that
+  map a Plinth identity onto each upstream's auth model. Upstream permissions
+  remain authoritative.
+- **ProjectHub (`nextcloud/projecthub/`)**: a Nextcloud app for project work,
+  built from this repository, independent of the portal runtime.
+- **Talk patches (`nextcloud/talk-patches/`)**: a series of patches on
+  Nextcloud Talk (for example screening rooms, adaptive receive quality, a waiting room, project event rooms). The plan
+  is to upstream what upstream will take; see the roadmap.
+- **Scrub-gate (`tools/scrub-gate/`)**: scans the tree, and with
+  `scrub:history` every commit, for private identifiers, member data,
+  credentials, internal hosts and unprovenanced assets.
 
 ### Identity and trust model
 
-1. **lldap** is the source of truth for member accounts and groups.
-2. **Authelia** provides authentication and session/SSO policy in front of the
-   portal and connected services.
-3. The **portal and modules** consume normalized identity and group claims from
-   the core; they never receive upstream passwords.
-4. **Plugins and SSO bridges** translate those claims for each upstream app
-   with scoped configuration, and upstream apps retain final authorization
-   decisions.
-5. **Deployments** supply all environment-specific values through `PLINTH_*`
-   variables and secret storage. No private hostnames, identifiers, or member
-   data are committed to this repository.
+1. **lldap** is the source of truth for accounts and groups.
+2. **Authelia** provides authentication and session policy.
+3. The portal and modules consume normalised identity and group claims and
+   never receive upstream passwords.
+4. Bridges translate claims for each upstream with scoped configuration, and
+   upstreams keep final authorisation.
 
 ### Repository layout
 
 ```text
-packages/                    @plinth/* core, portal, and modules
+packages/                    @plinth/* core and contracts
+modules/                     membership, directory, cms, ops, auth, webmail
+plugins/                     providers: nocodb, nextcloud, mail, forum,
+                             live-whisper (captions), nllb (translation)
 plugins/*/sso-bridge/        per-integration SSO bridges and tests
+apps/                        API, worker, web portal
 nextcloud/projecthub/        ProjectHub Nextcloud app
+nextcloud/talk-patches/      90 patches on Nextcloud Talk
+deploy/, docs/runbooks/      packaging, monitoring, 45 runbooks
 tools/scrub-gate/            repository leak scanner and tests
 ```
 
@@ -109,16 +154,16 @@ From a clean checkout:
 
 ```bash
 npm install
-npm run scrub:check
-npm run test:scrub
-npm run test:core
-npm run test:bridges
+npm test            # Node test suites
+npm run test:py     # Python sidecar tests (stdlib unittest)
+npm run scrub:check # leak scan of the working tree
+npm run scrub:history # leak scan of every commit
 ```
 
 `npm run scrub:check` is mandatory before every commit and pull request; see
-[`CONTRIBUTING.md`](CONTRIBUTING.md). As packages are extracted (see
-[`ROADMAP.md`](ROADMAP.md)), the core and bridge test scripts exercise the
-corresponding `node --test` suites.
+[`CONTRIBUTING.md`](CONTRIBUTING.md). `scrub:history` scans git history as well
+as the tree; it is how we check that the extraction never carried private
+identifiers into any commit (see [`PROVENANCE.md`](PROVENANCE.md)).
 
 ### Deployment outline
 
@@ -150,7 +195,10 @@ service behind TLS.
 | [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Community standards and enforcement |
 | [`TRADEMARKS.md`](TRADEMARKS.md) | Plinth name and mark usage policy |
 | [`ASSETS.md`](ASSETS.md) | Font, SVG, and binary provenance ledger |
-| [`ROADMAP.md`](ROADMAP.md) | Phases 1–7 from scaffold to full extraction and release |
+| [`ROADMAP.md`](ROADMAP.md) | Twelve-month plan, Q1-Q4 from June 2027 |
+| [`PROVENANCE.md`](PROVENANCE.md) | Where this code came from and how it was scrubbed |
+| [`docs/SOVEREIGNTY.md`](docs/SOVEREIGNTY.md) | What the sovereignty ledger measures, and what it does not |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Layers, capability/provider model, compute pool, ledger |
 | [`NOTICE`](NOTICE) | Copyright, licensing, and third-party notices |
 
 ## License
