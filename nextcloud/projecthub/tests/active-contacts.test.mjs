@@ -39,11 +39,11 @@ phpTest('displayname is "<collective name> – Active members" with an en dash',
 });
 
 phpTest('vCard 4.0 holds only UID and FN, never an EMAIL (email is admin-only)', (r) => {
-  assert.equal(r.vcard, 'BEGIN:VCARD\r\nVERSION:4.0\r\nUID:ph-alex\r\nFN:Alex Ex\r\nEND:VCARD\r\n');
+  assert.equal(r.vcard, 'BEGIN:VCARD\r\nVERSION:4.0\r\nUID:ph-zed\r\nFN:Zed Ex\r\nEND:VCARD\r\n');
 });
 
 phpTest('card UID maps back to the local uid; other UIDs do not', (r) => {
-  assert.deepEqual(r.uidFromCard, ['alex', 'ana.b', null, null, null]);
+  assert.deepEqual(r.uidFromCard, ['zed', 'ana.b', null, null, null]);
 });
 
 phpTest('vCard text is escaped', (r) => {
@@ -56,7 +56,7 @@ phpTest('vCard without a name falls back to the uid', (r) => {
 });
 
 phpTest('card uris are ph-<uid>.vcf and desired cards are sorted', (r) => {
-  assert.deepEqual(r.cardUris, ['ph-ana.b.vcf', 'ph-nomail.vcf', 'ph-alex.vcf']);
+  assert.deepEqual(r.cardUris, ['ph-ana.b.vcf', 'ph-nomail.vcf', 'ph-zed.vcf']);
 });
 
 phpTest('diff: identical books need no writes', (r) => {
@@ -66,14 +66,14 @@ phpTest('diff: identical books need no writes', (r) => {
 phpTest('diff: creates missing, updates changed, deletes people no longer active', (r) => {
   assert.deepEqual(r.diffDrift, {
     create: ['ph-nomail.vcf'],
-    update: ['ph-alex.vcf'],
+    update: ['ph-zed.vcf'],
     delete: ['ph-former.vcf'],
   });
 });
 
 phpTest('diff: empty book gets every card created; no active members deletes all', (r) => {
   assert.deepEqual(r.diffEmpty.create, r.cardUris);
-  assert.deepEqual(r.diffAllGone.delete, ['ph-ana.b.vcf', 'ph-alex.vcf', 'ph-former.vcf']);
+  assert.deepEqual(r.diffAllGone.delete, ['ph-ana.b.vcf', 'ph-zed.vcf', 'ph-former.vcf']);
 });
 
 phpTest('readers are the active tier and org-admins, as groups', (r) => {
