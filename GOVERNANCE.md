@@ -67,6 +67,7 @@ change may be merged.
 Substantive changes include:
 
 - architecture, public package contracts, plugin APIs, or data-model changes;
+- changing a default that governs AI grants, hardware policy or hosted fallback;
 - adding or removing a supported integration in a way that changes project
   scope;
 - license, notice, trademark, governance, or security-policy changes;
@@ -101,6 +102,46 @@ Security responders may make or coordinate private fixes before public review
 when disclosure would put users at risk. The process and timelines are in
 [`SECURITY.md`](SECURITY.md). Fixes are merged publicly, and advisories include
 credit and mitigation information once users can update.
+
+## Governing AI capabilities
+
+AI capabilities are access grants, like the other `cap-*` grants:
+`ai-captions`, `ai-translation`, `ai-transcription` and
+`ai-transcript-retention`.
+
+- **Groups decide.** A group (a project, working group or hub) turns a
+  capability on for its own space. Nobody else, including a Plinth maintainer
+  or a deployment administrator acting alone, turns it on for them. How a group
+  records its decision is the group's own rule; Plinth records the grant and
+  who changed it in the audit trail.
+- **Default off.** A capability is off for every group until that group enables
+  it. New groups start with nothing enabled.
+- **Owned-only by default.** A grant's `hardwarePolicy` defaults to
+  `owned-only`: inference runs only on hardware owned by members or the
+  organisation, and if none is available the capability is unavailable. A group
+  may choose `allow-hosted-fallback`, and the sovereignty ledger then shows how
+  often it was used. Providers must check the grant before running inference
+  for a group's space.
+- **Retention is separate.** Keeping transcripts is its own grant
+  (`ai-transcript-retention`); enabling captions does not enable it.
+
+## Who decides what for a deployment
+
+Plinth the project decides what the code can do. A deploying community decides
+what its deployment does. The maintainers do not hold an operator key to any
+deployment, do not receive its ledger or data, and cannot enable a capability,
+a hosted fallback or telemetry there. Specifically, the deploying community
+decides:
+
+- which provider serves each capability, including whether any hosted
+  provider is declared at all;
+- which AI grants exist and which groups hold them;
+- whether its sovereignty figures are published;
+- whether and when to upgrade.
+
+The project's defaults (off, owned-only, no hosted provider) are chosen so that
+doing nothing is the conservative outcome. A change to those defaults is a
+substantive decision under this document and is announced in release notes.
 
 ## Maintainer lifecycle
 
