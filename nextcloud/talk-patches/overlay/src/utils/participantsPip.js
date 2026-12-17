@@ -1,7 +1,7 @@
 /**
  * Plinth patch 0020: pure helpers for the floating participants window
  * (Document Picture-in-Picture). No DOM access beyond what is passed in, so
- * nextcloud-apps/spreed-project-chat/tests can run it without a build.
+ * nextcloud/talk-patches/tests can run it without a build.
  */
 
 /** Most video tiles shown in the window; more participants become a "+N" tile. */

@@ -2,7 +2,7 @@
 // zone, else the organiser's, else UTC only. Run with: node --experimental-strip-types --test tests/invite-timezone.test.mjs
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { formatInviteTime, pickInviteZone, TZ_SETTINGS_URL, timezoneHint } from '../../spreed-project-chat/overlay/src/utils/inviteTimezone.ts'
+import { formatInviteTime, pickInviteZone, TZ_SETTINGS_URL, timezoneHint } from '../../talk-patches/overlay/src/utils/inviteTimezone.ts'
 
 const winter = new Date('2026-01-15T10:00:00Z')
 

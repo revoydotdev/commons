@@ -58,7 +58,7 @@ test('B: old-shape settings are mirrored by a repair step and lazily on status',
 });
 
 test('the Recording button UI surfaces the server reason', () => {
-  const btn = fs.readFileSync(new URL('../../spreed-project-chat/patches/0013-recording-button.patch', import.meta.url), 'utf8');
+  const btn = fs.readFileSync(new URL('../../talk-patches/patches/0013-recording-button.patch', import.meta.url), 'utf8');
   assert.match(btn, /response\?\.data\?\.error/);
   assert.match(btn, /transcribeProblem/);
 });

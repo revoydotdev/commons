@@ -60,7 +60,7 @@ test('PHP recurrence descriptions match', () => {
 
 test('the Talk build ships the same calendarLinks.ts as the frontend', () => {
   assert.equal(
-    read('../../spreed-project-chat/overlay/src/utils/calendarLinks.ts'),
-    read('../../../src/utils/calendarLinks.ts'),
+    read('../../talk-patches/overlay/src/utils/calendarLinks.ts'),
+    read('../src/utils/calendarLinks.ts'),
   );
 });

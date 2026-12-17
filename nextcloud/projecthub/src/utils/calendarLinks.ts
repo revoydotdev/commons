@@ -2,7 +2,7 @@
  * Add-to-calendar link builders: Google, Outlook (live + Microsoft 365) and an .ics file.
  *
  * No dependencies on purpose. This exact file is also shipped into the patched Talk build
- * (nextcloud-apps/spreed-project-chat/overlay/src/utils/calendarLinks.ts, kept byte-identical by a
+ * (nextcloud/talk-patches/overlay/src/utils/calendarLinks.ts, kept byte-identical by a
  * test), and nextcloud-apps/projecthub/lib/Mail/CalendarLinks.php mirrors it for invitation
  * emails. All three are checked against nextcloud-apps/projecthub/tests/fixtures/calendar-links.json.
  *

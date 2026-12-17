@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import test from 'node:test';
 
 const barCss = fs.readFileSync(new URL('../css/bar.css', import.meta.url), 'utf8');
-const patch = fs.readFileSync(new URL('../../spreed-project-chat/patches/0001-project-room-chat-sidebar.patch', import.meta.url), 'utf8');
+const patch = fs.readFileSync(new URL('../../talk-patches/patches/0001-project-room-chat-sidebar.patch', import.meta.url), 'utf8');
 const barJs = fs.readFileSync(new URL('../src/bar/bar.js', import.meta.url), 'utf8');
 
 test('the Talk patch keys on the body class the bar sets', () => {

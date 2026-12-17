@@ -1,4 +1,4 @@
-// The CI version gate (scripts/ci/checkProjecthubVersion.mjs): pure decision table,
+// The CI version gate (nextcloud/projecthub/ci/checkProjecthubVersion.mjs): pure decision table,
 // then the CLI against a throwaway git repo with synthetic commits, both ways.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,10 +8,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const script = fileURLToPath(new URL('../../../scripts/ci/checkProjecthubVersion.mjs', import.meta.url));
+const script = fileURLToPath(new URL('../ci/checkProjecthubVersion.mjs', import.meta.url));
 const { evaluate, compareVersions, shippedChanges, parseInfoVersion } = await import(script);
 
-const APP = 'nextcloud-apps/projecthub';
+const APP = 'nextcloud/projecthub';
 
 test('compareVersions orders numerically', () => {
   assert.equal(compareVersions('1.46.0', '1.47.0'), -1);

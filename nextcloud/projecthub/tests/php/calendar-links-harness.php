@@ -5,7 +5,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/../../lib/Mail/CalendarLinks.php';
-require __DIR__ . '/../../../spreed-project-chat/overlay/lib/Plinth/MeetingRecurrence.php';
+require __DIR__ . '/../../../talk-patches/overlay/lib/Plinth/MeetingRecurrence.php';
 
 use OCA\ProjectHub\Mail\CalendarLinks;
 use OCA\Talk\Plinth\MeetingRecurrence;
