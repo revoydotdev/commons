@@ -1,0 +1,433 @@
+// Community post composer.
+//
+// Styles the inline "Create a post" composer on /c/<community>
+// (pf-post-composer.tsx, shipped by ui/community-composer.patch).
+// Brand tokens come from _variables.theme.scss; nothing here restates a colour.
+// Light theme only, like the rest of the forum.
+
+$composer-tint: rgba($brand-accent, 0.08);
+$composer-tint-strong: rgba($brand-accent, 0.14);
+$composer-focus-ring: rgba($brand-accent, 0.25);
+$composer-muted: $gray-600;
+$composer-mono: SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+// ---------------------------------------------------------------------------
+// Card
+// ---------------------------------------------------------------------------
+
+.pf-composer {
+  background-color: $brand-bg;
+  border: 1px solid $border-color;
+  border-radius: $border-radius;
+  margin-bottom: 1rem;
+  padding: 0.75rem;
+  max-width: 100%;
+  box-sizing: border-box;
+  font-family: $font-family-sans-serif;
+  color: $brand-text;
+}
+
+// ---------------------------------------------------------------------------
+// Collapsed bar: a single row that expands on click
+// ---------------------------------------------------------------------------
+
+.pf-composer-collapsed {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.25rem 0.25rem 0.25rem 1rem;
+  border: 1px solid $border-color;
+  border-radius: 999px;
+  background-color: $gray-100;
+  color: $composer-muted;
+  cursor: text;
+  transition: border-color 0.15s ease-in-out, background-color 0.15s ease-in-out;
+
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    border-color: $brand-accent;
+    background-color: $brand-bg;
+  }
+}
+
+.pf-composer-placeholder-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: text;
+
+  &:focus-visible {
+    outline: 2px solid $composer-focus-ring;
+    outline-offset: 2px;
+    border-radius: 999px;
+  }
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pf-composer-collapsed-tools {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+// The collapsed bar's own icon buttons. Real buttons, so keyboard and screen
+// reader users get them without the bar having to expand first.
+.pf-composer-collapsed-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: $gray-700;
+  cursor: pointer;
+  transition: background-color 0.15s ease-in-out, color 0.15s ease-in-out;
+
+  &:hover {
+    background-color: $composer-tint;
+    color: $brand-accent;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $composer-focus-ring;
+    outline-offset: 1px;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Expanded form
+// ---------------------------------------------------------------------------
+
+.pf-composer-expanded {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.pf-composer-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pf-composer-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid $border-color;
+  border-radius: $border-radius;
+  background-color: $brand-bg;
+  color: $brand-text;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: $font-weight-bold;
+  box-sizing: border-box;
+
+  &::placeholder {
+    color: $composer-muted;
+    font-weight: normal;
+  }
+
+  &:focus {
+    outline: 0;
+    border-color: $brand-accent;
+    box-shadow: 0 0 0 0.2rem $composer-focus-ring;
+  }
+}
+
+.pf-composer-counter {
+  flex: 0 0 auto;
+  font-size: 0.75rem;
+  color: $composer-muted;
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-composer-error {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+// ---------------------------------------------------------------------------
+// Toolbar
+// ---------------------------------------------------------------------------
+
+.pf-composer-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  padding-bottom: 0.375rem;
+  border-bottom: 1px solid $border-color;
+  max-width: 100%;
+}
+
+.pf-composer-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: $border-radius;
+  background: transparent;
+  color: $gray-700;
+  cursor: pointer;
+  transition: background-color 0.15s ease-in-out, color 0.15s ease-in-out;
+
+  &:hover:not(:disabled) {
+    background-color: $composer-tint;
+    color: $brand-accent;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $composer-focus-ring;
+    outline-offset: 1px;
+  }
+
+  &.is-active {
+    background-color: $composer-tint-strong;
+    color: $brand-accent;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+// Text glyphs for toolbar items the icon set has no symbol for ("1.", "{ }").
+.pf-composer-glyph {
+  font-size: 0.8rem;
+  font-weight: $font-weight-bold;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+// ---------------------------------------------------------------------------
+// Inline link bar (opened from the link toolbar button)
+// ---------------------------------------------------------------------------
+
+.pf-composer-linkbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid $border-color;
+  border-radius: $border-radius;
+  background-color: $gray-100;
+}
+
+.pf-composer-linkbar-input {
+  flex: 1 1 14rem;
+  min-width: 0;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid $border-color;
+  border-radius: $border-radius;
+  background-color: $brand-bg;
+  color: $brand-text;
+  font: inherit;
+  font-size: 0.95rem;
+  box-sizing: border-box;
+
+  &:focus {
+    outline: 0;
+    border-color: $brand-accent;
+    box-shadow: 0 0 0 0.2rem $composer-focus-ring;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Body: the tiptap mount node and the textarea fallback share one box
+// ---------------------------------------------------------------------------
+
+.pf-composer-body-wrap {
+  position: relative;
+}
+
+.pf-composer-body,
+textarea.pf-composer-fallback {
+  display: block;
+  width: 100%;
+  min-height: 8rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid $border-color;
+  border-radius: $border-radius;
+  background-color: $brand-bg;
+  color: $brand-text;
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.5;
+  box-sizing: border-box;
+
+  &:focus-within,
+  &:focus {
+    outline: 0;
+    border-color: $brand-accent;
+    box-shadow: 0 0 0 0.2rem $composer-focus-ring;
+  }
+}
+
+textarea.pf-composer-fallback {
+  resize: vertical;
+  white-space: pre-wrap;
+}
+
+.pf-composer-prose {
+  outline: none;
+  min-height: 7rem;
+  overflow-wrap: anywhere;
+  word-wrap: break-word;
+
+  > * + * {
+    margin-top: 0.5em;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  h2 {
+    font-size: 1.25rem;
+    font-weight: $font-weight-bold;
+    margin: 0.75em 0 0.25em;
+  }
+
+  ul,
+  ol {
+    padding-left: 1.5rem;
+    margin: 0;
+  }
+
+  blockquote {
+    margin: 0;
+    padding-left: 0.75rem;
+    border-left: 3px solid $brand-accent;
+    color: $gray-700;
+  }
+
+  pre {
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    border-radius: $border-radius;
+    background-color: $gray-100;
+    font-family: $composer-mono;
+    font-size: 0.875rem;
+    overflow-x: auto;
+    white-space: pre;
+  }
+
+  code {
+    font-family: $composer-mono;
+    font-size: 0.875em;
+    padding: 0.1em 0.3em;
+    border-radius: 3px;
+    background-color: $gray-100;
+  }
+
+  pre code {
+    padding: 0;
+    background: transparent;
+  }
+
+  img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border-radius: $border-radius;
+  }
+
+  a {
+    color: $brand-accent;
+    text-decoration: underline;
+  }
+
+  p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    color: $composer-muted;
+    pointer-events: none;
+    height: 0;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Link URL field (toggled by the URL toolbar button)
+// ---------------------------------------------------------------------------
+
+input.pf-composer-url {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid $border-color;
+  border-radius: $border-radius;
+  background-color: $brand-bg;
+  color: $brand-text;
+  font: inherit;
+  font-size: 0.95rem;
+  box-sizing: border-box;
+
+  &:focus {
+    outline: 0;
+    border-color: $brand-accent;
+    box-shadow: 0 0 0 0.2rem $composer-focus-ring;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Actions
+// ---------------------------------------------------------------------------
+
+.pf-composer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+// ---------------------------------------------------------------------------
+// Narrow screens
+// ---------------------------------------------------------------------------
+
+@media (max-width: 575.98px) {
+  .pf-composer {
+    padding: 0.5rem;
+  }
+
+  .pf-composer-collapsed {
+    padding-left: 0.75rem;
+  }
+
+  .pf-composer-toolbar {
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .pf-composer-linkbar-input {
+    flex-basis: 100%;
+  }
+
+  .pf-composer-actions .btn {
+    flex: 1 1 auto;
+  }
+}

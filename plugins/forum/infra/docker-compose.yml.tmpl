@@ -18,7 +18,7 @@
 # loopback explicitly — there is no `ports:` mapping to constrain them.
 #
 # Template variables: FORUM_HOST, LEMMY_VERSION (for example 0.19.20),
-# LEMMY_UI_IMAGE (for example plinth-lemmy-ui:0.19.20-1).
+# LEMMY_UI_IMAGE (for example plinth-lemmy-ui:0.19.20-pf1).
 
 name: plinth-lemmy
 
@@ -36,7 +36,7 @@ services:
       - pictrs
 
   lemmy-ui:
-    # Patched build (ui/navbar.patch); build + load with ui/build.sh --install.
+    # Patched build (ui/*.patch); build and load with ui/build.sh --install.
     image: ${LEMMY_UI_IMAGE}
     network_mode: host
     restart: always

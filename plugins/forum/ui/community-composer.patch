@@ -1,0 +1,2094 @@
+diff --git a/package.json b/package.json
+index 0107f97..1f0fcfc 100644
+--- a/package.json
++++ b/package.json
+@@ -33,6 +33,11 @@
+     "@babel/preset-typescript": "^7.24.7",
+     "@babel/runtime": "^7.25.4",
+     "@emoji-mart/data": "^1.2.1",
++    "@tiptap/core": "3.31.4",
++    "@tiptap/extension-image": "3.31.4",
++    "@tiptap/extension-link": "3.31.4",
++    "@tiptap/extension-placeholder": "3.31.4",
++    "@tiptap/starter-kit": "3.31.4",
+     "autosize": "^6.0.1",
+     "babel-loader": "^9.1.3",
+     "babel-plugin-inferno": "^6.7.1",
+@@ -61,6 +66,7 @@
+     "inferno-server": "^8.2.3",
+     "jwt-decode": "^4.0.0",
+     "lemmy-js-client": "0.19.12-name-and-message.1",
++    "linkifyjs": "4.3.3",
+     "lodash.isequal": "^4.5.0",
+     "markdown-it": "^14.1.0",
+     "markdown-it-bidi": "^0.1.0",
+@@ -85,6 +91,7 @@
+     "service-worker-webpack": "^1.0.0",
+     "sharp": "0.33.5",
+     "tippy.js": "^6.3.7",
++    "tiptap-markdown": "0.9.0",
+     "toastify-js": "^1.12.0",
+     "tributejs": "^5.1.3",
+     "webpack": "^5.94.0",
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index 4045963..e2952a8 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -32,6 +32,21 @@ importers:
+       '@emoji-mart/data':
+         specifier: ^1.2.1
+         version: 1.2.1
++      '@tiptap/core':
++        specifier: 3.31.4
++        version: 3.31.4(@tiptap/pm@3.31.4)
++      '@tiptap/extension-image':
++        specifier: 3.31.4
++        version: 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))
++      '@tiptap/extension-link':
++        specifier: 3.31.4
++        version: 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)
++      '@tiptap/extension-placeholder':
++        specifier: 3.31.4
++        version: 3.31.4(@tiptap/extensions@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4))
++      '@tiptap/starter-kit':
++        specifier: 3.31.4
++        version: 3.31.4
+       autosize:
+         specifier: ^6.0.1
+         version: 6.0.1
+@@ -116,6 +131,9 @@ importers:
+       lemmy-js-client:
+         specifier: 0.19.12-name-and-message.1
+         version: 0.19.12-name-and-message.1
++      linkifyjs:
++        specifier: 4.3.3
++        version: 4.3.3
+       lodash.isequal:
+         specifier: ^4.5.0
+         version: 4.5.0
+@@ -188,6 +206,9 @@ importers:
+       tippy.js:
+         specifier: ^6.3.7
+         version: 6.3.7
++      tiptap-markdown:
++        specifier: 0.9.0
++        version: 0.9.0(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))
+       toastify-js:
+         specifier: ^1.12.0
+         version: 1.12.0
+@@ -1222,6 +1243,143 @@ packages:
+   '@surma/rollup-plugin-off-main-thread@2.2.3':
+     resolution: {integrity: sha512-lR8q/9W7hZpMWweNiAKU7NQerBnzQQLvi8qnTDU/fxItPhtZVMbPV3lbCwjhIlNBe9Bbr5V+KHshvWmVSG9cxQ==}
+ 
++  '@tiptap/core@3.31.4':
++    resolution: {integrity: sha512-cIVUQYBycighzsk6GbmCef8ZiEDVxoT5EuAe4xg2q9dNkDqCXVqI4YGr9aavCQEiAS4uHiRwqvcsPqJHipFDfg==}
++    peerDependencies:
++      '@tiptap/pm': 3.31.4
++
++  '@tiptap/extension-blockquote@3.31.4':
++    resolution: {integrity: sha512-FHnbvCIW0eDKgUUFjmvEB0ax9YUBW7/Unm+38qpuQROvU872yRqhnDtycKT9IKk46jNdjM4A4fAGUbge10CrAA==}
++    peerDependencies:
++      '@tiptap/core': 3.31.4
++      '@tiptap/pm': 3.31.4
++
++  '@tiptap/extension-bold@3.31.4':
++    resolution: {integrity: sha512-QX1xoXvO0gz6uVsoLegumqQ4MJXL7lcUDQZ4J7la7LBqiIh4efrCmp2EXbhpr37M/YQL7w8q3g7H/VovSh7xIg==}
++    peerDependencies:
++      '@tiptap/core': 3.31.4
++
++  '@tiptap/extension-bullet-list@3.31.4':
++    resolution: {integrity: sha512-gHn1RDR4olCnmKpH+G9x+f8R+iKPNVdLlvbFkIpR/stjabZi7fB4Rr5GiHWsulbtxAjdQrNjnVeNdGM4rBxApw==}
++    peerDependencies:
++      '@tiptap/extension-list': 3.31.4
++
++  '@tiptap/extension-code-block@3.31.4':
++    resolution: {integrity: sha512-su/B/cfQ1HpiHl6JfJ6wa+RVEptiYsV4dCntE8XQNj2dUcII4y6w6PQbbswOoDrU79uXHsAvpy44215rghG4LA==}
++    peerDependencies:
++      '@tiptap/core': 3.31.4
++      '@tiptap/pm': 3.31.4
++
++  '@tiptap/extension-code@3.31.4':
++    resolution: {integrity: sha512-pzi8GNDs5J1DEoO1HNYiJ5WZpgOZzlc/2VIa77mMpEuD4hZxuK0BQzlF/O6Ps/O5P1lGJT4xS0Yowpzb9mD9RA==}
++    peerDependencies:
++      '@tiptap/core': 3.31.4
++
++  '@tiptap/extension-document@3.31.4':
++    resolution: {integrity: sha512-vT20u62RWR+BLIyNJ54e24MPUY4zm8VF7tcgJnxQXi7BgVJWcNMtMWWDIkPJ4JNXwfoIznKh3jzYsaYmbCJgQQ==}
++    peerDependencies:
++      '@tiptap/core': 3.31.4
++
++  '@tiptap/extension-dropcursor@3.31.4':
++    resolution: {integrity: sha512-5TbCPCC4RL+QT1NYHjXCYDBHBtVqYOFvFEnk3v98lvXCM2PNL13ofXUfJPuykAVy1OdTAx4DlZOQAD9WKy/IdQ==}
++    peerDependencies:
++      '@tiptap/extensions': 3.31.4
++
++  '@tiptap/extension-gapcursor@3.31.4':
++    resolution: {integrity: sha512-hBogUAepQH6IQUhaePhPWzQ1Oeu+yqlJVMKO06Eue5m36uRy1PZZAQ780pCGT0SC4R5MH2td1N8EUQ7bupQdDA==}
++    peerDependencies:
++      '@tiptap/extensions': 3.31.4
++
++  '@tiptap/extension-hard-break@3.31.4':
++    resolution: {integrity: sha512-oLNajLyUvRMg1qtzFgKGduygTlpaHFB9PU+M+pUWdA4sa1bRnxS2Y++Ao4lHYopJ7nxatLndrYoCIHkotqkPDQ==}
++    peerDependencies:
++      '@tiptap/core': 3.31.4
++
++  '@tiptap/extension-heading@3.31.4':
++    resolution: {integrity: sha512-KqlSeLathpdxCc3kVHBCA/RkHvb+V7u5vgiSEu1Cv3L70r7F19COMGODav/k1AGYBgEXKL6lM9cy8cloE5/28g==}
++    peerDependencies:
++      '@tiptap/core': 3.31.4
++
++  '@tiptap/extension-horizontal-rule@3.31.4':
++    resolution: {integrity: sha512-ws0Kh8kfHL7ESILSXj0HJAXs8G10ewlW1sedXKm8dm0op9L8il+xl8bEJVoqG/jMf77900Fc2CaQldcCGRpF1g==}
++    peerDependencies:
++      '@tiptap/core': 3.31.4
++      '@tiptap/pm': 3.31.4
++
++  '@tiptap/extension-image@3.31.4':
++    resolution: {integrity: sha512-vtD+rK73abJnPRKOjU37sQTCa5Auyg451yhqZD/3lZKiFJDBHAZKI7lQARkXBQYK289hBhK6yMIwofoqCBvi3g==}
++    peerDependencies:
++      '@tiptap/core': 3.31.4
++
++  '@tiptap/extension-italic@3.31.4':
++    resolution: {integrity: sha512-pftTQBPYZocNDAj/u6OyDIp7YxmN0+N895cQPogJQ6qMHdLiRhzgawiEewJkniyN1w8k3Wx/Etp8pTKrxaOOBQ==}
++    peerDependencies:
++      '@tiptap/core': 3.31.4
++
++  '@tiptap/extension-link@3.31.4':
++    resolution: {integrity: sha512-LLxW3qfeL9gvDdMPVdxYFYZ0zZSjsoIDhOqjJ5U2UfaK3U2iwkKTBgV2qT+FWf3uUHmBRjBZ08q3dRPmWBAD5g==}
++    peerDependencies:
++      '@tiptap/core': 3.31.4
++      '@tiptap/pm': 3.31.4
++
++  '@tiptap/extension-list-item@3.31.4':
++    resolution: {integrity: sha512-ao8XAPvhOrtGFILs+fKtOM91omDSpUC8X19m44gbaq5xJDVpIMZ0rP+NAVUS72G7LskhcHa0bu/Pm022bUVjVw==}
++    peerDependencies:
++      '@tiptap/extension-list': 3.31.4
++
++  '@tiptap/extension-list-keymap@3.31.4':
++    resolution: {integrity: sha512-etdkl/YnYfwtALDxecJ+4WYgJAez1fn1vzzZqJklZBpgqiZtny3NxpvWS7/JhsltNG84Wo/oovpfJgVmzhddrw==}
++    peerDependencies:
++      '@tiptap/extension-list': 3.31.4
++
++  '@tiptap/extension-list@3.31.4':
++    resolution: {integrity: sha512-Wd4YRYxOdf+TtF33/QsRo1RK1CecVxjYGjUBIKNGHAywfh8tghgV4YOUCiV1iJqYt2IBs+RWlIqTmdIPzBrd4A==}
++    peerDependencies:
++      '@tiptap/core': 3.31.4
++      '@tiptap/pm': 3.31.4
++
++  '@tiptap/extension-ordered-list@3.31.4':
++    resolution: {integrity: sha512-UNWyF+Dhm08znszIMnT8Y2kJ1lvtiCvUGs1aG7m9cPHxDa7VycWnOqdtXWkc+6xRLNiC0zgWCFWgLLHduV8pRQ==}
++    peerDependencies:
++      '@tiptap/extension-list': 3.31.4
++
++  '@tiptap/extension-paragraph@3.31.4':
++    resolution: {integrity: sha512-WZlBgw+XVKXerRlmEsoQ7x1PwSU+dh3X+b70+ViZsLebdfsmmYBIaNDrvIGwG9UQr5eLnddJnZplMSTI2YKs+g==}
++    peerDependencies:
++      '@tiptap/core': 3.31.4
++
++  '@tiptap/extension-placeholder@3.31.4':
++    resolution: {integrity: sha512-3SoJopaOzaA9IZHSk9ZXHiO6ib8ErPh7ssRh3bIaxfD+BqRyXcm4hV4yfFXTqrDCnl5FE+DbBRGmeVAVkDko3g==}
++    peerDependencies:
++      '@tiptap/extensions': 3.31.4
++
++  '@tiptap/extension-strike@3.31.4':
++    resolution: {integrity: sha512-4MBr63TJIMqxCjE+gAPdlY1IdELgvbAP516K3Ntn/BkcpEbEoPMEYVz+XTxULyHQEuARDO6jsXPPxRXpA74jaw==}
++    peerDependencies:
++      '@tiptap/core': 3.31.4
++
++  '@tiptap/extension-text@3.31.4':
++    resolution: {integrity: sha512-WL2ZRpFksgQcXJN05/UQH09YCH9LlhdLrSEcviASvEH/aAfsKiJlDrouN8PET+YAWK/F5xFc5/Q1z0xj+I23jw==}
++    peerDependencies:
++      '@tiptap/core': 3.31.4
++
++  '@tiptap/extension-underline@3.31.4':
++    resolution: {integrity: sha512-0iFGPIqmqGkCrOFh1OPo7Dzv5s86dVN3bZaugsz0jK04otkb8bn04ZDKP2/6Wq+lcK0M9DfJ0QqfW5hC2nBZxQ==}
++    peerDependencies:
++      '@tiptap/core': 3.31.4
++
++  '@tiptap/extensions@3.31.4':
++    resolution: {integrity: sha512-nIupIne/sHpV2Kw1M4MOmr4+G454KI8BXM5+LWKOU2EpzfALZWVSy7koF9lVRna4Zp5Gv8hfg5Z8kvmrYQvhkw==}
++    peerDependencies:
++      '@tiptap/core': 3.31.4
++      '@tiptap/pm': 3.31.4
++
++  '@tiptap/pm@3.31.4':
++    resolution: {integrity: sha512-x7dwth79cQp4QGae66/RJqMDJQv0+n7b7dD7cyFQBWqzPFLJxN/4paHY4qbWedZjNLhRyIOAD9a5q4AYM1zmPA==}
++
++  '@tiptap/starter-kit@3.31.4':
++    resolution: {integrity: sha512-u7HIJ9vK6kFe4S4J2CIcDLrhRZzoTMSyU0XxjQ6lUNF7pWW3rMi//pvi8RcsZmxGjyb8CpXAqYgNl7f9WyaUeA==}
++
+   '@types/autosize@4.0.3':
+     resolution: {integrity: sha512-o0ZyU3ePp3+KRbhHsY4ogjc+ZQWgVN5h6j8BHW5RII4cFKi6PEKK9QPAcphJVkD0dGpyFnD3VRR0WMvHVjCv9w==}
+ 
+@@ -1276,6 +1434,9 @@ packages:
+   '@types/json-schema@7.0.15':
+     resolution: {integrity: sha512-5+fP8P8MFNC+AyZCDxrB2pkZFPGzqQWUzpSeuuVLvm8VMcorNYavBqoFcxK8bQz4Qsbn4oUEEem4wDLfcysGHA==}
+ 
++  '@types/linkify-it@3.0.5':
++    resolution: {integrity: sha512-yg6E+u0/+Zjva+buc3EIb+29XEg4wltq7cSmd4Uc2EE/1nUVmxyzpX6gUXD0V8jIrG0r7YeOGVIbYRkxeooCtw==}
++
+   '@types/linkify-it@5.0.0':
+     resolution: {integrity: sha512-sVDA58zAw4eWAffKOaQH5/5j3XeayukzDk+ewSsnv3p4yJEZHCCzMDiZM8e0OUrRvmpGZ85jf4yDHkHsgBNr9Q==}
+ 
+@@ -1288,9 +1449,15 @@ packages:
+   '@types/markdown-it-container@2.0.10':
+     resolution: {integrity: sha512-zv+YxrlSYRq51e9kzm3orv4OvF4U79Ll1OyplNXr00o4ZC/8PukJk/jEWH7CnsMtrSWZlyv0czhz42jm9J4uLw==}
+ 
++  '@types/markdown-it@13.0.9':
++    resolution: {integrity: sha512-1XPwR0+MgXLWfTn9gCsZ55AHOKW1WN+P9vr0PaQh5aerR9LLQXUbjfEAFhjmEmyoYFWAyuN2Mqkn40MZ4ukjBw==}
++
+   '@types/markdown-it@14.1.2':
+     resolution: {integrity: sha512-promo4eFwuiW+TfGxhi+0x3czqTYJkG8qB17ZUJiVF10Xm7NLVRSLUsfRTU/6h1e24VvRnXCx+hG7li58lkzog==}
+ 
++  '@types/mdurl@1.0.5':
++    resolution: {integrity: sha512-6L6VymKTzYSrEf4Nev4Xa1LCHKrlTlYCBMTlQKFuddo1CvQcE52I0mwfOJayueUC7MJuXOeHTcIU683lzd0cUA==}
++
+   '@types/mdurl@2.0.0':
+     resolution: {integrity: sha512-RGdgjQUZba5p6QEFAVx2OGb8rQDL/cPRG7GiedRzMcJ1tYnUANBncjbSB1NRGwbvjcPeikRABz2nshyPk1bhWg==}
+ 
+@@ -2213,6 +2380,7 @@ packages:
+   eslint@9.9.1:
+     resolution: {integrity: sha512-dHvhrbfr4xFQ9/dq+jcVneZMyRYLjggWjk6RVsIiHsP8Rz6yZ8LvZ//iU4TrZF+SXWG+JkNF2OyiZRvzgRDqMg==}
+     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
++    deprecated: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+     hasBin: true
+     peerDependencies:
+       jiti: '*'
+@@ -2452,16 +2620,18 @@ packages:
+ 
+   glob@10.4.5:
+     resolution: {integrity: sha512-7Bv8RF0k6xjo7d4A/PxYLbUCfb6c+Vpd2/mB2yRDlew7Jb5hEXiCD9ibfO7wpk8i4sevK6DFny9h7EYbM3/sHg==}
++    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+     hasBin: true
+ 
+   glob@11.0.0:
+     resolution: {integrity: sha512-9UiX/Bl6J2yaBbxKoEBRm4Cipxgok8kQYcOPEhScPwebu2I0HoQOuYdIO6S3hLuWoZgpDpwQZMzTFxgpkyT76g==}
+     engines: {node: 20 || >=22}
++    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+     hasBin: true
+ 
+   glob@7.2.3:
+     resolution: {integrity: sha512-nFR0zLpU2YCaRxwoCJvL6UvCH2JFyFVIvwTLsIf21AuHlMskA1hhTdk+LlYJtOlYt9v6dvszD2BGRqBL+iQK9Q==}
+-    deprecated: Glob versions prior to v9 are no longer supported
++    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+ 
+   globals@11.12.0:
+     resolution: {integrity: sha512-WOBp/EEGUiIsJSp7wcv/y6MO+lV9UoncWqxuFfm8eBwzWNgyfBd6Gz+IeKQ9jCmyhoH99g15M3T+QaVHFjizVA==}
+@@ -3077,6 +3247,9 @@ packages:
+   linkify-it@5.0.0:
+     resolution: {integrity: sha512-5aHCbzQRADcdP+ATqnDuhhJ/MRIqDkZX5pyjFHRRysS8vZ5AbqGEoFIb6pYHPZ+L/OC2Lc+xT8uHVVR5CAK/wQ==}
+ 
++  linkifyjs@4.3.3:
++    resolution: {integrity: sha512-P8aEP5U/D1/IlTY2OeYsErdwh9bGuLE30NcXtKEjgdHcahveQoQwM2yZNsioQHsWFz0P7KKudisbrzCgR0sDHg==}
++
+   lint-staged@15.2.9:
+     resolution: {integrity: sha512-BZAt8Lk3sEnxw7tfxM7jeZlPRuT4M68O0/CwZhhaw6eeWu0Lz5eERE3m386InivXB64fp/mDID452h48tvKlRQ==}
+     engines: {node: '>=18.12.0'}
+@@ -3107,6 +3280,7 @@ packages:
+ 
+   lodash.isequal@4.5.0:
+     resolution: {integrity: sha512-pDo3lu8Jhfjqls6GkMgpahsF9kCyayhgykjyLMNFTKWrpVdAQtYyB4muAMWozBB4ig/dtWAmsMxLEI8wuz+DYQ==}
++    deprecated: This package is deprecated. Use require('node:util').isDeepStrictEqual instead.
+ 
+   lodash.merge@4.6.2:
+     resolution: {integrity: sha512-0KpjqXRVvrYyCsX1swR/XTK0va6VQkQM6MNo7PqW77ByjAhoARA8EfrP1N4+KlKj8YS0ZUCtRT/YUuhyYDujIQ==}
+@@ -3164,6 +3338,9 @@ packages:
+   markdown-it-sup@2.0.0:
+     resolution: {integrity: sha512-5VgmdKlkBd8sgXuoDoxMpiU+BiEt3I49GItBzzw7Mxq9CxvnhE/k09HFli09zgfFDRixDQDfDxi0mgBCXtaTvA==}
+ 
++  markdown-it-task-lists@2.1.1:
++    resolution: {integrity: sha512-TxFAc76Jnhb2OUu+n3yz9RMu4CwGfaT788br6HhEDlvWfdeJcLUsxk1Hgw2yJio0OXsxv7pyIPmvECY7bMbluA==}
++
+   markdown-it@14.1.0:
+     resolution: {integrity: sha512-a54IwgWPaeBCAAsv13YgmALOF1elABB08FxO9i+r4VFk5Vl4pKokRPeX8u5TCgSsPi6ec1otfLjdOpVcgbpshg==}
+     hasBin: true
+@@ -3504,6 +3681,9 @@ packages:
+     resolution: {integrity: sha512-6IpQ7mKUxRcZNLIObR0hz7lxsapSSIYNZJwXPGeF0mTVqGKFIXj1DQcMoT22S3ROcLyY/rz0PWaWZ9ayWmad9g==}
+     engines: {node: '>= 0.8.0'}
+ 
++  orderedmap@2.1.1:
++    resolution: {integrity: sha512-TvAWxi0nDe1j/rtMcWcIj94+Ffe6n7zhow33h40SKxmsmozs6dz/e+EajymfoFcHd7sxNn8yHM8839uixMOV6g==}
++
+   p-limit@2.3.0:
+     resolution: {integrity: sha512-//88mFWSJx8lxCzwdAABTJL2MyWB12+eIY7MDL2SqLmAkeKU9qxRvWuSyTjm3FUmpBEMuFfckAIqEaVGUDxb6w==}
+     engines: {node: '>=6'}
+@@ -3742,6 +3922,48 @@ packages:
+   process-nextick-args@2.0.1:
+     resolution: {integrity: sha512-3ouUOpQhtgrbOa17J7+uxOTpITYWaGP7/AhoR3+A+/1e9skrzelGi/dXzEYyvbxubEF6Wn2ypscTKiKJFFn1ag==}
+ 
++  prosemirror-changeset@2.4.4:
++    resolution: {integrity: sha512-Gyuz9jYdrAeA9I7AholyOes9KUmv/lEwsC5O9s5xF5VB3EgTPsXMGUxz4+H1B+wKVPdZbvRcg1Cp3x8qX+8ofA==}
++
++  prosemirror-commands@1.7.2:
++    resolution: {integrity: sha512-q6Q6szxqdu9Xd6EcdKsqXghu5nQdZTpB4Q9yd04WRc7/jt763e/rT60Owh0L1GYY+T46o5rD+9lEN36dZS43tw==}
++
++  prosemirror-dropcursor@1.8.4:
++    resolution: {integrity: sha512-VmKxhcA6a+h5oPSYmfF1ZNeQqPbyYaIxqZsKqeYCyTlPtrjUgNaHL3P8vVaO19oqAV0zuaM/axkowZHrB1P3Tg==}
++
++  prosemirror-gapcursor@1.4.1:
++    resolution: {integrity: sha512-pMdYaEnjNMSwl11yjEGtgTmLkR08m/Vl+Jj443167p9eB3HVQKhYCc4gmHVDsLPODfZfjr/MmirsdyZziXbQKw==}
++
++  prosemirror-history@1.5.1:
++    resolution: {integrity: sha512-onlwnqKvgtFg6srZOmDOAhlAy1FIHQpOExORybX0S+DvJepE5tPALrB9iGet/2sqqqrelSnB10OoiOJqAvu2DA==}
++
++  prosemirror-inputrules@1.5.1:
++    resolution: {integrity: sha512-7wj4uMjKaXWAQ1CDgxNzNtR9AlsuwzHfdFH1ygEHA2KHF2DOEaXl1CJfNPAKCg9qNEh4rum975QLaCiQPyY6Fw==}
++
++  prosemirror-keymap@1.2.3:
++    resolution: {integrity: sha512-4HucRlpiLd1IPQQXNqeo81BGtkY8Ai5smHhKW9jjPKRc2wQIxksg7Hl1tTI2IfT2B/LgX6bfYvXxEpJl7aKYKw==}
++
++  prosemirror-markdown@1.13.8:
++    resolution: {integrity: sha512-Zi43BXX28jmxDJKvk8TDS2gMkBY/mgP8ynd6l/Vxrv8rgNFs5hsV1G0VscxTID1UCzVPcidADP9fUOBY3xxUeA==}
++
++  prosemirror-model@1.25.12:
++    resolution: {integrity: sha512-Ue2gTmXMa7EhpLNhC7J+h4+ykD8ha12K6rrZFFKKJHBForfIStw5gJ6Zrf1mqqAa9NmpmEB4wp9bKmA4eUVjWg==}
++
++  prosemirror-schema-list@1.5.1:
++    resolution: {integrity: sha512-927lFx/uwyQaGwJxLWCZRkjXG0p48KpMj6ueoYiu4JX05GGuGcgzAy62dfiV8eFZftgyBUvLx76RsMe20fJl+Q==}
++
++  prosemirror-state@1.4.4:
++    resolution: {integrity: sha512-6jiYHH2CIGbCfnxdHbXZ12gySFY/fz/ulZE333G6bPqIZ4F+TXo9ifiR86nAHpWnfoNjOb3o5ESi7J8Uz1jXHw==}
++
++  prosemirror-tables@1.8.5:
++    resolution: {integrity: sha512-V/0cDCsHKHe/tfWkeCmthNUcEp1IVO3p6vwN8XtwE9PZQLAZJigbw3QoraAdfJPir4NKJtNvOB8oYGKRl+t0Dw==}
++
++  prosemirror-transform@1.12.2:
++    resolution: {integrity: sha512-PE/aY0HEY4zczvmqrilgkUK/WautF0chvMqkmM/iN5/aPHvwrCWaQZjS6CIZp+K84YrvPFqrL+YArrfJX8xX7g==}
++
++  prosemirror-view@1.42.6:
++    resolution: {integrity: sha512-3g25f6hKV2bBxo3puH3EcYWmmVNSH0iWmNsMVT7sugDSpA025jgpOLarcDWr39SdzPjYMaiYtRdNtXialPSjEQ==}
++
+   proxy-addr@2.0.7:
+     resolution: {integrity: sha512-llQsMLSUDUPT44jdrU/O37qlnifitDP+ZwrmmZcoSKyLKvtZxpyV0n2/bD/N4tBAAZ/gJEdZU7KMraoK1+XYAg==}
+     engines: {node: '>= 0.10'}
+@@ -3898,6 +4120,9 @@ packages:
+     engines: {node: '>=10.0.0'}
+     hasBin: true
+ 
++  rope-sequence@1.3.4:
++    resolution: {integrity: sha512-UT5EDe2cu2E/6O4igUr5PSFs23nvvukicWHx6GnOPlHAiiYbzNuCRQCuiUdHJQcqKalLKlrYJnjY0ySGsXNQXQ==}
++
+   run-applescript@7.0.0:
+     resolution: {integrity: sha512-9by4Ij99JUr/MCFBUkDKLWK3G9HVXmabKz9U5MlIAIuvuzkiOicRYs8XJLxX+xahD+mLiiCYDqF9dKAgtzKP1A==}
+     engines: {node: '>=18'}
+@@ -4111,6 +4336,7 @@ packages:
+   source-map@0.8.0-beta.0:
+     resolution: {integrity: sha512-2ymg6oRBpebeZi9UUNsgQ89bhx01TcTkmNTGnNO88imTmbSgy4nfujrgVEFKWpMTEGA11EDkTt7mqObTPdigIA==}
+     engines: {node: '>= 8'}
++    deprecated: The work that was done in this beta branch won't be included in future versions
+ 
+   sourcemap-codec@1.4.8:
+     resolution: {integrity: sha512-9NykojV5Uih4lgo5So5dtw+f0JgJX30KCNI8gwhz2J9A15wD0Ml6tjHKwf6fTSa6fAdVBdZeNOs9eJ71qCk8vA==}
+@@ -4280,6 +4506,11 @@ packages:
+   tippy.js@6.3.7:
+     resolution: {integrity: sha512-E1d3oP2emgJ9dRQZdf3Kkn0qJgI6ZLpyS5z6ZkY1DF3kaQaBsGZsndEpHwx+eC+tYM41HaSNvNtLx8tU57FzTQ==}
+ 
++  tiptap-markdown@0.9.0:
++    resolution: {integrity: sha512-dKLQ9iiuGNgrlGVjrNauF/UBzWu4LYOx5pkD0jNkmQt/GOwfCJsBuzZTsf1jZ204ANHOm572mZ9PYvGh1S7tpQ==}
++    peerDependencies:
++      '@tiptap/core': ^3.0.1
++
+   to-fast-properties@2.0.0:
+     resolution: {integrity: sha512-/OaKK0xYrs3DmxRYqL/yDc+FxFUVYhDlXMhRmv3z915w2HF1tnN1omB354j8VUGO/hbRzyD6Y3sA7v7GS/ceog==}
+     engines: {node: '>=4'}
+@@ -4438,6 +4669,7 @@ packages:
+ 
+   uuid@8.3.2:
+     resolution: {integrity: sha512-+NYs2QeMWy+GWFOEm9xnn6HCDp0l7QBD7ml8zLUmJ+93Q5NF0NocErnwkTkXVFNiX3/fpC6afS8Dhb/gz7R7eg==}
++    deprecated: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
+     hasBin: true
+ 
+   vary@1.1.2:
+@@ -4462,6 +4694,9 @@ packages:
+   vscode-languageserver-types@3.17.5:
+     resolution: {integrity: sha512-Ld1VelNuX9pdF39h2Hgaeb5hEZM2Z3jUrrMgWQAu82jMtZp7p3vJT3BzToKtZI7NgQssZje5o0zryOrhQvzQAg==}
+ 
++  w3c-keyname@2.2.8:
++    resolution: {integrity: sha512-dpojBhNsCNN7T82Tm7k26A6G9ML3NkhDsnw9n/eoxSRlVBB4CEtIQ/KTCLI2Fwf3ataSXRhYFkQi3SlnFwPvPQ==}
++
+   watchpack@2.4.2:
+     resolution: {integrity: sha512-TnbFSbcOCcDgjZ4piURLCbJ3nJhznVh9kw6F6iokjiFPl8ONxe9A6nMDVXDiNbrSfLILs6vB07F7wLBrwPYzJw==}
+     engines: {node: '>=10.13.0'}
+@@ -5774,6 +6009,156 @@ snapshots:
+       magic-string: 0.25.9
+       string.prototype.matchall: 4.0.11
+ 
++  '@tiptap/core@3.31.4(@tiptap/pm@3.31.4)':
++    dependencies:
++      '@tiptap/pm': 3.31.4
++
++  '@tiptap/extension-blockquote@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)':
++    dependencies:
++      '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
++      '@tiptap/pm': 3.31.4
++
++  '@tiptap/extension-bold@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))':
++    dependencies:
++      '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
++
++  '@tiptap/extension-bullet-list@3.31.4(@tiptap/extension-list@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4))':
++    dependencies:
++      '@tiptap/extension-list': 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)
++
++  '@tiptap/extension-code-block@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)':
++    dependencies:
++      '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
++      '@tiptap/pm': 3.31.4
++
++  '@tiptap/extension-code@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))':
++    dependencies:
++      '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
++
++  '@tiptap/extension-document@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))':
++    dependencies:
++      '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
++
++  '@tiptap/extension-dropcursor@3.31.4(@tiptap/extensions@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4))':
++    dependencies:
++      '@tiptap/extensions': 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)
++
++  '@tiptap/extension-gapcursor@3.31.4(@tiptap/extensions@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4))':
++    dependencies:
++      '@tiptap/extensions': 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)
++
++  '@tiptap/extension-hard-break@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))':
++    dependencies:
++      '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
++
++  '@tiptap/extension-heading@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))':
++    dependencies:
++      '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
++
++  '@tiptap/extension-horizontal-rule@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)':
++    dependencies:
++      '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
++      '@tiptap/pm': 3.31.4
++
++  '@tiptap/extension-image@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))':
++    dependencies:
++      '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
++
++  '@tiptap/extension-italic@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))':
++    dependencies:
++      '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
++
++  '@tiptap/extension-link@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)':
++    dependencies:
++      '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
++      '@tiptap/pm': 3.31.4
++      linkifyjs: 4.3.3
++
++  '@tiptap/extension-list-item@3.31.4(@tiptap/extension-list@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4))':
++    dependencies:
++      '@tiptap/extension-list': 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)
++
++  '@tiptap/extension-list-keymap@3.31.4(@tiptap/extension-list@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4))':
++    dependencies:
++      '@tiptap/extension-list': 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)
++
++  '@tiptap/extension-list@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)':
++    dependencies:
++      '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
++      '@tiptap/pm': 3.31.4
++
++  '@tiptap/extension-ordered-list@3.31.4(@tiptap/extension-list@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4))':
++    dependencies:
++      '@tiptap/extension-list': 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)
++
++  '@tiptap/extension-paragraph@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))':
++    dependencies:
++      '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
++
++  '@tiptap/extension-placeholder@3.31.4(@tiptap/extensions@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4))':
++    dependencies:
++      '@tiptap/extensions': 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)
++
++  '@tiptap/extension-strike@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))':
++    dependencies:
++      '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
++
++  '@tiptap/extension-text@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))':
++    dependencies:
++      '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
++
++  '@tiptap/extension-underline@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))':
++    dependencies:
++      '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
++
++  '@tiptap/extensions@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)':
++    dependencies:
++      '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
++      '@tiptap/pm': 3.31.4
++
++  '@tiptap/pm@3.31.4':
++    dependencies:
++      prosemirror-changeset: 2.4.4
++      prosemirror-commands: 1.7.2
++      prosemirror-dropcursor: 1.8.4
++      prosemirror-gapcursor: 1.4.1
++      prosemirror-history: 1.5.1
++      prosemirror-inputrules: 1.5.1
++      prosemirror-keymap: 1.2.3
++      prosemirror-model: 1.25.12
++      prosemirror-schema-list: 1.5.1
++      prosemirror-state: 1.4.4
++      prosemirror-tables: 1.8.5
++      prosemirror-transform: 1.12.2
++      prosemirror-view: 1.42.6
++
++  '@tiptap/starter-kit@3.31.4':
++    dependencies:
++      '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
++      '@tiptap/extension-blockquote': 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)
++      '@tiptap/extension-bold': 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))
++      '@tiptap/extension-bullet-list': 3.31.4(@tiptap/extension-list@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4))
++      '@tiptap/extension-code': 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))
++      '@tiptap/extension-code-block': 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)
++      '@tiptap/extension-document': 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))
++      '@tiptap/extension-dropcursor': 3.31.4(@tiptap/extensions@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4))
++      '@tiptap/extension-gapcursor': 3.31.4(@tiptap/extensions@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4))
++      '@tiptap/extension-hard-break': 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))
++      '@tiptap/extension-heading': 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))
++      '@tiptap/extension-horizontal-rule': 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)
++      '@tiptap/extension-italic': 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))
++      '@tiptap/extension-link': 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)
++      '@tiptap/extension-list': 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)
++      '@tiptap/extension-list-item': 3.31.4(@tiptap/extension-list@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4))
++      '@tiptap/extension-list-keymap': 3.31.4(@tiptap/extension-list@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4))
++      '@tiptap/extension-ordered-list': 3.31.4(@tiptap/extension-list@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4))
++      '@tiptap/extension-paragraph': 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))
++      '@tiptap/extension-strike': 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))
++      '@tiptap/extension-text': 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))
++      '@tiptap/extension-underline': 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))
++      '@tiptap/extensions': 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)
++      '@tiptap/pm': 3.31.4
++
+   '@types/autosize@4.0.3': {}
+ 
+   '@types/body-parser@1.19.5':
+@@ -5843,6 +6228,8 @@ snapshots:
+ 
+   '@types/json-schema@7.0.15': {}
+ 
++  '@types/linkify-it@3.0.5': {}
++
+   '@types/linkify-it@5.0.0': {}
+ 
+   '@types/lodash.isequal@4.5.8':
+@@ -5855,11 +6242,18 @@ snapshots:
+     dependencies:
+       '@types/markdown-it': 14.1.2
+ 
++  '@types/markdown-it@13.0.9':
++    dependencies:
++      '@types/linkify-it': 3.0.5
++      '@types/mdurl': 1.0.5
++
+   '@types/markdown-it@14.1.2':
+     dependencies:
+       '@types/linkify-it': 5.0.0
+       '@types/mdurl': 2.0.0
+ 
++  '@types/mdurl@1.0.5': {}
++
+   '@types/mdurl@2.0.0': {}
+ 
+   '@types/mime@1.3.5': {}
+@@ -7838,6 +8232,8 @@ snapshots:
+     dependencies:
+       uc.micro: 2.1.0
+ 
++  linkifyjs@4.3.3: {}
++
+   lint-staged@15.2.9:
+     dependencies:
+       chalk: 5.3.0
+@@ -7928,6 +8324,8 @@ snapshots:
+ 
+   markdown-it-sup@2.0.0: {}
+ 
++  markdown-it-task-lists@2.1.1: {}
++
+   markdown-it@14.1.0:
+     dependencies:
+       argparse: 2.0.1
+@@ -8129,6 +8527,8 @@ snapshots:
+       type-check: 0.4.0
+       word-wrap: 1.2.5
+ 
++  orderedmap@2.1.1: {}
++
+   p-limit@2.3.0:
+     dependencies:
+       p-try: 2.2.0
+@@ -8326,6 +8726,86 @@ snapshots:
+ 
+   process-nextick-args@2.0.1: {}
+ 
++  prosemirror-changeset@2.4.4:
++    dependencies:
++      prosemirror-transform: 1.12.2
++
++  prosemirror-commands@1.7.2:
++    dependencies:
++      prosemirror-model: 1.25.12
++      prosemirror-state: 1.4.4
++      prosemirror-transform: 1.12.2
++
++  prosemirror-dropcursor@1.8.4:
++    dependencies:
++      prosemirror-state: 1.4.4
++      prosemirror-transform: 1.12.2
++      prosemirror-view: 1.42.6
++
++  prosemirror-gapcursor@1.4.1:
++    dependencies:
++      prosemirror-keymap: 1.2.3
++      prosemirror-model: 1.25.12
++      prosemirror-state: 1.4.4
++      prosemirror-view: 1.42.6
++
++  prosemirror-history@1.5.1:
++    dependencies:
++      prosemirror-state: 1.4.4
++      prosemirror-transform: 1.12.2
++      prosemirror-view: 1.42.6
++      rope-sequence: 1.3.4
++
++  prosemirror-inputrules@1.5.1:
++    dependencies:
++      prosemirror-state: 1.4.4
++      prosemirror-transform: 1.12.2
++
++  prosemirror-keymap@1.2.3:
++    dependencies:
++      prosemirror-state: 1.4.4
++      w3c-keyname: 2.2.8
++
++  prosemirror-markdown@1.13.8:
++    dependencies:
++      '@types/markdown-it': 14.1.2
++      markdown-it: 14.1.0
++      prosemirror-model: 1.25.12
++
++  prosemirror-model@1.25.12:
++    dependencies:
++      orderedmap: 2.1.1
++
++  prosemirror-schema-list@1.5.1:
++    dependencies:
++      prosemirror-model: 1.25.12
++      prosemirror-state: 1.4.4
++      prosemirror-transform: 1.12.2
++
++  prosemirror-state@1.4.4:
++    dependencies:
++      prosemirror-model: 1.25.12
++      prosemirror-transform: 1.12.2
++      prosemirror-view: 1.42.6
++
++  prosemirror-tables@1.8.5:
++    dependencies:
++      prosemirror-keymap: 1.2.3
++      prosemirror-model: 1.25.12
++      prosemirror-state: 1.4.4
++      prosemirror-transform: 1.12.2
++      prosemirror-view: 1.42.6
++
++  prosemirror-transform@1.12.2:
++    dependencies:
++      prosemirror-model: 1.25.12
++
++  prosemirror-view@1.42.6:
++    dependencies:
++      prosemirror-model: 1.25.12
++      prosemirror-state: 1.4.4
++      prosemirror-transform: 1.12.2
++
+   proxy-addr@2.0.7:
+     dependencies:
+       forwarded: 0.2.0
+@@ -8495,6 +8975,8 @@ snapshots:
+     optionalDependencies:
+       fsevents: 2.3.3
+ 
++  rope-sequence@1.3.4: {}
++
+   run-applescript@7.0.0: {}
+ 
+   run-node-webpack-plugin@1.3.0(webpack@5.94.0):
+@@ -8953,6 +9435,14 @@ snapshots:
+     dependencies:
+       '@popperjs/core': 2.11.8
+ 
++  tiptap-markdown@0.9.0(@tiptap/core@3.31.4(@tiptap/pm@3.31.4)):
++    dependencies:
++      '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
++      '@types/markdown-it': 13.0.9
++      markdown-it: 14.1.0
++      markdown-it-task-lists: 2.1.1
++      prosemirror-markdown: 1.13.8
++
+   to-fast-properties@2.0.0: {}
+ 
+   to-regex-range@5.0.1:
+@@ -9111,6 +9601,8 @@ snapshots:
+ 
+   vscode-languageserver-types@3.17.5: {}
+ 
++  w3c-keyname@2.2.8: {}
++
+   watchpack@2.4.2:
+     dependencies:
+       glob-to-regexp: 0.4.1
+diff --git a/src/shared/components/community/community.tsx b/src/shared/components/community/community.tsx
+index 6ffc308..14cf126 100644
+--- a/src/shared/components/community/community.tsx
++++ b/src/shared/components/community/community.tsx
+@@ -117,6 +117,8 @@ import {
+   PostsLoadingSkeleton,
+ } from "../common/loading-skeleton";
+ import { Sidebar } from "./sidebar";
++import { PfPostComposer } from "./pf-post-composer";
++import { amAdmin, amMod } from "@utils/roles";
+ import { IRoutePropsWithFetch } from "../../routes";
+ import PostHiddenSelect from "../common/post-hidden-select";
+ import { isBrowser } from "@utils/browser";
+@@ -423,6 +425,7 @@ export class Community extends Component<CommunityRouteProps, State> {
+           <div className="col-12 col-md-8 col-lg-9" ref={this.mainContentRef}>
+             {this.renderCommunity()}
+             {this.selects()}
++            {this.renderPostComposer()}
+             {this.listings()}
+             <PaginatorCursor
+               nextPage={this.getNextPage}
+@@ -437,6 +440,37 @@ export class Community extends Component<CommunityRouteProps, State> {
+     );
+   }
+ 
++  // Inline post composer (pf-post-composer.tsx). Same visibility rule as the
++  // sidebar's Create Post button (sidebar.tsx canPost), plus removed/deleted.
++  renderPostComposer() {
++    const communityRes = this.state.communityRes;
++    // Read siteRes first (SSR-consistent); the singleton covers a login made
++    // after page load, which does not refresh siteRes.
++    const me = this.state.siteRes.my_user ?? UserService.Instance.myUserInfo;
++    if (
++      this.props.dataType !== DataType.Post ||
++      communityRes.state !== "success" ||
++      !me
++    ) {
++      return undefined;
++    }
++    const communityView = communityRes.data.community_view;
++    const community = communityView.community;
++    if (community.removed || community.deleted) return undefined;
++    const canPost =
++      !community.posting_restricted_to_mods ||
++      amMod(community.id, me) ||
++      amAdmin(me);
++    if (!canPost) return undefined;
++    return (
++      <PfPostComposer
++        key={community.id}
++        communityView={communityView}
++        onCreated={postId => this.props.history.push(`/post/${postId}`)}
++      />
++    );
++  }
++
+   sidebar() {
+     if (this.state.communityRes.state !== "success") {
+       return undefined;
+diff --git a/src/shared/components/community/pf-editor.ts b/src/shared/components/community/pf-editor.ts
+new file mode 100644
+index 0000000..722054d
+--- /dev/null
++++ b/src/shared/components/community/pf-editor.ts
+@@ -0,0 +1,408 @@
++// Browser-only WYSIWYG core for the forum composer (pf-post-composer.tsx).
++//
++// Every tiptap import lives in this file. The composer loads it with
++// import("./pf-editor") inside componentDidMount, so the SSR bundle never
++// evaluates tiptap. Only types may be imported statically from here.
++//
++// The document is stored as Lemmy markdown. Lemmy renders that markdown with
++// markdown-it in html:false mode, so the output of this module must never contain
++// raw HTML, and text that markdown-it would read as syntax must be escaped.
++import { Editor, isTextSelection } from "@tiptap/core";
++import Image from "@tiptap/extension-image";
++import Link from "@tiptap/extension-link";
++import Placeholder from "@tiptap/extension-placeholder";
++import StarterKit from "@tiptap/starter-kit";
++import { find } from "linkifyjs";
++import { Markdown } from "tiptap-markdown";
++// Protocol allowlist is checked here too, by the Link extension and before submit
++// in the composer (defence in depth).
++import { SAFE_LINK, isSafeLinkUrl } from "./pf-link";
++
++export interface PfEditorOptions {
++  markdown: string;
++  placeholder: string;
++  onUpdate(): void;
++  onTransaction(): void;
++  uploadImage(file: File): Promise<string | undefined>;
++}
++
++export interface PfEditorCommands {
++  bold(): void;
++  italic(): void;
++  strike(): void;
++  code(): void;
++  heading2(): void;
++  bulletList(): void;
++  orderedList(): void;
++  blockquote(): void;
++  codeBlock(): void;
++  insertImage(src: string, alt: string): void;
++}
++
++export interface PfRange {
++  from: number;
++  to: number;
++}
++
++export interface PfEditor {
++  getMarkdown(): string;
++  setMarkdown(markdown: string): void;
++  isEmpty(): boolean;
++  focus(): void;
++  destroy(): void;
++  isActive(name: string, attrs?: Record<string, unknown>): boolean;
++  // Current selection, captured by the link bar before its input takes focus.
++  selection(): PfRange;
++  // href of the link at the selection, or undefined when not inside a link.
++  linkHref(): string | undefined;
++  // Links the range (or inserts url as linked text when the range is an empty caret
++  // outside any link). Refuses unsafe URLs and returns false.
++  applyLink(range: PfRange, url: string): boolean;
++  removeLink(range: PfRange): void;
++  cmd: PfEditorCommands;
++}
++
++// Escape the markdown-it behaviours that change text the user typed.
++//  - A literal "&" followed by an entity-like name ("&amp;", "&#60;") is escaped
++//    at document level (escapeEntities below), not here, so text inside code
++//    spans and code blocks is never touched.
++//  - "]" inside image alt text is dropped by markdown-it's alt rendering, so alt
++//    brackets are written as parentheses instead. Alt text is never used for
++//    anything but an accessible name, and this is the only lossy step.
++//  - A link whose text equals its URL is serialized as an autolink, and the
++//    serializer escapes "*" / "_" inside it. CommonMark autolinks take their text
++//    literally, so those backslashes would end up in the href.
++// Code spans, fenced blocks and autolinks are never escaped again.
++export function postProcessMarkdown(markdown: string): string {
++  const parts = markdown.split(
++    /(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]+`|<https?:\/\/[^\s<>]*>)/i,
++  );
++  return parts
++    .map((part, index) => {
++      if (index % 2 === 1) {
++        // Captured code or autolink: unescape autolinks only.
++        return part.startsWith("<")
++          ? part.replace(/\\([\\`*_[\]()#~<>&!])/g, "$1")
++          : part;
++      }
++      return part.replace(
++        /!\[((?:\\.|[^\]\\])*)\]\(/g,
++        (_m, alt: string) =>
++          `![${alt.replace(/\\?\[/g, "(").replace(/\\?\]/g, ")")}](`,
++      );
++    })
++    .join("");
++}
++
++type PMDoc = Editor["state"]["doc"];
++
++interface MarkdownStorage {
++  serializer: { serialize(doc: PMDoc): string };
++}
++
++// Stands in for a literal "&" during serialization. It is a Unicode private-use
++// character, so it never occurs in serializer output. It is swapped for "\&" after
++// serialization, which markdown-it reads back as a literal ampersand.
++const AMP_SENTINEL = "\uE000";
++const ENTITY_LIKE = /&(?=#?[a-zA-Z0-9]+;)/g;
++
++// Returns a copy of the document prepared for serialization. Reading markdown never
++// changes the editor state.
++//  - Bare URLs typed or pasted as plain text get a link mark. Otherwise
++//    "https://x/a*b" is serialized with its "*" escaped, and the escape ends up in
++//    the href.
++//  - A literal "&" that would read as an entity is replaced by AMP_SENTINEL. Text
++//    inside code spans and code blocks is left alone, since markdown does not
++//    decode entities there.
++function docForSerialize(editor: Editor): {
++  doc: PMDoc;
++  restoreAmp(md: string): string;
++} {
++  const { state } = editor;
++  const linkType = state.schema.marks.link;
++  const tr = state.tr;
++  if (linkType) {
++    state.doc.descendants((node, pos) => {
++      if (!node.isText || !node.text) return;
++      if (node.marks.some(mark => mark.type === linkType)) return;
++      for (const match of find(node.text)) {
++        if (match.type !== "url" && match.type !== "email") continue;
++        if (!isSafeLinkUrl(match.href)) continue;
++        tr.addMark(
++          pos + match.start,
++          pos + match.end,
++          linkType.create({ href: match.href }),
++        );
++      }
++    });
++  }
++  // Marks were added above without changing any positions, so the positions below
++  // still match. Replace from the end of the document backwards.
++  const replacements: { pos: number; size: number; text: string }[] = [];
++  state.doc.descendants((node, pos, parent) => {
++    if (!node.isText || !node.text) return;
++    if (parent?.type.name === "codeBlock") return;
++    if (node.marks.some(mark => mark.type.name === "code")) return;
++    const text = node.text.replace(ENTITY_LIKE, AMP_SENTINEL);
++    if (text !== node.text) {
++      replacements.push({ pos, size: node.nodeSize, text });
++    }
++  });
++  for (const item of replacements.reverse()) {
++    const current = tr.doc.nodeAt(item.pos);
++    if (!current?.isText) continue;
++    tr.replaceWith(
++      item.pos,
++      item.pos + item.size,
++      state.schema.text(item.text, current.marks),
++    );
++  }
++  return {
++    doc: tr.doc,
++    restoreAmp: md => md.split(AMP_SENTINEL).join("\\&"),
++  };
++}
++
++// ProseMirror learns a DOM selection change only from the asynchronous
++// "selectionchange" event, and runs keymap handlers before it flushes anything. A key
++// or toolbar command issued right after a selection change (Shift+Arrow, then Enter
++// or a mark shortcut) would act on the previous selection. Read the DOM selection
++// into the state first, so commands always act on the range the user sees.
++function syncSelectionFromDOM(editor: Editor): void {
++  const { view, state } = editor;
++  if (!view.hasFocus() || !isTextSelection(state.selection)) return;
++  const dom = window.getSelection();
++  if (!dom?.anchorNode || !dom.focusNode) return;
++  if (!view.dom.contains(dom.anchorNode) || !view.dom.contains(dom.focusNode)) {
++    return;
++  }
++  try {
++    const anchor = view.posAtDOM(dom.anchorNode, dom.anchorOffset);
++    const head = view.posAtDOM(dom.focusNode, dom.focusOffset);
++    if (anchor < 0 || head < 0) return;
++    const { doc, selection } = state;
++    if (
++      !doc.resolve(anchor).parent.inlineContent ||
++      !doc.resolve(head).parent.inlineContent
++    ) {
++      return;
++    }
++    if (anchor === selection.anchor && head === selection.head) return;
++    // Same class as the current selection, so this stays a TextSelection without
++    // importing prosemirror-state directly.
++    const TextSelectionClass = selection.constructor as unknown as {
++      create(
++        doc: PMDoc,
++        anchor: number,
++        head: number,
++      ): Editor["state"]["selection"];
++    };
++    view.dispatch(
++      state.tr.setSelection(TextSelectionClass.create(doc, anchor, head)),
++    );
++  } catch {
++    // posAtDOM throws a RangeError when the DOM point sits inside a widget or
++    // decoration node (the placeholder, for example). This runs inside
++    // handleKeyDown, so a throw would break every keystroke. Leave the state
++    // selection as it is instead.
++    return;
++  }
++}
++
++export function createLtEditor(
++  el: HTMLElement,
++  opts: PfEditorOptions,
++): PfEditor {
++  // Inserts uploaded images at the caret, or at a drop position when given.
++  // Only runs after the editor is constructed below.
++  async function insertUploaded(files: File[], at: number | null) {
++    let pos = at;
++    for (const file of files) {
++      const url = await opts.uploadImage(file);
++      if (!url) continue;
++      const chain = focusedChain();
++      if (pos !== null) chain.setTextSelection(pos);
++      chain.setImage({ src: url, alt: "" }).run();
++      pos = null;
++    }
++  }
++
++  const imageFiles = (list: FileList | null | undefined): File[] =>
++    list ? Array.from(list).filter(f => f.type.startsWith("image/")) : [];
++
++  const editor = new Editor({
++    element: el,
++    content: opts.markdown,
++    extensions: [
++      StarterKit.configure({
++        link: false,
++        underline: false,
++        heading: { levels: [2, 3] },
++      }),
++      Link.configure({
++        autolink: true,
++        linkOnPaste: true,
++        openOnClick: false,
++        protocols: ["http", "https", "mailto"],
++        isAllowedUri: (url, ctx) =>
++          SAFE_LINK.test(url) && ctx.defaultValidate(url),
++      }),
++      Image,
++      Placeholder.configure({ placeholder: opts.placeholder }),
++      Markdown.configure({
++        html: false,
++        tightLists: true,
++        linkify: false,
++        breaks: false,
++        transformPastedText: true,
++        transformCopiedText: true,
++      }),
++    ],
++    editorProps: {
++      attributes: {
++        class: "pf-composer-prose",
++        role: "textbox",
++        "aria-multiline": "true",
++        "aria-label": opts.placeholder,
++      },
++      // Runs before tiptap's keymaps, so Enter and mark shortcuts see the DOM selection.
++      handleKeyDown: (view, event) => {
++        // While an IME composition is open (Hindi, CJK, Android, dead keys) the
++        // browser owns the text and the selection. Touching either here breaks the
++        // input, so leave every key alone until the composition commits.
++        if (event.isComposing || event.keyCode === 229 || view.composing) {
++          return false;
++        }
++        syncSelectionFromDOM(editor);
++        // A line break ends inline formatting. Without this, the marks at the caret
++        // (inline code, strike) are carried into the new block by the split.
++        const { state } = editor;
++        if (
++          event.key === "Enter" &&
++          !event.shiftKey &&
++          !event.ctrlKey &&
++          !event.altKey &&
++          !event.metaKey &&
++          state.selection.empty &&
++          state.selection.$from.marks().length > 0
++        ) {
++          editor.view.dispatch(state.tr.setStoredMarks([]));
++        }
++        return false;
++      },
++      handlePaste: (_view, event) => {
++        const files = imageFiles(event.clipboardData?.files);
++        if (files.length === 0) return false;
++        event.preventDefault();
++        void insertUploaded(files, null);
++        return true;
++      },
++      handleDrop: (view, event) => {
++        const files = imageFiles(event.dataTransfer?.files);
++        if (files.length === 0) return false;
++        event.preventDefault();
++        const at =
++          view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ??
++          null;
++        void insertUploaded(files, at);
++        return true;
++      },
++    },
++    onUpdate: () => opts.onUpdate(),
++    onTransaction: () => opts.onTransaction(),
++  });
++
++  const serializer = (
++    editor.storage as unknown as { markdown: MarkdownStorage }
++  ).markdown.serializer;
++
++  // Commands run from toolbar buttons that keep the editor focused (mousedown is
++  // prevented). Calling focus() again rewrites the selection from the view, which
++  // desyncs it from the DOM after a keyboard selection, so focus only when needed.
++  const focusedChain = () => {
++    syncSelectionFromDOM(editor);
++    return editor.isFocused ? editor.chain() : editor.chain().focus();
++  };
++
++  const cmd: PfEditorCommands = {
++    bold: () => void focusedChain().toggleBold().run(),
++    italic: () => void focusedChain().toggleItalic().run(),
++    strike: () => void focusedChain().toggleStrike().run(),
++    code: () => void focusedChain().toggleCode().run(),
++    heading2: () => void focusedChain().toggleHeading({ level: 2 }).run(),
++    bulletList: () => void focusedChain().toggleBulletList().run(),
++    orderedList: () => void focusedChain().toggleOrderedList().run(),
++    blockquote: () => void focusedChain().toggleBlockquote().run(),
++    codeBlock: () => void focusedChain().toggleCodeBlock().run(),
++    insertImage: (src: string, alt: string) =>
++      void focusedChain().setImage({ src, alt }).run(),
++  };
++
++  return {
++    selection: () => ({
++      from: editor.state.selection.from,
++      to: editor.state.selection.to,
++    }),
++    linkHref: () => {
++      const { state } = editor;
++      const { from, empty } = state.selection;
++      if (empty) {
++        // A caret is inside a link only when the text after it is linked, so the
++        // end of a link counts as outside, as the user sees it.
++        const mark = state.doc
++          .resolve(from)
++          .nodeAfter?.marks.find(m => m.type.name === "link");
++        const href: unknown = mark?.attrs.href;
++        return typeof href === "string" ? href : undefined;
++      }
++      const href: unknown = editor.getAttributes("link").href;
++      return typeof href === "string" ? href : undefined;
++    },
++    applyLink: (range, url) => {
++      if (!isSafeLinkUrl(url)) return false;
++      const inLink = editor.state.doc
++        .resolve(range.from)
++        .marks()
++        .some(mark => mark.type.name === "link");
++      if (range.from === range.to && !inLink) {
++        return editor
++          .chain()
++          .focus()
++          .insertContentAt(range.from, {
++            type: "text",
++            text: url,
++            marks: [{ type: "link", attrs: { href: url } }],
++          })
++          .run();
++      }
++      return editor
++        .chain()
++        .focus()
++        .setTextSelection(range)
++        .extendMarkRange("link")
++        .setLink({ href: url })
++        .run();
++    },
++    removeLink: range =>
++      void editor
++        .chain()
++        .focus()
++        .setTextSelection(range)
++        .extendMarkRange("link")
++        .unsetLink()
++        .run(),
++    getMarkdown: () => {
++      const prepared = docForSerialize(editor);
++      return postProcessMarkdown(
++        prepared.restoreAmp(serializer.serialize(prepared.doc)),
++      );
++    },
++    setMarkdown: (markdown: string) =>
++      editor.commands.setContent(markdown, { emitUpdate: false }),
++    isEmpty: () => editor.isEmpty,
++    focus: () => editor.commands.focus(),
++    destroy: () => editor.destroy(),
++    isActive: (name, attrs) => editor.isActive(name, attrs),
++    cmd,
++  };
++}
+diff --git a/src/shared/components/community/pf-link.ts b/src/shared/components/community/pf-link.ts
+new file mode 100644
+index 0000000..cd44946
+--- /dev/null
++++ b/src/shared/components/community/pf-link.ts
+@@ -0,0 +1,16 @@
++// Link protocol allowlist shared by the composer and the editor. Kept in its own
++// module, with no tiptap imports, because pf-post-composer.tsx is part of the
++// server bundle and must not pull pf-editor.ts in statically.
++
++// Only these protocols may appear in a link.
++export const SAFE_LINK = /^(https?:\/\/|mailto:)/i;
++
++export function isSafeLinkUrl(url: string): boolean {
++  if (!SAFE_LINK.test(url)) return false;
++  try {
++    new URL(url);
++    return true;
++  } catch {
++    return false;
++  }
++}
+diff --git a/src/shared/components/community/pf-post-composer.tsx b/src/shared/components/community/pf-post-composer.tsx
+new file mode 100644
+index 0000000..979df0b
+--- /dev/null
++++ b/src/shared/components/community/pf-post-composer.tsx
+@@ -0,0 +1,850 @@
++import { isBrowser } from "@utils/browser";
++import classNames from "classnames";
++import type { NoOptionI18nKeys } from "i18next";
++import { Component, createRef } from "inferno";
++import type { CommunityView } from "lemmy-js-client";
++import { postMarkdownFieldCharacterLimit } from "../../config";
++import { HttpService, I18NextService } from "../../services";
++import { pictrsDeleteToast, toast } from "../../toast";
++import { Icon, Spinner } from "../common/icon";
++// Type-only: the tiptap runtime is loaded with import("./pf-editor") below.
++import type { PfEditor, PfEditorCommands, PfRange } from "./pf-editor";
++import { isSafeLinkUrl } from "./pf-link";
++
++interface Props {
++  communityView: CommunityView;
++  onCreated(postId: number): void;
++}
++
++interface Draft {
++  title: string;
++  body: string;
++  url: string;
++}
++
++// Inline link bar under the toolbar. range is the editor selection captured when
++// the bar opened, because focusing its input moves the DOM focus away from the editor.
++interface LinkBar {
++  range: PfRange;
++  draft: string;
++  inLink: boolean;
++}
++
++// What to focus, or open, once an expanded composer has rendered.
++type Focus = "none" | "title" | "file" | "url";
++
++interface State {
++  expanded: boolean;
++  title: string;
++  body: string;
++  url: string;
++  showUrl: boolean;
++  editorReady: boolean;
++  submitting: boolean;
++  uploading: number;
++  error?: NoOptionI18nKeys;
++  active: Partial<Record<ToolId, boolean>>;
++  linkActive: boolean;
++  linkBar?: LinkBar;
++}
++
++type ToolId =
++  | "bold"
++  | "italic"
++  | "strike"
++  | "code"
++  | "heading"
++  | "bullets"
++  | "numbers"
++  | "quote"
++  | "codeblock";
++
++interface ToolDef {
++  id: ToolId;
++  label: NoOptionI18nKeys;
++  // Icon from the lemmy-ui symbol set, or a text glyph where the set has none.
++  icon?: string;
++  glyph?: string;
++  // ProseMirror node or mark name, used for the active-state check.
++  mark: string;
++  attrs?: Record<string, unknown>;
++  run: (cmd: PfEditorCommands) => void;
++}
++
++// Toolbar buttons must not take focus: a mousedown default would move the DOM focus
++// out of ProseMirror and lose the selection the command is about to act on.
++const keepEditorFocus = (e: MouseEvent) => e.preventDefault();
++
++const TOOLS_BEFORE_LINK: ToolDef[] = [
++  {
++    id: "bold",
++    label: "pf_composer_bold",
++    icon: "bold",
++    mark: "bold",
++    run: c => c.bold(),
++  },
++  {
++    id: "italic",
++    label: "pf_composer_italic",
++    icon: "italic",
++    mark: "italic",
++    run: c => c.italic(),
++  },
++  {
++    id: "strike",
++    label: "pf_composer_strike",
++    icon: "strikethrough",
++    mark: "strike",
++    run: c => c.strike(),
++  },
++  {
++    id: "code",
++    label: "pf_composer_code",
++    icon: "code",
++    mark: "code",
++    run: c => c.code(),
++  },
++];
++
++const TOOLS_AFTER_IMAGE: ToolDef[] = [
++  {
++    id: "heading",
++    label: "pf_composer_heading",
++    icon: "header",
++    mark: "heading",
++    attrs: { level: 2 },
++    run: c => c.heading2(),
++  },
++  {
++    id: "bullets",
++    label: "pf_composer_bullets",
++    icon: "list",
++    mark: "bulletList",
++    run: c => c.bulletList(),
++  },
++  {
++    id: "numbers",
++    label: "pf_composer_numbers",
++    glyph: "1.",
++    mark: "orderedList",
++    run: c => c.orderedList(),
++  },
++  {
++    id: "quote",
++    label: "pf_composer_quote",
++    icon: "format_quote",
++    mark: "blockquote",
++    run: c => c.blockquote(),
++  },
++  {
++    id: "codeblock",
++    label: "pf_composer_codeblock",
++    glyph: "{ }",
++    mark: "codeBlock",
++    run: c => c.codeBlock(),
++  },
++];
++
++const TITLE_MIN = 3;
++const TITLE_MAX = 200;
++const BODY_MAX = postMarkdownFieldCharacterLimit;
++const DRAFT_PREFIX = "pf-composer-draft:";
++
++// localStorage can be unavailable (private windows, blocked storage). The draft
++// is a convenience only, so every access is wrapped and failures are ignored.
++function readDraft(communityId: number): Draft | undefined {
++  try {
++    const raw = window.localStorage.getItem(DRAFT_PREFIX + communityId);
++    if (!raw) return undefined;
++    const parsed = JSON.parse(raw) as Partial<Record<keyof Draft, unknown>>;
++    const str = (v: unknown) => (typeof v === "string" ? v : "");
++    return {
++      title: str(parsed.title),
++      body: str(parsed.body),
++      url: str(parsed.url),
++    };
++  } catch {
++    return undefined;
++  }
++}
++
++function writeDraft(communityId: number, draft: Draft) {
++  try {
++    const key = DRAFT_PREFIX + communityId;
++    if (!draft.title && !draft.body && !draft.url) {
++      window.localStorage.removeItem(key);
++    } else {
++      window.localStorage.setItem(key, JSON.stringify(draft));
++    }
++  } catch {
++    // Storage blocked: the draft lives in component state only.
++  }
++}
++
++const EMPTY_DRAFT: Draft = { title: "", body: "", url: "" };
++
++// Upstream errors arrive as i18n keys. Anything that is not a translated key gets
++// the generic upload failure message instead of a raw key.
++function isTranslatedKey(name: string): name is NoOptionI18nKeys {
++  return I18NextService.i18n.exists(name);
++}
++
++export class PfPostComposer extends Component<Props, State> {
++  state: State = {
++    expanded: false,
++    title: "",
++    body: "",
++    url: "",
++    showUrl: false,
++    editorReady: false,
++    submitting: false,
++    uploading: 0,
++    active: {},
++    linkActive: false,
++  };
++
++  private mountRef = createRef<HTMLDivElement>();
++  private titleRef = createRef<HTMLInputElement>();
++  private urlRef = createRef<HTMLInputElement>();
++  private linkInputRef = createRef<HTMLInputElement>();
++  private fileRef = createRef<HTMLInputElement>();
++  private editor?: PfEditor;
++  private loading?: Promise<void>;
++  private unmounted = false;
++  private posted = false;
++
++  componentDidMount() {
++    if (!isBrowser()) return;
++    // Restore a saved draft after hydration, never during the first render, so
++    // SSR and client markup still match.
++    const draft = readDraft(this.props.communityView.community.id);
++    if (draft && (draft.title || draft.body || draft.url)) {
++      this.setState({
++        title: draft.title,
++        body: draft.body,
++        url: draft.url,
++        showUrl: !!draft.url,
++      });
++      this.open("none");
++    }
++  }
++
++  componentWillUnmount() {
++    this.unmounted = true;
++    this.destroyEditor();
++    window.removeEventListener("beforeunload", this.onBeforeUnload);
++  }
++
++  // Tiptap is only fetched once the user opens the composer.
++  private open(focus: Focus) {
++    this.setState(
++      { expanded: true, showUrl: this.state.showUrl || focus === "url" },
++      () => {
++        window.addEventListener("beforeunload", this.onBeforeUnload);
++        this.onExpanded();
++        if (focus === "title") this.titleRef.current?.focus();
++        if (focus === "file") this.fileRef.current?.click();
++        if (focus === "url") this.urlRef.current?.focus();
++      },
++    );
++  }
++
++  private collapse() {
++    this.destroyEditor();
++    window.removeEventListener("beforeunload", this.onBeforeUnload);
++    this.setState({
++      expanded: false,
++      editorReady: false,
++      showUrl: false,
++      error: undefined,
++      active: {},
++      linkActive: false,
++      linkBar: undefined,
++    });
++  }
++
++  // Cancel discards the draft once the user confirms. Empty drafts just collapse.
++  private cancel() {
++    const { title, body, url } = this.state;
++    const hasContent = [title, body, url].some(v => v.trim() !== "");
++    if (
++      hasContent &&
++      !window.confirm(I18NextService.i18n.t("pf_composer_discard_confirm"))
++    ) {
++      return;
++    }
++    if (hasContent) {
++      writeDraft(this.props.communityView.community.id, EMPTY_DRAFT);
++      this.setState({ title: "", body: "", url: "" });
++    }
++    this.collapse();
++  }
++
++  private destroyEditor() {
++    this.editor?.destroy();
++    this.editor = undefined;
++  }
++
++  private onBeforeUnload = (e: BeforeUnloadEvent) => {
++    if (this.posted) return;
++    if (this.state.title.trim() || this.state.body.trim()) {
++      e.preventDefault();
++      e.returnValue = "";
++    }
++  };
++
++  private onExpanded() {
++    if (!this.state.expanded || this.editor || this.loading || !isBrowser()) {
++      return;
++    }
++    const el = this.mountRef.current;
++    if (!el) return;
++    this.loading = import(/* webpackChunkName: "pf-editor" */ "./pf-editor")
++      .then(({ createLtEditor }) => {
++        // Collapsed or unmounted while the chunk was loading.
++        if (this.unmounted || !this.state.expanded) return;
++        this.editor = createLtEditor(el, {
++          markdown: this.state.body,
++          placeholder: I18NextService.i18n.t("pf_composer_body_placeholder"),
++          onUpdate: () => this.handleEditorUpdate(),
++          onTransaction: () => this.syncActive(),
++          uploadImage: file => this.uploadImage(file),
++        });
++        this.setState({ editorReady: true }, () => this.syncActive());
++      })
++      .catch(err => {
++        // Textarea fallback stays in place.
++        console.error("pf-composer: editor failed to load", err);
++      })
++      .finally(() => {
++        this.loading = undefined;
++      });
++  }
++
++  private handleEditorUpdate() {
++    if (!this.editor) return;
++    const body = this.editor.getMarkdown();
++    this.setState({ body }, () => this.persist());
++  }
++
++  private syncActive() {
++    const editor = this.editor;
++    if (!editor || this.unmounted) return;
++    const active: Partial<Record<ToolId, boolean>> = {};
++    for (const tool of [...TOOLS_BEFORE_LINK, ...TOOLS_AFTER_IMAGE]) {
++      active[tool.id] = editor.isActive(tool.mark, tool.attrs);
++    }
++    const prev = this.state.active;
++    const changed = Object.keys(active).some(
++      k => active[k as ToolId] !== prev[k as ToolId],
++    );
++    const linkActive = editor.isActive("link");
++    if (changed || linkActive !== this.state.linkActive) {
++      this.setState({ active, linkActive });
++    }
++  }
++
++  private persist() {
++    writeDraft(this.props.communityView.community.id, {
++      title: this.state.title,
++      body: this.state.body,
++      url: this.state.url,
++    });
++  }
++
++  private async uploadImage(file: File): Promise<string | undefined> {
++    this.setState(s => ({ uploading: s.uploading + 1 }));
++    try {
++      const res = await HttpService.client.uploadImage({ image: file });
++      if (res.state === "success" && res.data.msg === "ok") {
++        if (res.data.delete_url) {
++          pictrsDeleteToast(file.name, res.data.delete_url);
++        }
++        return res.data.url;
++      }
++      if (res.state === "success" && res.data.msg === "too_large") {
++        toast(I18NextService.i18n.t("upload_too_large"), "danger");
++      } else if (res.state === "failed" && isTranslatedKey(res.err.name)) {
++        console.error(res.err.name);
++        toast(I18NextService.i18n.t(res.err.name), "danger");
++      } else {
++        // Any other outcome: unknown error, unexpected message, or a thrown exception.
++        toast(I18NextService.i18n.t("pf_composer_upload_failed"), "danger");
++      }
++      return undefined;
++    } catch (err) {
++      console.error(err);
++      toast(I18NextService.i18n.t("pf_composer_upload_failed"), "danger");
++      return undefined;
++    } finally {
++      if (!this.unmounted) {
++        this.setState(s => ({ uploading: s.uploading - 1 }));
++      }
++    }
++  }
++
++  private insertImage(url: string) {
++    if (this.editor) {
++      this.editor.cmd.insertImage(url, "");
++      return;
++    }
++    // Textarea fallback: append the markdown.
++    this.setState(
++      s => ({
++        body: `${s.body}${s.body && !s.body.endsWith("\n") ? "\n" : ""}![](${url})`,
++      }),
++      () => this.persist(),
++    );
++  }
++
++  private async handleFilePicked(e: Event) {
++    const input = e.currentTarget as HTMLInputElement;
++    const files = Array.from(input.files ?? []);
++    input.value = "";
++    for (const file of files) {
++      const url = await this.uploadImage(file);
++      if (url) this.insertImage(url);
++    }
++  }
++
++  private runTool(tool: ToolDef) {
++    if (!this.editor) return;
++    tool.run(this.editor.cmd);
++  }
++
++  // Link bar: opened from the toolbar, applied with Enter, closed with Escape.
++  private openLinkBar() {
++    const editor = this.editor;
++    if (!editor) return;
++    if (this.state.linkBar) {
++      this.closeLinkBar(true);
++      return;
++    }
++    const href = editor.linkHref();
++    this.setState(
++      {
++        error: undefined,
++        linkBar: {
++          range: editor.selection(),
++          draft: href ?? "",
++          inLink: href !== undefined,
++        },
++      },
++      () => this.linkInputRef.current?.focus(),
++    );
++  }
++
++  private closeLinkBar(refocusEditor: boolean) {
++    this.setState({ linkBar: undefined }, () => {
++      if (refocusEditor) this.editor?.focus();
++    });
++  }
++
++  private applyLinkBar() {
++    const bar = this.state.linkBar;
++    const editor = this.editor;
++    if (!bar || !editor) return;
++    const url = bar.draft.trim();
++    if (!isSafeLinkUrl(url) || !editor.applyLink(bar.range, url)) {
++      this.setState({ error: "invalid_url" });
++      return;
++    }
++    this.closeLinkBar(true);
++  }
++
++  private removeLinkBar() {
++    const bar = this.state.linkBar;
++    if (!bar || !this.editor) return;
++    this.editor.removeLink(bar.range);
++    this.closeLinkBar(true);
++  }
++
++  private async submit() {
++    if (this.state.submitting) return;
++    const title = this.state.title.trim();
++    const url = this.state.url.trim();
++    const body = this.state.body;
++    let error: NoOptionI18nKeys | undefined;
++    if (title.length < TITLE_MIN || title.length > TITLE_MAX) {
++      error = "pf_composer_title_required";
++    } else if (body.length > BODY_MAX) {
++      error = "pf_composer_body_too_long";
++    } else if (url && !isSafeLinkUrl(url)) {
++      error = "invalid_url";
++    }
++    if (error) {
++      this.setState({ error });
++      return;
++    }
++
++    this.setState({ submitting: true, error: undefined });
++    const communityId = this.props.communityView.community.id;
++    const res = await HttpService.client.createPost({
++      name: title,
++      community_id: communityId,
++      body: body || undefined,
++      url: url || undefined,
++      nsfw: false,
++    });
++    if (this.unmounted) return;
++
++    if (res.state === "success") {
++      this.posted = true;
++      writeDraft(communityId, EMPTY_DRAFT);
++      window.removeEventListener("beforeunload", this.onBeforeUnload);
++      this.props.onCreated(res.data.post_view.post.id);
++      return;
++    }
++    if (res.state === "failed") {
++      toast(I18NextService.i18n.t(res.err.name), "danger");
++    }
++    this.setState({ submitting: false });
++  }
++
++  render() {
++    if (!this.state.expanded) {
++      return this.renderCollapsed();
++    }
++    return this.renderExpanded();
++  }
++
++  private renderCollapsed() {
++    const imageLabel = I18NextService.i18n.t("pf_composer_image");
++    const urlLabel = I18NextService.i18n.t("pf_composer_add_url");
++    return (
++      <section class="pf-composer" data-testid="pf-composer">
++        <div
++          class="pf-composer-collapsed"
++          data-testid="pf-composer-collapsed"
++          role="presentation"
++          onClick={() => this.open("title")}
++        >
++          {/* Keyboard entry point: Tab reaches it and Enter expands the bar. */}
++          <button
++            type="button"
++            class="pf-composer-placeholder-btn"
++            onClick={(e: MouseEvent) => {
++              e.stopPropagation();
++              this.open("title");
++            }}
++          >
++            {I18NextService.i18n.t("pf_composer_placeholder")}
++          </button>
++          <span class="pf-composer-collapsed-tools">
++            <button
++              type="button"
++              class="pf-composer-collapsed-tool"
++              data-testid="pf-composer-collapsed-image"
++              aria-label={imageLabel}
++              title={imageLabel}
++              onClick={(e: MouseEvent) => {
++                e.stopPropagation();
++                this.open("file");
++              }}
++            >
++              <Icon icon="image" classes="icon-inline" />
++            </button>
++            <button
++              type="button"
++              class="pf-composer-collapsed-tool"
++              data-testid="pf-composer-collapsed-url"
++              aria-label={urlLabel}
++              title={urlLabel}
++              onClick={(e: MouseEvent) => {
++                e.stopPropagation();
++                this.open("url");
++              }}
++            >
++              <Icon icon="link" classes="icon-inline" />
++            </button>
++          </span>
++        </div>
++      </section>
++    );
++  }
++
++  private renderTool(tool: ToolDef) {
++    const on = !!this.state.active[tool.id];
++    const label = I18NextService.i18n.t(tool.label);
++    return (
++      <button
++        key={tool.id}
++        type="button"
++        class={classNames("pf-composer-tool", { "is-active": on })}
++        data-testid={`pf-composer-btn-${tool.id}`}
++        aria-label={label}
++        title={label}
++        aria-pressed={on}
++        disabled={!this.state.editorReady}
++        onMouseDown={keepEditorFocus}
++        onClick={() => this.runTool(tool)}
++      >
++        {tool.icon ? (
++          <Icon icon={tool.icon} classes="icon-inline" />
++        ) : (
++          <span class="pf-composer-glyph" aria-hidden="true">
++            {tool.glyph}
++          </span>
++        )}
++      </button>
++    );
++  }
++
++  private renderLinkBar() {
++    const bar = this.state.linkBar;
++    if (!bar) return null;
++    return (
++      <div class="pf-composer-linkbar" data-testid="pf-composer-linkbar">
++        <input
++          ref={this.linkInputRef}
++          type="url"
++          class="form-control pf-composer-linkbar-input"
++          data-testid="pf-composer-linkbar-input"
++          aria-label={I18NextService.i18n.t("pf_composer_link_url")}
++          placeholder={I18NextService.i18n.t("pf_composer_link_url")}
++          value={bar.draft}
++          onInput={(e: Event) => {
++            const draft = (e.currentTarget as HTMLInputElement).value;
++            this.setState(s => ({
++              linkBar: s.linkBar && { ...s.linkBar, draft },
++            }));
++          }}
++          onKeyDown={(e: KeyboardEvent) => {
++            if (e.key === "Enter") {
++              e.preventDefault();
++              this.applyLinkBar();
++            } else if (e.key === "Escape") {
++              e.preventDefault();
++              this.closeLinkBar(true);
++            }
++          }}
++        />
++        <button
++          type="button"
++          class="btn btn-primary btn-sm"
++          data-testid="pf-composer-linkbar-apply"
++          onClick={() => this.applyLinkBar()}
++        >
++          {I18NextService.i18n.t("pf_composer_link_apply")}
++        </button>
++        {bar.inLink && (
++          <button
++            type="button"
++            class="btn btn-link btn-sm text-muted"
++            data-testid="pf-composer-linkbar-remove"
++            onClick={() => this.removeLinkBar()}
++          >
++            {I18NextService.i18n.t("pf_composer_link_remove")}
++          </button>
++        )}
++      </div>
++    );
++  }
++
++  private renderExpanded() {
++    const {
++      title,
++      body,
++      url,
++      showUrl,
++      editorReady,
++      submitting,
++      uploading,
++      linkActive,
++    } = this.state;
++    const bodyTooLong = body.length > BODY_MAX;
++    const shownError: NoOptionI18nKeys | undefined =
++      this.state.error ??
++      (bodyTooLong ? "pf_composer_body_too_long" : undefined);
++    const linkLabel = I18NextService.i18n.t("pf_composer_link");
++    const urlLabel = I18NextService.i18n.t("pf_composer_add_url");
++    const imageLabel = I18NextService.i18n.t("pf_composer_image");
++
++    return (
++      <section
++        class="pf-composer pf-composer-expanded"
++        data-testid="pf-composer"
++      >
++        <form
++          onSubmit={(e: Event) => {
++            e.preventDefault();
++            void this.submit();
++          }}
++        >
++          <div class="pf-composer-head">
++            <input
++              ref={this.titleRef}
++              type="text"
++              class="form-control pf-composer-title"
++              data-testid="pf-composer-title"
++              aria-label={I18NextService.i18n.t("pf_composer_title")}
++              placeholder={I18NextService.i18n.t("pf_composer_title")}
++              maxLength={TITLE_MAX}
++              value={title}
++              disabled={submitting}
++              onInput={(e: Event) =>
++                this.setState(
++                  { title: (e.currentTarget as HTMLInputElement).value },
++                  () => this.persist(),
++                )
++              }
++            />
++            <span class="pf-composer-counter" aria-live="polite">
++              {title.length}/{TITLE_MAX}
++            </span>
++          </div>
++
++          {shownError && (
++            <div
++              class="pf-composer-error alert alert-danger"
++              role="alert"
++              data-testid="pf-composer-error"
++            >
++              {I18NextService.i18n.t(shownError)}
++            </div>
++          )}
++
++          <div
++            class="pf-composer-toolbar"
++            data-testid="pf-composer-toolbar"
++            role="toolbar"
++          >
++            {TOOLS_BEFORE_LINK.map(t => this.renderTool(t))}
++            <button
++              type="button"
++              class={classNames("pf-composer-tool", {
++                "is-active": linkActive,
++              })}
++              data-testid="pf-composer-btn-link"
++              aria-label={linkLabel}
++              title={linkLabel}
++              aria-pressed={linkActive}
++              disabled={!editorReady}
++              onMouseDown={keepEditorFocus}
++              onClick={() => this.openLinkBar()}
++            >
++              <Icon icon="link" classes="icon-inline" />
++            </button>
++            <button
++              type="button"
++              class={classNames("pf-composer-tool", { "is-active": showUrl })}
++              data-testid="pf-composer-btn-url"
++              aria-label={urlLabel}
++              title={urlLabel}
++              aria-pressed={showUrl}
++              onMouseDown={keepEditorFocus}
++              onClick={() =>
++                // Hiding the field also clears it, so nothing hidden gets posted.
++                this.setState(
++                  { showUrl: !showUrl, url: showUrl ? "" : url },
++                  () => this.persist(),
++                )
++              }
++            >
++              <Icon icon="external-link" classes="icon-inline" />
++            </button>
++            <button
++              type="button"
++              class="pf-composer-tool"
++              data-testid="pf-composer-btn-image"
++              aria-label={imageLabel}
++              title={imageLabel}
++              onMouseDown={keepEditorFocus}
++              onClick={() => this.fileRef.current?.click()}
++            >
++              {uploading > 0 ? (
++                <Spinner />
++              ) : (
++                <Icon icon="image" classes="icon-inline" />
++              )}
++            </button>
++            <input
++              ref={this.fileRef}
++              type="file"
++              accept="image/*"
++              multiple
++              class="d-none"
++              onChange={(e: Event) => void this.handleFilePicked(e)}
++            />
++            {TOOLS_AFTER_IMAGE.map(t => this.renderTool(t))}
++          </div>
++
++          {this.renderLinkBar()}
++
++          <div class="pf-composer-body-wrap">
++            {/* Tiptap owns this node's children, so it must have no JSX children. */}
++            <div
++              ref={this.mountRef}
++              class="pf-composer-body"
++              data-testid="pf-composer-body"
++            />
++            {!editorReady && (
++              <textarea
++                class="form-control pf-composer-fallback"
++                data-testid="pf-composer-body-fallback"
++                aria-label={I18NextService.i18n.t(
++                  "pf_composer_body_placeholder",
++                )}
++                placeholder={I18NextService.i18n.t(
++                  "pf_composer_body_placeholder",
++                )}
++                rows={6}
++                value={body}
++                disabled={submitting}
++                onInput={(e: Event) =>
++                  this.setState(
++                    { body: (e.currentTarget as HTMLTextAreaElement).value },
++                    () => this.persist(),
++                  )
++                }
++              />
++            )}
++          </div>
++
++          {showUrl && (
++            <input
++              ref={this.urlRef}
++              type="url"
++              class="form-control pf-composer-url"
++              data-testid="pf-composer-url"
++              aria-label={I18NextService.i18n.t("pf_composer_url")}
++              placeholder={I18NextService.i18n.t("pf_composer_url")}
++              value={url}
++              disabled={submitting}
++              onInput={(e: Event) =>
++                this.setState(
++                  { url: (e.currentTarget as HTMLInputElement).value },
++                  () => this.persist(),
++                )
++              }
++            />
++          )}
++
++          <div class="pf-composer-actions">
++            <button
++              type="button"
++              class="btn btn-link text-muted"
++              data-testid="pf-composer-cancel"
++              disabled={submitting}
++              onClick={() => this.cancel()}
++            >
++              {I18NextService.i18n.t("pf_composer_cancel")}
++            </button>
++            <button
++              type="submit"
++              class="btn btn-primary"
++              data-testid="pf-composer-submit"
++              disabled={submitting || bodyTooLong}
++            >
++              {submitting ? (
++                <Spinner />
++              ) : (
++                I18NextService.i18n.t("pf_composer_post")
++              )}
++            </button>
++          </div>
++        </form>
++      </section>
++    );
++  }
++}

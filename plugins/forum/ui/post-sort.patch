@@ -1,0 +1,121 @@
+diff --git a/src/shared/components/post/post.tsx b/src/shared/components/post/post.tsx
+index fb3b59b..4b5b6c9 100644
+--- a/src/shared/components/post/post.tsx
++++ b/src/shared/components/post/post.tsx
+@@ -637,93 +637,35 @@ export class Post extends Component<PostRouteProps, PostState> {
+       this.state.postRes.state === "success"
+         ? this.state.postRes.data.post_view.post.id
+         : randomStr();
++    const sortSelectId = `${radioId}-sort`;
++    // Only three choices are offered. A link can still carry Hot or Controversial,
++    // so that sort is shown as a disabled option rather than mislabelled.
++    const sort = this.props.sort;
++    const offered = sort === "New" || sort === "Old" || sort === "Top";
+ 
+     return (
+       <>
+-        <div
+-          className="btn-group btn-group-toggle flex-wrap me-3 mb-2"
+-          role="group"
+-        >
+-          <input
+-            id={`${radioId}-hot`}
+-            type="radio"
+-            className="btn-check"
+-            value={"Hot"}
+-            checked={this.props.sort === "Hot"}
+-            onChange={linkEvent(this, this.handleCommentSortChange)}
+-          />
+-          <label
+-            htmlFor={`${radioId}-hot`}
+-            className={classNames("btn btn-outline-secondary pointer", {
+-              active: this.props.sort === "Hot",
+-            })}
+-          >
+-            {I18NextService.i18n.t("hot")}
++        <div className="d-flex align-items-center flex-wrap me-3 mb-2">
++          <label htmlFor={sortSelectId} className="me-2 fw-semibold">
++            {I18NextService.i18n.t("sort_by")}
+           </label>
+-          <input
+-            id={`${radioId}-top`}
+-            type="radio"
+-            className="btn-check"
+-            value={"Top"}
+-            checked={this.props.sort === "Top"}
++          <select
++            id={sortSelectId}
++            className="form-select w-auto"
++            value={sort}
+             onChange={linkEvent(this, this.handleCommentSortChange)}
+-          />
+-          <label
+-            htmlFor={`${radioId}-top`}
+-            className={classNames("btn btn-outline-secondary pointer", {
+-              active: this.props.sort === "Top",
+-            })}
+           >
+-            {I18NextService.i18n.t("top")}
+-          </label>
+-          <input
+-            id={`${radioId}-controversial`}
+-            type="radio"
+-            className="btn-check"
+-            value={"Controversial"}
+-            checked={this.props.sort === "Controversial"}
+-            onChange={linkEvent(this, this.handleCommentSortChange)}
+-          />
+-          <label
+-            htmlFor={`${radioId}-controversial`}
+-            className={classNames("btn btn-outline-secondary pointer", {
+-              active: this.props.sort === "Controversial",
+-            })}
+-          >
+-            {I18NextService.i18n.t("controversial")}
+-          </label>
+-          <input
+-            id={`${radioId}-new`}
+-            type="radio"
+-            className="btn-check"
+-            value={"New"}
+-            checked={this.props.sort === "New"}
+-            onChange={linkEvent(this, this.handleCommentSortChange)}
+-          />
+-          <label
+-            htmlFor={`${radioId}-new`}
+-            className={classNames("btn btn-outline-secondary pointer", {
+-              active: this.props.sort === "New",
+-            })}
+-          >
+-            {I18NextService.i18n.t("new")}
+-          </label>
+-          <input
+-            id={`${radioId}-old`}
+-            type="radio"
+-            className="btn-check"
+-            value={"Old"}
+-            checked={this.props.sort === "Old"}
+-            onChange={linkEvent(this, this.handleCommentSortChange)}
+-          />
+-          <label
+-            htmlFor={`${radioId}-old`}
+-            className={classNames("btn btn-outline-secondary pointer", {
+-              active: this.props.sort === "Old",
+-            })}
+-          >
+-            {I18NextService.i18n.t("old")}
+-          </label>
++            {!offered && (
++              <option value={sort} disabled>
++                {I18NextService.i18n.t(
++                  sort === "Hot" ? "hot" : "controversial",
++                )}
++              </option>
++            )}
++            <option value="Top">{I18NextService.i18n.t("top")}</option>
++            <option value="Old">{I18NextService.i18n.t("oldest_first")}</option>
++            <option value="New">{I18NextService.i18n.t("newest_first")}</option>
++          </select>
+         </div>
+         <div className="btn-group btn-group-toggle flex-wrap mb-2" role="group">
+           <input

@@ -10,6 +10,8 @@
  * Copyright SL Revoy / Plinth contributors
  */
 
+import { createLemmyForum } from './forum-adapter.mjs';
+
 const PLUGIN_ID = 'forum';
 
 const CAPABILITIES = Object.freeze(['cap-lemmy']);
@@ -231,16 +233,65 @@ const SOVEREIGNTY = Object.freeze({
     project: 'https://github.com/LemmyNet/lemmy',
   }),
   dataLocation: 'Lemmy Postgres database and pict-rs image volume on the deployment',
-  externalServices: Object.freeze([]),
+  externalServices: Object.freeze([
+    Object.freeze({
+      name: 'ActivityPub federation',
+      purpose: 'Lemmy can publish communities, posts and comments to other fediverse servers',
+      dataShared: Object.freeze(['posts', 'comments', 'member handles']),
+      optional: true,
+      defaultEnabled: false,
+      exitPath:
+        'Leave local_site.federation_enabled false. infra/apply-site-settings.sh enforces it on every start, and the forum has no proxy that routes ActivityPub traffic.',
+    }),
+    Object.freeze({
+      name: 'Link metadata fetch',
+      purpose:
+        'When a member posts a link, Lemmy fetches that page to read its title and description (upstream behaviour in 0.19.x; no configuration switch known)',
+      dataShared: Object.freeze(['posted link URLs', 'server IP address']),
+      optional: false,
+      defaultEnabled: true,
+      exitPath:
+        'Block outbound HTTP from the lemmy container with a host firewall rule. Posts still work; link titles are not filled in. Confirm with an egress capture before relying on it.',
+    }),
+    Object.freeze({
+      name: 'Third-party media in posts',
+      purpose: 'Images or links a member embeds from another site are loaded by each reader\'s browser, not by the server',
+      dataShared: Object.freeze(['reader IP address', 'reader user agent']),
+      optional: true,
+      defaultEnabled: true,
+      exitPath:
+        'Serve a Content-Security-Policy with img-src limited to the forum origin at the nginx perimeter; uploaded images go to the local pict-rs store instead.',
+    }),
+    Object.freeze({
+      name: 'Build-time package sources',
+      purpose:
+        'Docker Hub (Lemmy and pict-rs images), GitHub (lemmy-ui source and translations, raw.githubusercontent.com theme base variables) and the npm registry (lemmy-ui dependencies, Bootstrap, Sass)',
+      dataShared: Object.freeze(['builder IP address']),
+      optional: false,
+      defaultEnabled: true,
+      exitPath:
+        'Pull the pinned images once into a local registry or tarball, clone the pinned lemmy-ui tag into a local mirror, and build from a vendored npm cache. Nothing is contacted at run time.',
+    }),
+  ]),
   exitPath:
-    'Dump the Lemmy Postgres database and copy the pict-rs volume; the forum runs as a private (members-only) instance.',
+    'Content: `pg_dump` of the Lemmy database (tables post, comment, community, person, local_user, community_moderator) plus a copy of the pict-rs volume (/var/lib/lemmy/pictrs); the adapter\'s exportAll() gives a JSON copy of communities, posts and comments as seen by its service account. Lemmy\'s per-member export covers settings, follows, blocks and saved items, not authored posts. Software: Lemmy is AGPL-3.0, and the forum stays a private (members-only) instance with federation off.',
 });
 
 export function createForumPlugin(config = {}) {
   const injected = isPlainObject(config) ? config : {};
 
+  // The forum/v1 service exists when the deployment gives it a Lemmy API URL and
+  // the JWT of a service account. Without both, the plugin still reports health
+  // and reconciles settings, and provides no service object.
+  const apiBase = findBaseUrl(injected, null);
+  const forum =
+    apiBase && typeof injected.apiToken === 'string' && injected.apiToken
+      ? createLemmyForum({ baseUrl: apiBase, token: injected.apiToken, fetch: injected.fetch })
+      : undefined;
+
   return {
     id: PLUGIN_ID,
+    ...(forum ? { forum } : {}),
     contractVersion: 2,
     provides: PROVIDES,
     sovereignty: SOVEREIGNTY,
