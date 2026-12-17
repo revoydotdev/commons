@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Plinth contributors
+#
+# Copy to ~/.config/plinth-node/config.toml. Nothing here is a secret except the credential file.
+
+pool_url = "https://pool.example.org/compute"   # the pool's HTTPS address; the agent only dials out
+node_id = "alex-desktop"                        # 3-64 letters, digits, . - _ ; shown in the pool's node list
+hardware_owner = "member"                       # "member" or "organisation"
+credential_file = "credential"                  # enrollment credential the pool admin gave you (chmod 600)
+# pause_file = "PAUSED"                         # default: PAUSED next to this file
+
+labels = { site = "home", gpu = "rtx-3070" }    # short, non-personal strings; visible to pool admins
+
+# Hours you allow, in your local time. Leave out for "any time". May cross midnight.
+[schedule]
+only_between = "22:00-07:00"
+days = [0, 1, 2, 3, 4, 5, 6]                    # 0 = Sunday
+
+# Optional commands run when the agent pauses or resumes, for example to close or open your tunnel.
+# on_pause = ["systemctl", "--user", "stop", "plinth-asr-tunnel.service"]
+# on_resume = ["systemctl", "--user", "start", "plinth-asr-tunnel.service"]
+
+# What this machine offers. Only models whose health_url answers are advertised.
+
+# Live captions: the live-whisper gpu mode (LW_MODE=gpu) listening on this machine. Callers reach it
+# at `endpoint`, which must be an address the pool's caption router can reach without any inbound port
+# on your machine (for example the far end of a reverse SSH tunnel you run, or a mesh VPN address).
+[[models]]
+capability = "ai-captions"
+model = "parakeet-tdt-0.6b"
+kind = "stream"
+endpoint = "ws://127.0.0.1:2711"
+health_url = "http://127.0.0.1:2702/healthz"
+warm_url = "ws://127.0.0.1:2702"
+vram_mb = 6000
+
+# Translation: the NLLB sidecar (plugins/nllb) on this machine. The agent fetches the text from the
+# pool, posts it to the sidecar and returns the answer.
+[[models]]
+capability = "ai-translation"
+model = "nllb-200-distilled-600M"
+kind = "http"
+url = "http://127.0.0.1:8100/translate"
+health_url = "http://127.0.0.1:8100/healthz"
+vram_mb = 3000
