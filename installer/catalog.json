@@ -457,16 +457,22 @@
       "title": "Files and projects (Nextcloud)",
       "summary": "Nextcloud in a pinned container, for files and project spaces.",
       "interfaces": [
+        "calendar/v1",
+        "chat/v1",
         "files/v1",
         "projects/v1"
       ],
       "providers": {
         "files/v1": "nextcloud",
-        "projects/v1": "nextcloud"
+        "projects/v1": "nextcloud",
+        "calendar/v1": "nextcloud",
+        "chat/v1": "nextcloud"
       },
       "kinds": {
         "files/v1": "upstream-adapter",
-        "projects/v1": "upstream-adapter"
+        "projects/v1": "upstream-adapter",
+        "calendar/v1": "upstream-adapter",
+        "chat/v1": "upstream-adapter"
       },
       "pluginIds": [
         "nextcloud"
