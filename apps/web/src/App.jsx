@@ -2,11 +2,13 @@ import { useState } from 'react';
 import PortalHome from './pages/PortalHome.jsx';
 import MemberDirectory from './pages/MemberDirectory.jsx';
 import OpsConsole from './pages/OpsConsole.jsx';
+import Sovereignty from './pages/Sovereignty.jsx';
 
 const TABS = [
   { id: 'portal', label: 'Portal' },
   { id: 'directory', label: 'Directory' },
   { id: 'ops', label: 'Ops Console' },
+  { id: 'sovereignty', label: 'Sovereignty' },
 ];
 
 export function App() {
@@ -75,6 +77,14 @@ export function App() {
           hidden={activeTab !== 'ops'}
         >
           {activeTab === 'ops' ? <OpsConsole /> : null}
+        </div>
+        <div
+          id="ph-panel-sovereignty"
+          role="tabpanel"
+          aria-labelledby="ph-tab-sovereignty"
+          hidden={activeTab !== 'sovereignty'}
+        >
+          {activeTab === 'sovereignty' ? <Sovereignty /> : null}
         </div>
       </main>
 
