@@ -196,6 +196,8 @@ export const schemaModule = {
     'Mutation.filesMove': 'cap-nextcloud',
     'Mutation.filesDelete': 'cap-nextcloud',
     'Mutation.filesShareToGroup': 'cap-nextcloud',
+    'Node.FilesSpace': 'cap-nextcloud', // same grant as reading it by query
+    'Node.FilesEntry': 'cap-nextcloud', // same grant as reading it by query
   },
 
   nodes: {

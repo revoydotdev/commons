@@ -129,6 +129,8 @@ export const schemaModule = {
     'Mutation.calendarUpdateEvent': 'cap-nextcloud',
     'Mutation.calendarDeleteEvent': 'cap-nextcloud',
     'Mutation.calendarInviteAttendees': 'cap-nextcloud',
+    'Node.CalendarCalendar': 'cap-nextcloud', // same grant as reading it by query
+    'Node.CalendarEvent': 'cap-nextcloud', // same grant as reading it by query
   },
 
   nodes: {

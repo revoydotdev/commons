@@ -149,6 +149,9 @@ export const schemaModule = {
     'Mutation.forumRemovePost': 'cap-lemmy-moderate',
     'Mutation.forumLockPost': 'cap-lemmy-moderate',
     'Mutation.forumRemoveComment': 'cap-lemmy-moderate',
+    'Node.ForumCommunity': 'cap-lemmy', // same grant as reading it by query
+    'Node.ForumPost': 'cap-lemmy', // same grant as reading it by query
+    'Node.ForumComment': 'cap-lemmy', // same grant as reading it by query
   },
 
   nodes: {

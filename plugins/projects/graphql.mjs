@@ -170,6 +170,9 @@ export const schemaModule = {
     'Mutation.projectsCreateCard': 'cap-nextcloud',
     'Mutation.projectsMoveCard': 'cap-nextcloud',
     'Mutation.projectsDeleteCard': 'cap-nextcloud',
+    'Node.ProjectsProject': 'cap-nextcloud', // same grant as reading it by query
+    'Node.ProjectsBoard': 'cap-nextcloud', // same grant as reading it by query
+    'Node.ProjectsCard': 'cap-nextcloud', // same grant as reading it by query
   },
 
   nodes: {

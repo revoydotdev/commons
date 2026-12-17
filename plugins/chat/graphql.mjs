@@ -119,6 +119,8 @@ export const schemaModule = {
     'Query.chatRooms': 'cap-nextcloud',
     'Query.chatRoom': 'cap-nextcloud',
     'Mutation.chatPost': 'cap-nextcloud',
+    'Node.ChatRoom': 'cap-nextcloud', // same grant as reading it by query
+    'Node.ChatMessage': 'cap-nextcloud', // same grant as reading it by query
   },
 
   nodes: {

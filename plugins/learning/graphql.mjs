@@ -129,6 +129,7 @@ export const schemaModule = {
     'Mutation.learningUnenrol': 'cap-learning-manage',
     'Mutation.learningExportCourse': 'cap-learning-manage',
     'Mutation.learningSetGuestPreview': 'cap-learning-manage',
+    'Node.LearningCourse': 'cap-learning-read', // same grant as reading it by query
   },
 
   nodes: {

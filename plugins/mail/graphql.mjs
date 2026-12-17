@@ -147,6 +147,8 @@ export const schemaModule = {
     'Mutation.mailSend': 'cap-mail-admin',
     'Mutation.mailListservSubscribe': 'cap-mail-admin',
     'Mutation.mailListservUnsubscribe': 'cap-mail-admin',
+    'Node.MailMailbox': 'cap-mail-admin', // same grant as reading it by query
+    'Node.MailMessage': 'cap-mail-admin', // same grant as reading it by query
   },
 
   nodes: {
