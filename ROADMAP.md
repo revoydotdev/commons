@@ -43,7 +43,7 @@ a plan with a date.
 - AI grants and their audit log are held in memory and lost on restart.
 - `allow-hosted-fallback` cannot be switched on through config yet, so it has no effect.
 - The live-caption router (`plugins/live-whisper`) does not use the compute pool.
-- There is no HTTP route to submit a compute job: jobs enter the pool only through code that calls it directly.
+- Compute jobs can be submitted over HTTP only through the GraphQL gateway (`computeSubmitJob`, gated by the group's `ai-*` grant). There is no plain REST submit route under `/api/compute/`, and job payloads are references (`payloadRef`): nothing yet stores or serves the audio or text a reference points to.
 - Health double-counts: `/api/healthz` includes both the registry's probe and the plugin's own probe for the same provider.
 - JWT group claims are frozen for the 15-minute token life, so a group change shows up in the gateway only after the next refresh.
 
