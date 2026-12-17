@@ -8,6 +8,11 @@ require_once __DIR__ . '/../../lib/Service/WorkingGroupRolePolicy.php';
 use OCA\ProjectHub\Service\GlobalAdmins as G;
 use OCA\ProjectHub\Service\WorkingGroupRolePolicy as W;
 
+// A deployment whose admin group is itself a project group (proj-<slug>) keeps a chair group for it.
+G::configure('proj-staff');
+$adminChair = W::chairGroup('proj-staff');
+G::configure('');
+
 echo json_encode([
     'isMember' => [G::isMember(['org-admins']), G::isMember(['legacy-superadmin']), G::isMember(['site-admins', 'proj-x']), G::isMember([])],
     'scope' => [
@@ -25,7 +30,7 @@ echo json_encode([
         W::tierFor(false, ['org-admins'], 'proj-board'),
         W::tierFor(false, ['legacy-superadmin'], 'proj-board'),
         W::memberTier(['org-admins', 'proj-board', 'tier-active-board'], 'proj-board'),
-        W::chairGroup('org-admins'),
+        $adminChair,
         W::chairGroup('legacy-superadmin'),
     ],
 ]);

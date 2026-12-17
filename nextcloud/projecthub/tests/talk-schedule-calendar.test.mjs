@@ -3,9 +3,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { pickMeetingCalendar } from '../../spreed-project-chat/overlay/src/utils/pickMeetingCalendar.ts';
+import { pickMeetingCalendar } from '../../talk-patches/overlay/src/utils/pickMeetingCalendar.ts';
 
-const patch = (name) => fs.readFileSync(new URL(`../../spreed-project-chat/patches/${name}`, import.meta.url), 'utf8');
+const patch = (name) => fs.readFileSync(new URL(`../../talk-patches/patches/${name}`, import.meta.url), 'utf8');
 const noDropdown = patch('0008-schedule-meeting-no-calendar-dropdown.patch');
 const custom = patch('0007-schedule-meeting-custom-repeat.patch');
 

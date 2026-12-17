@@ -1,0 +1,214 @@
+{
+  "source": "Synthetic fixture for wg-roles.test.mjs. Invented names; no real roster.",
+  "groups": [
+    {
+      "aboutPageGroup": "Example Working Group 1",
+      "proj": "proj-example-group-01",
+      "chairGroup": "chair-example-group-01",
+      "chairs": [
+        {
+          "name": "Example Chair 1",
+          "uid": null
+        }
+      ]
+    },
+    {
+      "aboutPageGroup": "Example Working Group 2",
+      "proj": "proj-example-group-02",
+      "chairGroup": "chair-example-group-02",
+      "chairs": [
+        {
+          "name": "Example Chair 2",
+          "uid": null
+        }
+      ]
+    },
+    {
+      "aboutPageGroup": "Example Working Group 3",
+      "proj": "proj-example-group-03",
+      "chairGroup": "chair-example-group-03",
+      "chairs": [
+        {
+          "name": "Example Chair 3",
+          "uid": null
+        }
+      ]
+    },
+    {
+      "aboutPageGroup": "Example Working Group 4",
+      "proj": "proj-example-group-04",
+      "chairGroup": "chair-example-group-04",
+      "chairs": [
+        {
+          "name": "Example Chair 4",
+          "uid": null
+        }
+      ]
+    },
+    {
+      "aboutPageGroup": "Example Working Group 5",
+      "proj": "proj-example-group-05",
+      "chairGroup": "chair-example-group-05",
+      "chairs": [
+        {
+          "name": "Example Chair 5",
+          "uid": null
+        }
+      ]
+    },
+    {
+      "aboutPageGroup": "Example Working Group 6",
+      "proj": "proj-example-group-06",
+      "chairGroup": "chair-example-group-06",
+      "chairs": [
+        {
+          "name": "Example Chair 6",
+          "uid": null
+        }
+      ]
+    },
+    {
+      "aboutPageGroup": "Example Working Group 7",
+      "proj": "proj-example-group-07",
+      "chairGroup": "chair-example-group-07",
+      "chairs": [
+        {
+          "name": "Example Chair 7",
+          "uid": null
+        }
+      ]
+    },
+    {
+      "aboutPageGroup": "Example Working Group 8",
+      "proj": "proj-example-group-08",
+      "chairGroup": "chair-example-group-08",
+      "chairs": [
+        {
+          "name": "Example Chair 8",
+          "uid": null
+        }
+      ]
+    },
+    {
+      "aboutPageGroup": "Example Working Group 9",
+      "proj": "proj-example-group-09",
+      "chairGroup": "chair-example-group-09",
+      "chairs": [
+        {
+          "name": "Example Chair 9",
+          "uid": null
+        }
+      ]
+    },
+    {
+      "aboutPageGroup": "Example Working Group 10",
+      "proj": "proj-example-group-10",
+      "chairGroup": "chair-example-group-10",
+      "chairs": [
+        {
+          "name": "Example Chair 10",
+          "uid": null
+        }
+      ]
+    },
+    {
+      "aboutPageGroup": "Example Working Group 11",
+      "proj": "proj-example-group-11",
+      "chairGroup": "chair-example-group-11",
+      "chairs": [
+        {
+          "name": "Example Chair 11",
+          "uid": null
+        }
+      ]
+    },
+    {
+      "aboutPageGroup": "Example Working Group 12",
+      "proj": "proj-example-group-12",
+      "chairGroup": "chair-example-group-12",
+      "chairs": [
+        {
+          "name": "Example Chair 12",
+          "uid": null
+        }
+      ]
+    },
+    {
+      "aboutPageGroup": "Example Working Group 13",
+      "proj": "proj-example-group-13",
+      "chairGroup": "chair-example-group-13",
+      "chairs": [
+        {
+          "name": "Example Chair 13",
+          "uid": null
+        }
+      ]
+    },
+    {
+      "aboutPageGroup": "Example Working Group 14",
+      "proj": "proj-example-group-14",
+      "chairGroup": "chair-example-group-14",
+      "chairs": [
+        {
+          "name": "Example Chair 14",
+          "uid": null
+        }
+      ]
+    },
+    {
+      "aboutPageGroup": "Example Working Group 15",
+      "proj": "proj-example-group-15",
+      "chairGroup": "chair-example-group-15",
+      "chairs": [
+        {
+          "name": "Example Chair 15",
+          "uid": null
+        }
+      ]
+    },
+    {
+      "aboutPageGroup": "Example Working Group 16",
+      "proj": "proj-example-group-16",
+      "chairGroup": "chair-example-group-16",
+      "chairs": [
+        {
+          "name": "Example Chair 16",
+          "uid": null
+        }
+      ]
+    },
+    {
+      "aboutPageGroup": "Example Working Group 17",
+      "proj": "proj-example-group-17",
+      "chairGroup": "chair-example-group-17",
+      "chairs": [
+        {
+          "name": "Example Chair 17",
+          "uid": null
+        }
+      ]
+    },
+    {
+      "aboutPageGroup": "Example Working Group 18",
+      "proj": "proj-example-group-18",
+      "chairGroup": "chair-example-group-18",
+      "chairs": [
+        {
+          "name": "Example Chair 18",
+          "uid": null
+        }
+      ]
+    },
+    {
+      "aboutPageGroup": "Example Unmapped Group",
+      "proj": null,
+      "chairGroup": null,
+      "chairs": [
+        {
+          "name": "Example Chair 19",
+          "uid": "example.chair"
+        }
+      ]
+    }
+  ]
+}

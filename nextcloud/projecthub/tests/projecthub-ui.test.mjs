@@ -1,8 +1,19 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import test from 'node:test';
-import { JSDOM } from 'jsdom';
-import postcss from 'postcss';
+import nodeTest from 'node:test';
+
+// jsdom and postcss come from the ProjectHub toolchain (`npm --prefix nextcloud/projecthub ci`),
+// not the root package. Without them every test here is reported as skipped, with that reason.
+let JSDOM;
+let postcss;
+let missing = null;
+try {
+  ({ JSDOM } = await import('jsdom'));
+  postcss = (await import('postcss')).default;
+} catch (err) {
+  missing = `needs jsdom and postcss (npm --prefix nextcloud/projecthub ci): ${err.code || err.message}`;
+}
+const test = (name, fn) => (missing ? nodeTest(name, { skip: missing }, fn) : nodeTest(name, fn));
 
 const js = fs.readFileSync(new URL('../js/projecthub-widgets.js', import.meta.url), 'utf8');
 // The landing loads projecthub.css then projecthub-landing.css (HomeController::index); Collectives only the first.
@@ -617,13 +628,13 @@ test('talk-calendars: no active list (Talk offers everyone) when the group has n
   assert.match(svc, /\$active = array_column\(\$this->members->chairsAndActive\(\$group\), 'uid'\);/);
 });
 
-test('global admins count as active in every project (owner, 2026-12-08)', () => {
+test('global admins count as active in every project ', () => {
   const ms = fs.readFileSync(new URL('../lib/Service/MembersService.php', import.meta.url), 'utf8');
   const board = fs.readFileSync(new URL('../lib/Service/BoardService.php', import.meta.url), 'utf8');
   const contacts = fs.readFileSync(new URL('../lib/Service/ActiveContactsService.php', import.meta.url), 'utf8');
   const home = fs.readFileSync(new URL('../lib/Controller/HomeController.php', import.meta.url), 'utf8');
   assert.match(ms, /public static function globalAdminRows\(IGroupManager \$groups\): array/);
-  assert.match(ms, /foreach \(GlobalAdmins::groups() as \$gid\)/);
+  assert.match(ms, /foreach \(GlobalAdmins::groups\(\) as \$gid\)/);
   // meeting invites + event notices
   assert.match(ms, /public function chairsAndActive\(\?string \$projGroup, bool \$withGlobalAdmins = true\): array/);
   // group page Active row
@@ -635,9 +646,9 @@ test('global admins count as active in every project (owner, 2026-12-08)', () =>
   assert.match(home, /if \(\$active !== null && GlobalAdmins::isMember\(\$viewerGroups\)\) \{\s*return 'active';/);
 });
 
-test('resolver: a project whose only group is org-admins (Basecamp Backup) claims resources by name only', () => {
+test('resolver: a project whose only group is the admin group (Basecamp Backup) claims resources by name only', () => {
   const rr = fs.readFileSync(new URL('../lib/Service/ResourceResolver.php', import.meta.url), 'utf8');
-  assert.match(rr, /public static function adminGroupsOnly\(array \$groups\): bool \{\s*return \$groups !== \[\] && array_diff\(\$groups, GlobalAdmins::groups()\) === \[\];/);
+  assert.match(rr, /public static function adminGroupsOnly\(array \$groups\): bool \{\s*return \$groups !== \[\] && array_diff\(\$groups, GlobalAdmins::groups\(\)\) === \[\];/);
   // Talk room, Deck board and calendar: the group-based pick requires a name match for such projects.
   assert.equal((rr.match(/'id', self::adminGroupsOnly\(\$groups\)\)/g) || []).length, 3);
 });

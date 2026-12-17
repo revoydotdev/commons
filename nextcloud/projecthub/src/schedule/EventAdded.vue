@@ -134,7 +134,7 @@ function downloadIcs() {
 </template>
 
 <style scoped>
-/* Copied from Talk's MeetingScheduled.vue (spreed-project-chat overlay); keep them in step. */
+/* Copied from Talk's MeetingScheduled.vue (talk-patches overlay); keep them in step. */
 .meeting-scheduled__summary {
   display: flex;
   gap: calc(var(--default-grid-baseline) * 3);

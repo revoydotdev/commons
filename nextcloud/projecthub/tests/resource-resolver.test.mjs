@@ -41,7 +41,7 @@ test('catch-all groups never count as ownership evidence', () => {
   assert.match(resolver, /return \$this->groupCache\[\$collectiveId\] = GlobalAdmins::projectScope\(\$groups\);/);
   // A post to org-admins belongs only to the Admin project, not to every circle that carries it.
   const feed = fs.readFileSync(new URL('../lib/Service/BoardEventFeed.php', import.meta.url), 'utf8');
-  assert.match(feed, /\$collectivesByGid\[GlobalAdmins::group()\] = array_values\(array_filter\(/);
+  assert.match(feed, /\$collectivesByGid\[GlobalAdmins::group\(\)\] = array_values\(array_filter\(/);
 });
 
 test('title fallback only accepts real matches (requireMatch)', () => {

@@ -7,7 +7,7 @@ const routes = read('appinfo/routes.php');
 const service = read('lib/Service/PublicRoomService.php');
 const controller = read('lib/Controller/PublicRoomController.php');
 const resolver = read('lib/Service/ResourceResolver.php');
-const patch = fs.readFileSync(new URL('../../spreed-project-chat/patches/0004-public-link.patch', import.meta.url), 'utf8');
+const patch = fs.readFileSync(new URL('../../talk-patches/patches/0004-public-link.patch', import.meta.url), 'utf8');
 
 test('public-room routes: the status GET and the 1.41.0 Use Password POST', () => {
   assert.match(routes, /'publicRoom#status',\s*'url' => '\/api\/public-room',\s*'verb' => 'GET'/);
