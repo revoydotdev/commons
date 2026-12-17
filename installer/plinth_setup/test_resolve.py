@@ -43,7 +43,7 @@ class ResolveTests(unittest.TestCase):
     def test_capability_providers_map(self):
         p = plan(["nocodb", "nextcloud", "compute"])
         self.assertEqual(p.capability_providers, {
-            "ai-inference/v1": "compute", "files/v1": "nextcloud",
+            "ai-inference/v1": "compute", "calendar/v1": "nextcloud", "chat/v1": "nextcloud", "files/v1": "nextcloud",
             "projects/v1": "nextcloud", "tables/v1": "nocodb"})
         self.assertEqual(p.org_config["capabilityProviders"], p.capability_providers)
         self.assertEqual(p.plugin_ids, ["nocodb", "nextcloud", "compute"])
