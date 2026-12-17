@@ -133,7 +133,8 @@ bus so every mutation is attributable and replay-safe.
 
 ## Plugins and upstream integrations
 
-Plugins are versioned adapters (`contractVersion: 1`) with declared
+Plugins are versioned adapters (`contractVersion: 1` today; v2 is described
+under "Capabilities and providers" above) with declared
 capabilities and identity hooks (user provisioned, access changed, silo
 created). They implement reconciliation (`reconcile`), targeted repair
 (`repair`) and honest health probes (`health`), and declare upstream
@@ -142,6 +143,95 @@ and mail. NocoDB and other services without native OIDC use small Node SSO
 bridges behind nginx forward-auth; those bridges derive deterministic upstream
 sessions and bind cookies to the authenticated identity. See
 [`docs/PLUGIN-CONTRACT.md`](PLUGIN-CONTRACT.md).
+
+## Capabilities and providers
+
+A capability is an interface the network needs: tables, files, projects,
+chat and calls, mail, AI inference. A deployment picks one provider per
+interface. Providers come in three kinds:
+
+| Kind | Meaning | Examples |
+| --- | --- | --- |
+| `upstream-adapter` | wraps an open-source upstream | NocoDB, Nextcloud, Stalwart, Lemmy |
+| `bespoke` | Plinth's own native implementation | `tables-native` (first) |
+| `hosted` | a third-party service; always declared, never the default | OpenRouter, MiniMax, Mailgun |
+
+Contract v2 (`contractVersion: 2`) adds three fields to the v1 plugin shape;
+all v1 fields and hooks stay valid, so v1 plugins keep loading:
+
+```js
+provides: [{ interface: 'tables/v1', kind: 'bespoke' }],
+sovereignty: {
+  runsOn: 'self-hosted',   // self-hosted | member-hardware | third-party | mixed
+  upstream: null,          // or { name, license, project }
+  dataLocation: 'deployment-postgres',
+  externalServices: [{ name, purpose, dataShared, optional, defaultEnabled, exitPath }],
+  exitPath: 'pg_dump of the provider schema; CSV export per table',
+},
+```
+
+Interface ids are `<name>/v<major>`. Each interface is defined next to its
+first provider as a conformance suite (`plugins/<x>/interface.mjs` and
+`conformance.mjs`), not in a central registry, so a second provider proves
+itself by passing the same suite. Core only does resolution: deployment config
+maps `capabilityProviders: { 'tables/v1': 'tables-native' }`, core rejects two
+providers for one interface, and a missing provider is reported as `unknown`
+health, never `ok` (ADR-002).
+
+Status: contract v2 and the registry are in progress. Today's shipped plugins
+are `upstream-adapter` providers on contract v1.
+
+## AI inference and the compute pool
+
+Inference capabilities (`ai-captions`, `ai-translation`, `ai-transcription`)
+are served by a router that schedules across nodes. The shipped router
+(`plugins/live-whisper`) forwards speaker audio to one GPU upstream and falls
+back to a hosted API; the compute pool generalises that to many nodes.
+
+```text
+Talk call -> live_transcription ExApp -> router (on the hub)
+                                           |  1. owned nodes, least loaded
+                                           |  2. hosted fallback, only if the
+                                           |     group's policy allows it
+        member GPU node  ---outbound--->   |  registers, heartbeats, advertises
+        member GPU node  ---outbound--->   |  models and capacity
+        hub mini-PC node ---outbound--->   |
+                                           v
+                              NLLB sidecar (translation)
+```
+
+- **Nodes register outbound.** A member's machine opens a connection to the
+  router and keeps it open. No inbound port is needed on a home network, and a
+  node that goes away is dropped from the pool when its heartbeat stops.
+- **Owned first.** The scheduler considers nodes whose hardware is owned by a
+  member or the organisation before any hosted provider. A stream whose node
+  drops moves to another node, and only then, if the policy allows, to a
+  hosted API.
+- **Policy is per grant.** Whether hosted fallback is permitted comes from the
+  group's grant (`hardwarePolicy`: `owned-only` or `allow-hosted-fallback`,
+  default `owned-only`); see [`GOVERNANCE.md`](../GOVERNANCE.md).
+
+Status: GPU-node-plus-hosted-fallback routing and the NLLB sidecar are shipped.
+Multi-node registration and scheduling are in progress.
+
+## Sovereignty ledger data flow
+
+```text
+provider runs inference
+   -> usageSink.record(event)          (no-op if no sink is configured)
+   -> ledger ingest: validate against an allowlisted schema
+   -> aggregates by capability, model, hardwareOwner, period
+   -> dashboard / API (operators; public view is opt-in)
+```
+
+An event is exactly: `type`, `capability`, `model`, `providerId`, `nodeId`,
+`hardwareOwner` (`member`, `organisation`, `third-party`, `unknown`),
+`startedAt`, `durationMs`, `ok`. It carries no member identifiers, audio or
+text; the ingest rejects fields outside the allowlist. The ledger joins events
+with each provider's declared `sovereignty` block to compute the share served
+on owned hardware and to flag where observed use contradicts the declaration.
+Unknown owners count against the share, and an empty period reads "no data".
+User-facing explanation: [`SOVEREIGNTY.md`](SOVEREIGNTY.md). Status: in progress.
 
 ## Health, drift and observability
 
@@ -203,4 +293,5 @@ and [`docs/RUNBOOKS.md`](RUNBOOKS.md).
 - [`docs/ADR-001-plugin-architecture.md`](ADR-001-plugin-architecture.md)
 - [`docs/ADR-002-honest-health-and-drift.md`](ADR-002-honest-health-and-drift.md)
 - [`docs/PLUGIN-CONTRACT.md`](PLUGIN-CONTRACT.md)
+- [`docs/SOVEREIGNTY.md`](SOVEREIGNTY.md)
 - [`docs/RUNBOOKS.md`](RUNBOOKS.md)

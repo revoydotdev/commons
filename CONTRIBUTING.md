@@ -129,6 +129,27 @@ was ever committed, treat it as compromised and report it under
 6. Open a pull request with a short summary, test evidence, and any
    security/licensing considerations. Link the issue it resolves.
 
+## Where help is most useful
+
+The [roadmap](ROADMAP.md) lists the year's deliverables. Good places to start:
+
+- **Providers.** Implementing or porting a provider for an interface (tables
+  first) means passing that interface's conformance suite
+  (`plugins/<x>/conformance.mjs`) and filling in the `sovereignty` block
+  honestly: where it runs, what external services it calls, whether they are
+  on by default, and how you leave. A provider that cannot answer those
+  questions should declare `unknown`, not guess.
+- **Compute-pool nodes and models.** Hardware and model reports from real
+  setups, including failures, are worth more than benchmarks.
+- **Languages.** Caption and translation quality reviews by native speakers.
+- **Outside deployments.** If your organisation runs Plinth, tell us what
+  broke. Those reports shape the roadmap more than feature requests.
+
+Two project rules affect design review. Hosted services are never a default,
+and AI features are off until a group turns them on
+([`GOVERNANCE.md`](GOVERNANCE.md)). Usage events and logs must never carry
+member identifiers, audio or text.
+
 ## Review and acceptance
 
 A maintainer reviews each pull request for correctness, tests, security,
