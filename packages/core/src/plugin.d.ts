@@ -52,9 +52,48 @@ export interface PluginInfra {
   readonly requiredEnv?: readonly string[];
 }
 
+export type ProviderKind = 'bespoke' | 'upstream-adapter' | 'hosted';
+export type RunsOn = 'self-hosted' | 'member-hardware' | 'third-party' | 'mixed';
+
+/** One interface a plugin implements, for example `tables/v1`. */
+export interface ProvidedInterface {
+  readonly interface: string;
+  readonly kind: ProviderKind;
+}
+
+export interface ExternalService {
+  readonly name: string;
+  readonly purpose: string;
+  /** Kinds of data sent out, for example ['audio']. Empty when none. */
+  readonly dataShared: readonly string[];
+  readonly optional: boolean;
+  readonly defaultEnabled: boolean;
+  readonly exitPath: string;
+}
+
+export interface UpstreamProject {
+  readonly name: string;
+  readonly license?: string;
+  readonly project?: string;
+}
+
+/** Required on contractVersion 2 plugins. */
+export interface Sovereignty {
+  readonly runsOn: RunsOn;
+  readonly upstream: UpstreamProject | null;
+  readonly dataLocation?: string;
+  readonly externalServices: readonly ExternalService[];
+  readonly exitPath: string;
+}
+
 export interface Plugin {
   readonly id: string;
-  readonly contractVersion: 1;
+  /** 1: capabilities only. 2: also `provides` and `sovereignty`. */
+  readonly contractVersion: 1 | 2;
+  /** v2 only. */
+  readonly provides?: readonly ProvidedInterface[];
+  /** v2 only; required when contractVersion is 2. */
+  readonly sovereignty?: Sovereignty;
   readonly capabilities: readonly string[];
   onUserProvisioned?(
     context: PluginContext,
