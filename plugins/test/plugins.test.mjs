@@ -305,8 +305,14 @@ test('mail plugin exposes v1 contract and reply-address round-trip', () => {
 test('mail plugin health supports preview, smtp, and mailgun transports', async () => {
   const preview = createMailPlugin({ relayDomain: 'relay.example.org', transport: 'preview' });
   const previewHealth = await preview.health({});
-  assert.equal(previewHealth.status, 'ok');
+  // ADR-002: preview delivers nothing, and an unprobed transport is not known to work.
+  assert.equal(previewHealth.status, 'unknown');
   assert.equal(previewHealth.details.transport, 'preview');
+
+  const smtpUnprobed = createMailPlugin({ transport: 'smtp', smtp: { host: 'smtp.example.org', port: 587 } });
+  assert.equal((await smtpUnprobed.health({})).status, 'unknown');
+  const mailgunUnprobed = createMailPlugin({ transport: 'mailgun', mailgun: { apiKey: 'key-test', domain: 'mg.example.org' } });
+  assert.equal((await mailgunUnprobed.health({})).status, 'unknown');
 
   const smtpUnconfigured = createMailPlugin({ transport: 'smtp' });
   assert.equal((await smtpUnconfigured.health({})).status, 'unknown');

@@ -594,8 +594,9 @@ export function createMailPlugin(config = {}) {
           [
             {
               name: 'transport',
-              status: 'ok',
-              message: 'Preview transport writes a local outbox only',
+              // ADR-002: nothing leaves the host, so "ok" would claim mail works when it does not.
+              status: 'unknown',
+              message: 'Preview transport writes a local outbox only; no mail is delivered',
               details: { transport },
             },
           ],
@@ -625,8 +626,8 @@ export function createMailPlugin(config = {}) {
             [
               {
                 name: 'transport',
-                status: 'ok',
-                message: `SMTP transport configured for ${host.trim()}:${port}`,
+                status: 'unknown', // configured is not reachable; set verify: true to probe it
+                message: `SMTP transport configured for ${host.trim()}:${port} (not probed)`,
                 details: { transport, host: host.trim(), port, probed: false },
               },
             ],
@@ -685,8 +686,8 @@ export function createMailPlugin(config = {}) {
           [
             {
               name: 'transport',
-              status: 'ok',
-              message: `Mailgun transport configured for ${domainNormalized}`,
+              status: 'unknown', // configured is not reachable; set verify: true to probe it
+              message: `Mailgun transport configured for ${domainNormalized} (not probed)`,
               details: { transport, domain: domainNormalized, probed: false },
             },
           ],
