@@ -1,0 +1,23 @@
+# Plinth installer ISO package list. Derived from releng; see ../README.md.
+# Base system and boot
+base
+linux
+linux-firmware
+mkinitcpio
+mkinitcpio-archiso
+intel-ucode
+amd-ucode
+# Install tooling
+archinstall
+python
+arch-install-scripts
+parted
+dosfstools
+e2fsprogs
+btrfs-progs
+util-linux
+# Network on the live medium (wired DHCP via systemd-networkd; iwd for Wi-Fi)
+iwd
+# Operator conveniences
+nano
+less
