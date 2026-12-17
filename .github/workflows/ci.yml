@@ -25,6 +25,9 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: ProjectHub toolchain (jsdom, postcss), so its UI tests run instead of skipping
+        run: npm --prefix nextcloud/projecthub ci --no-audit --no-fund
+
       - name: Node tests (discovered by tools/run-tests.mjs)
         run: npm test
 
@@ -33,10 +36,4 @@ jobs:
 
       - name: ProjectHub vitest
         working-directory: nextcloud/projecthub
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install --no-audit --no-fund
-          fi
-          npx vitest run
+        run: npx vitest run
