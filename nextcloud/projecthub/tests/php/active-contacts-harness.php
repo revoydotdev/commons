@@ -10,7 +10,7 @@ require __DIR__ . '/../../lib/Service/ActiveContactsPolicy.php';
 use OCA\ProjectHub\Service\ActiveContactsPolicy as P;
 
 $members = [
-    ['uid' => 'zizi', 'displayName' => 'Zizi Ex', 'email' => 'zizi@example.org'],
+    ['uid' => 'alex', 'displayName' => 'Alex Ex', 'email' => 'alex@example.org'],
     ['uid' => 'ana.b', 'displayName' => 'Ana, B; C\\D', 'email' => 'not-an-email'],
     ['uid' => 'nomail', 'displayName' => '', 'email' => null],
 ];
@@ -18,7 +18,7 @@ $cards = P::desiredCards($members);
 
 $existingSame = $cards;
 $existingDrift = $cards;
-$existingDrift['ph-zizi.vcf'] = 'OLD';
+$existingDrift['ph-alex.vcf'] = 'OLD';
 unset($existingDrift['ph-nomail.vcf']);
 $existingDrift['ph-former.vcf'] = 'x';
 
@@ -33,10 +33,10 @@ echo json_encode([
     'slug' => [P::slugFor('proj-podcast-working-group'), P::slugFor('legacy-superadmin'), P::slugFor('chair-foo'), P::slugFor('proj-Foo')],
     'bookUri' => [P::bookUri('foo'), P::isOwnedBookUri('ph-active-foo'), P::isOwnedBookUri('ph-active-Foo'), P::isOwnedBookUri('ph-active-')],
     'display' => P::bookDisplayName('Podcast Working Group'),
-    'vcard' => P::vcard('zizi', 'Zizi Ex'),
+    'vcard' => P::vcard('alex', 'Alex Ex'),
     'vcardEscaped' => P::vcard('ana.b', 'Ana, B; C\\D'),
     'vcardNoName' => P::vcard('nomail', ''),
-    'uidFromCard' => [P::uidFromCardUid('ph-zizi'), P::uidFromCardUid('ph-ana.b'), P::uidFromCardUid('97835d41-3ebf'), P::uidFromCardUid(null), P::uidFromCardUid('ph-a b')],
+    'uidFromCard' => [P::uidFromCardUid('ph-alex'), P::uidFromCardUid('ph-ana.b'), P::uidFromCardUid('97835d41-3ebf'), P::uidFromCardUid(null), P::uidFromCardUid('ph-a b')],
     'cardUris' => array_keys($cards),
     'desiredNames' => array_keys($cards),
     'diffSame' => P::diffCards($cards, $existingSame),

@@ -7,7 +7,7 @@ index 7637b3b..ea29575 100644
  			// Plinth 0025: notice-based (Zoom-style); every participant is told when recording starts or
  			// stops (patch 0019 notice), so per-room pre-join consent is no longer required.
 -			|| $status !== Room::RECORDING_AUDIO) {
-+			// Plinth 0027: video recordings (the recorder runs on Whatbox)
++			// Plinth 0027: video recordings (the recorder runs on a separate host)
 +			|| $status !== Room::RECORDING_VIDEO) {
  			return new DataResponse(['error' => 'admin_only_or_recording_disabled'], Http::STATUS_FORBIDDEN);
  		}
@@ -21,7 +21,7 @@ index b040f4b..86d0012 100644
  		try {
  			$participant = $this->participantService->getParticipant($room, $owner);
 -			$this->recordingService->start($room, Room::RECORDING_AUDIO, $owner, $participant);
-+			// Plinth 0027: video recordings (the recorder runs on Whatbox)
++			// Plinth 0027: video recordings (the recorder runs on a separate host)
 +			$this->recordingService->start($room, Room::RECORDING_VIDEO, $owner, $participant);
  		} catch (\Throwable $e) {
  			$this->logger->error('Could not automatically start the configured Talk recording', [
