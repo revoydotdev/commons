@@ -26,3 +26,6 @@ export { createJobQueue } from './jobs.mjs';
 export { createCommandBus } from './commands.mjs';
 export { createInMemoryIdentityAdapter } from './identity.mjs';
 export { createLldapAutheliaAdapter } from './lldap-adapter.mjs';
+
+export { validatePluginManifest, PROVIDER_KINDS, RUNS_ON } from './manifest.mjs';
+export { createCapabilityRegistry } from './registry.mjs';

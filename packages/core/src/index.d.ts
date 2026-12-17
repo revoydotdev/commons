@@ -5,7 +5,17 @@
 
 import type { HealthReport, HealthStatus } from '@plinth/contracts';
 
-export type { Plugin } from './plugin.js';
+import type { Plugin, ProviderKind, Sovereignty } from './plugin.js';
+
+export type {
+  Plugin,
+  ProviderKind,
+  RunsOn,
+  ProvidedInterface,
+  ExternalService,
+  UpstreamProject,
+  Sovereignty,
+} from './plugin.js';
 
 export interface PolicyConfig {
   readonly roleGroups: {
@@ -97,3 +107,48 @@ export function aggregateHealth(
     | Record<string, HealthProbeInput>
     | null,
 ): AggregatedHealth;
+
+export const PROVIDER_KINDS: readonly ProviderKind[];
+export const RUNS_ON: readonly ('self-hosted' | 'member-hardware' | 'third-party' | 'mixed')[];
+
+export interface ManifestValidation {
+  readonly ok: boolean;
+  readonly contractVersion: 1 | 2 | null;
+  /** Actionable, secret-free messages. */
+  readonly errors: readonly string[];
+  readonly warnings: readonly string[];
+}
+export function validatePluginManifest(plugin: unknown): ManifestValidation;
+
+export interface CapabilityRegistryOptions {
+  readonly plugins?: readonly Plugin[];
+  /** Interface id -> provider plugin id. Every key is treated as required. */
+  readonly capabilityProviders?: Readonly<Record<string, string>>;
+  /** Further interface ids that must have a provider. */
+  readonly required?: readonly string[];
+}
+
+/** Plain data, safe to JSON.stringify. */
+export interface CapabilityDescription {
+  readonly interfaces: readonly {
+    readonly interface: string;
+    readonly required: boolean;
+    /** null when no provider is configured. */
+    readonly provider: {
+      readonly pluginId: string;
+      readonly kind: ProviderKind;
+      readonly sovereignty: Sovereignty;
+    } | null;
+    /** Ids of every loaded plugin that provides this interface. */
+    readonly candidates: readonly string[];
+  }[];
+}
+
+export interface CapabilityRegistry {
+  /** Provider plugin for an interface, or null when none is configured. */
+  resolve(interfaceId: string): Plugin | null;
+  /** One probe per interface; an interface with no provider is `unknown`. */
+  health(context?: unknown): Promise<HealthReport>;
+  describe(): CapabilityDescription;
+}
+export function createCapabilityRegistry(options?: CapabilityRegistryOptions): CapabilityRegistry;
