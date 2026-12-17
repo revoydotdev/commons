@@ -159,7 +159,7 @@
     // Module-level state for the active widget
     var widget = null;            // root container element
     var rootName = null;          // groupfolder display name (also breadcrumb root)
-    var subPath = [];             // segments below the root, e.g. ['Recordings', 'Robert Cassanello']
+    var subPath = [];             // segments below the root, e.g. ['Recordings', 'Example Speaker']
 
     function joinPath(parts) { return parts.join('/'); }
 
