@@ -320,3 +320,23 @@ test('webmail repository covers inbox messages and relay threads', async () => {
   assert.match(calls[3].sql, /JOIN email_inbox/);
   assert.deepEqual(calls[3].params, ['token-1']);
 });
+
+test('runAllMigrations adds the tables-native migration only when that plugin is enabled', async () => {
+  const { runAllMigrations } = await import('../src/db/migrate.mjs');
+  const run = async (enabledPlugins) => {
+    const executed = [];
+    const pool = {
+      async query(sql) {
+        executed.push(sql);
+        return { rows: [] };
+      },
+    };
+    const result = await runAllMigrations(pool, { enabledPlugins });
+    return { result, executed };
+  };
+  const without = await run([]);
+  assert.ok(!without.result.applied.includes('001_plinth_tables.sql'));
+  const withTables = await run(['tables-native']);
+  assert.ok(withTables.result.applied.includes('001_plinth_tables.sql'));
+  assert.ok(withTables.executed.some((sql) => /plinth_tables\.records/.test(sql)));
+});

@@ -22,6 +22,14 @@ import { createCmsModule } from '../../../modules/cms/server.mjs';
 import { createOpsModule } from '../../../modules/ops/server.mjs';
 import { createUsageLedger, buildSovereigntyReport } from '../../../packages/core/src/sovereignty.mjs';
 import { createSovereigntyRoutes } from './routes-sovereignty.mjs';
+import { createCapabilityRegistry } from '../../../packages/core/src/registry.mjs';
+import { createAiGovernance } from '../../../packages/core/src/ai-governance.mjs';
+import { validateCapabilityProviders } from '../../../packages/core/src/config.mjs';
+import { createComputePlugin } from '../../../plugins/compute/plugin.mjs';
+import { createTablesPlugin } from '../../../plugins/tables/plugin.mjs';
+import { createComputeRoutes } from './routes-compute.mjs';
+import { createGrantRoutes } from './routes-grants.mjs';
+import { matchToken } from './auth-tokens.mjs';
 
 import { createNocodbPlugin } from '../../../plugins/nocodb/plugin.mjs';
 import { createNextcloudPlugin } from '../../../plugins/nextcloud/plugin.mjs';
@@ -110,7 +118,7 @@ function buildPluginContext(config, pluginId, pluginConfig) {
   });
 }
 
-function selectEnabledPlugins(config, enabledPlugins, providedPlugins) {
+function selectEnabledPlugins(config, enabledPlugins, providedPlugins, factories = PLUGIN_FACTORIES) {
   const requested = Array.isArray(enabledPlugins) ? enabledPlugins : [];
   const enabledIds = [];
   const seen = new Set();
@@ -118,7 +126,7 @@ function selectEnabledPlugins(config, enabledPlugins, providedPlugins) {
     if (typeof raw !== 'string') continue;
     const id = raw.trim();
     if (!id || seen.has(id)) continue;
-    if (!Object.prototype.hasOwnProperty.call(PLUGIN_FACTORIES, id)) continue;
+    if (!Object.prototype.hasOwnProperty.call(factories, id)) continue;
     seen.add(id);
     enabledIds.push(id);
   }
@@ -141,7 +149,7 @@ function selectEnabledPlugins(config, enabledPlugins, providedPlugins) {
   const pluginMap = new Map();
   for (const id of enabledIds) {
     const pconfig = pluginConfigFor(config, id);
-    const plugin = provided.get(id) ?? PLUGIN_FACTORIES[id](pconfig);
+    const plugin = provided.get(id) ?? factories[id](pconfig);
     pluginConfigs.set(id, pconfig);
     pluginList.push(plugin);
     pluginMap.set(id, plugin);
@@ -307,8 +315,42 @@ export function createPlinthApp({
   usageLedger: injectedLedger,
   manifests: injectedManifests,
   sovereignty: sovereigntyOptions = {},
+  query,
+  secrets = {},
+  aiGovernance: injectedGovernance,
 } = {}) {
   const resolvedConfig = normalizeConfig(config);
+  const providersCheck = validateCapabilityProviders(resolvedConfig.capabilityProviders);
+  if (!providersCheck.ok) {
+    throw new Error(`invalid capabilityProviders: ${providersCheck.errors.join('; ')}`);
+  }
+  const usageLedger = injectedLedger ?? createUsageLedger();
+  const aiGovernance = injectedGovernance ?? createAiGovernance({ policy: resolvedConfig.policy });
+  const nodeTokens = { ...(secrets.nodeTokens ?? {}) };
+  let computePlugin = null;
+
+  // Plugins that need app-owned dependencies (ledger, grants, database).
+  const factories = {
+    ...PLUGIN_FACTORIES,
+    compute(pconfig) {
+      const known = ['requiredCapabilities', 'leaseSec', 'jobTimeoutMs', 'maxAttempts', 'ownerPreference'];
+      const settings = Object.fromEntries(known.filter((k) => pconfig?.[k] !== undefined).map((k) => [k, pconfig[k]]));
+      computePlugin = createComputePlugin({
+        ...settings,
+        usageSink: usageLedger,
+        grants: { check: ({ groupId, capability }) => aiGovernance.getGrant(groupId, capability) },
+        authenticateNode: (credential, registration) =>
+          matchToken({ [registration?.nodeId]: nodeTokens[registration?.nodeId] }, credential) !== null,
+      });
+      return computePlugin;
+    },
+    'tables-native'() {
+      if (typeof query !== 'function') {
+        throw new Error('the tables-native plugin needs a database: pass options.query (set DATABASE_URL)');
+      }
+      return createTablesPlugin({ query });
+    },
+  };
   const identityAdapter = identity ?? createInMemoryIdentityAdapter();
   const jobs = injectedJobs ?? createJobQueue();
   const commands = injectedCommands ?? createCommandBus();
@@ -317,7 +359,14 @@ export function createPlinthApp({
     resolvedConfig,
     enabledPlugins,
     plugins,
+    factories,
   );
+  if (!computePlugin) computePlugin = pluginMap.get('compute') ?? null;
+
+  const registry = createCapabilityRegistry({
+    plugins: pluginList,
+    capabilityProviders: resolvedConfig.capabilityProviders ?? {},
+  });
 
   const membership = createMembershipModule({
     identity: identityAdapter,
@@ -329,18 +378,41 @@ export function createPlinthApp({
     identity: identityAdapter,
   });
   const cms = createCmsModule({ commands });
-  const usageLedger = injectedLedger ?? createUsageLedger();
+  function registryManifests() {
+    // One manifest per enabled plugin, listing only the interfaces the registry selected it for.
+    // A plugin selected for nothing still appears (it is running), with its declared provides.
+    const selected = new Map();
+    for (const entry of registry.describe().interfaces) {
+      if (!entry.provider) continue;
+      const list = selected.get(entry.provider.pluginId) ?? [];
+      list.push({ interface: entry.interface, kind: entry.provider.kind });
+      selected.set(entry.provider.pluginId, list);
+    }
+    return pluginList.map((p) => ({
+      id: p.id,
+      contractVersion: p.contractVersion,
+      provides: selected.get(p.id) ?? p.provides,
+      sovereignty: p.sovereignty,
+    }));
+  }
   function sovereigntyReport() {
-    const manifests = injectedManifests
-      ?? pluginList.map((p) => ({
-        id: p.id,
-        contractVersion: p.contractVersion,
-        provides: p.provides,
-        sovereignty: p.sovereignty,
-      }));
+    const manifests = injectedManifests ?? registryManifests();
     return buildSovereigntyReport({ manifests, usage: usageLedger, ...sovereigntyOptions });
   }
   const sovereigntyRoutes = createSovereigntyRoutes({ getReport: sovereigntyReport });
+  const computeRoutes = computePlugin
+    ? createComputeRoutes({
+        plugin: computePlugin,
+        nodeTokens,
+        serviceToken: secrets.computeServiceToken ?? null,
+        readBody: readJsonBody,
+      })
+    : null;
+  const grantRoutes = createGrantRoutes({
+    governance: aiGovernance,
+    adminToken: secrets.adminToken ?? null,
+    readBody: readJsonBody,
+  });
   const ops = createOpsModule({
     jobs,
     commands,
@@ -387,6 +459,14 @@ export function createPlinthApp({
 
     if (probes.length === 0) {
       probes.push({ name: 'ops', status: 'unknown' });
+    }
+
+    // ADR-002: a required interface with no provider, or a degraded provider, shows up here.
+    try {
+      const report = await registry.health();
+      probes.push(...normalizeReportToProbes(report, 'registry'));
+    } catch {
+      probes.push({ name: 'registry', status: 'down' });
     }
 
     const aggregate = aggregateHealth(probes);
@@ -475,6 +555,8 @@ export function createPlinthApp({
     }
 
     if (await sovereigntyRoutes(req, res, pathname)) return;
+    if (computeRoutes && (await computeRoutes(req, res, pathname))) return;
+    if (await grantRoutes(req, res, pathname, url)) return;
 
     if (pathname === '/api/metrics') {
       if (method !== 'GET') return methodNotAllowed(res, ['GET']);
@@ -650,6 +732,8 @@ export function createPlinthApp({
     cms,
     ops,
     usageLedger,
+    aiGovernance,
+    registry,
     modules: { membership, directory, cms, ops },
     policy: resolvedConfig.policy,
   };

@@ -42,7 +42,16 @@ PLINTH_ENABLED_PLUGINS=nocodb,nextcloud,mail
 HOST=127.0.0.1
 PORT=5000
 PLINTH_WORKER_ID=plinth-1
+# Optional, for the tables-native and compute plugins (see docs/ARCHITECTURE.md):
+# DATABASE_URL=postgres://plinth@127.0.0.1:5432/plinth
+# PLINTH_ADMIN_TOKEN_FILE=/etc/plinth/admin.token
+# PLINTH_COMPUTE_SERVICE_TOKEN_FILE=/etc/plinth/compute-service.token
+# PLINTH_COMPUTE_NODE_TOKENS_FILE=/etc/plinth/compute-node-tokens.json
 ```
+
+To choose providers, add `"capabilityProviders": { "tables/v1": "tables-native" }` to
+`org.config.json` and list the plugin ids in `PLINTH_ENABLED_PLUGINS`. The API runs the
+baseline migrations and those of enabled plugins at start when `DATABASE_URL` is set.
 
 The API reads `HOST`/`PORT` (defaults `127.0.0.1:5000`), `PLINTH_CONFIG_PATH`
 (or inline `PLINTH_CONFIG` JSON), and `PLINTH_ENABLED_PLUGINS`. Add
