@@ -13,3 +13,4 @@ nextcloud/talk-patches/dist/
 .staging-input/
 __pycache__/
 *.pyc
+__pycache__/
