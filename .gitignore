@@ -11,3 +11,5 @@ nextcloud/projecthub/js/chunks/
 nextcloud/projecthub/css/chunks/
 nextcloud/talk-patches/dist/
 .staging-input/
+__pycache__/
+*.pyc
