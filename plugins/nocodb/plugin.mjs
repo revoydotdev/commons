@@ -868,12 +868,31 @@ function invokeConfigProbe(cfg, ctx) {
   return null;
 }
 
+const PROVIDES = Object.freeze([
+  Object.freeze({ interface: 'tables/v1', kind: 'upstream-adapter' }),
+]);
+
+const SOVEREIGNTY = Object.freeze({
+  runsOn: 'self-hosted',
+  upstream: Object.freeze({
+    name: 'NocoDB',
+    license: 'AGPL-3.0',
+    project: 'https://github.com/nocodb/nocodb',
+  }),
+  dataLocation: 'NocoDB database on the deployment (its own Postgres)',
+  externalServices: Object.freeze([]),
+  exitPath:
+    'Export each base from NocoDB (CSV or the NocoDB API) or dump its Postgres database; switch capabilityProviders["tables/v1"] to another provider.',
+});
+
 export function createNocodbPlugin(config = {}) {
   const baseConfig = isPlainObject(config) ? config : {};
 
   const plugin = {
     id: PLUGIN_ID,
-    contractVersion: 1,
+    contractVersion: 2,
+    provides: PROVIDES,
+    sovereignty: SOVEREIGNTY,
     capabilities: CAPABILITIES,
     versionPins: VERSION_PINS,
 

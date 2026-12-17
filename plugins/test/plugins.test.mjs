@@ -13,7 +13,7 @@ import { createMailPlugin } from '../mail/plugin.mjs';
 test('nocodb plugin exposes v1 contract and CE-only metadata', () => {
   const plugin = createNocodbPlugin();
   assert.equal(plugin.id, 'nocodb');
-  assert.equal(plugin.contractVersion, 1);
+  assert.equal(plugin.contractVersion, 2);
   assert.deepEqual(plugin.capabilities, ['cap-nocodb-read', 'cap-nocodb-edit']);
   assert.ok(Array.isArray(plugin.versionPins));
   assert.equal(plugin.versionPins[0].provider, 'nocodb');
@@ -169,7 +169,7 @@ test('nocodb health reports unknown when unconfigured and down on probe failure'
 test('nextcloud version pins and upgrade guard enforce NC 33-34 window', () => {
   const plugin = createNextcloudPlugin();
   assert.equal(plugin.id, 'nextcloud');
-  assert.equal(plugin.contractVersion, 1);
+  assert.equal(plugin.contractVersion, 2);
   assert.deepEqual(plugin.capabilities, ['cap-nextcloud']);
   assert.deepEqual(plugin.versionPins, [
     {
@@ -283,7 +283,7 @@ test('mail plugin exposes v1 contract and reply-address round-trip', () => {
     transport: 'preview',
   });
   assert.equal(plugin.id, 'mail');
-  assert.equal(plugin.contractVersion, 1);
+  assert.equal(plugin.contractVersion, 2);
   assert.deepEqual(plugin.capabilities, ['cap-mail-admin']);
 
   const token = 'tok_ABC-123';
@@ -352,4 +352,28 @@ test('mail reconcile detects missing mailboxes and emits non-destructive repair 
   assert.equal(repair.effects[0].type, 'mail.mailbox.provision');
   assert.equal(repair.effects[0].payload.email, 'bob@example.org');
   assert.equal(repair.effects[0].payload.destructive, false);
+});
+
+test('every plugin entry point validates as a v2 manifest', async () => {
+  const { validatePluginManifest } = await import('../../packages/core/src/index.mjs');
+  const { createForumPlugin } = await import('../forum/plugin.mjs');
+  for (const plugin of [
+    createNocodbPlugin(),
+    createNextcloudPlugin(),
+    createMailPlugin(),
+    createForumPlugin(),
+  ]) {
+    const result = validatePluginManifest(plugin);
+    assert.deepEqual(result.errors, [], plugin.id);
+    assert.equal(result.contractVersion, 2, plugin.id);
+    assert.deepEqual(result.warnings, [], plugin.id);
+  }
+});
+
+test('mail plugin declares its hosted relay as optional and off by default', () => {
+  const svc = createMailPlugin().sovereignty.externalServices.find((s) => s.name === 'Mailgun');
+  assert.ok(svc);
+  assert.equal(svc.optional, true);
+  assert.equal(svc.defaultEnabled, false);
+  assert.ok(svc.exitPath.length > 0);
 });

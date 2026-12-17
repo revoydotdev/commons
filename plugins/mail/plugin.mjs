@@ -332,12 +332,41 @@ function tcpProbe(host, port, timeoutMs) {
   });
 }
 
+const PROVIDES = Object.freeze([
+  Object.freeze({ interface: 'mail/v1', kind: 'upstream-adapter' }),
+]);
+
+const SOVEREIGNTY = Object.freeze({
+  runsOn: 'mixed',
+  upstream: Object.freeze({
+    name: 'Stalwart Mail Server',
+    license: 'AGPL-3.0',
+    project: 'https://github.com/stalwartlabs/stalwart',
+  }),
+  dataLocation: 'Mailboxes in the self-hosted mail server; reply-relay tokens in the portal database',
+  externalServices: Object.freeze([
+    Object.freeze({
+      name: 'Mailgun',
+      purpose: 'Outbound relay and inbound routing when the mailgun transport is configured',
+      dataShared: Object.freeze(['message content', 'recipient addresses']),
+      optional: true,
+      defaultEnabled: false,
+      exitPath:
+        'Switch the transport to smtp with a self-hosted or other relay and repoint MX records; mail already delivered stays in local mailboxes.',
+    }),
+  ]),
+  exitPath:
+    'Mailboxes are standard IMAP; export with an IMAP sync tool or copy the mail store. Reply tokens are rows in the portal database.',
+});
+
 export function createMailPlugin(config = {}) {
   const baseConfig = isPlainObject(config) ? config : {};
 
   const plugin = {
     id: PLUGIN_ID,
-    contractVersion: 1,
+    contractVersion: 2,
+    provides: PROVIDES,
+    sovereignty: SOVEREIGNTY,
     capabilities: CAPABILITIES,
 
     buildReplyAddress(token) {

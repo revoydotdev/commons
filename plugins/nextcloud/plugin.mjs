@@ -607,13 +607,33 @@ function invokeProbe(cfg, ctx) {
   return null;
 }
 
+const PROVIDES = Object.freeze([
+  Object.freeze({ interface: 'files/v1', kind: 'upstream-adapter' }),
+  Object.freeze({ interface: 'projects/v1', kind: 'upstream-adapter' }),
+]);
+
+const SOVEREIGNTY = Object.freeze({
+  runsOn: 'self-hosted',
+  upstream: Object.freeze({
+    name: 'Nextcloud',
+    license: 'AGPL-3.0-or-later',
+    project: 'https://github.com/nextcloud/server',
+  }),
+  dataLocation: 'Nextcloud data directory and database on the deployment',
+  externalServices: Object.freeze([]),
+  exitPath:
+    'Copy the Nextcloud data directory (files are plain files) and dump its database; group folders, collectives and calendars export through standard WebDAV, Markdown and iCalendar.',
+});
+
 export function createNextcloudPlugin(config = {}) {
   const baseConfig = isPlainObject(config) ? config : {};
   const versionPin = VERSION_PINS[0];
 
   const plugin = {
     id: PLUGIN_ID,
-    contractVersion: 1,
+    contractVersion: 2,
+    provides: PROVIDES,
+    sovereignty: SOVEREIGNTY,
     capabilities: CAPABILITIES,
     versionPins: VERSION_PINS,
 

@@ -219,12 +219,31 @@ function extractObserved(cfg, context) {
   return null;
 }
 
+const PROVIDES = Object.freeze([
+  Object.freeze({ interface: 'forum/v1', kind: 'upstream-adapter' }),
+]);
+
+const SOVEREIGNTY = Object.freeze({
+  runsOn: 'self-hosted',
+  upstream: Object.freeze({
+    name: 'Lemmy',
+    license: 'AGPL-3.0',
+    project: 'https://github.com/LemmyNet/lemmy',
+  }),
+  dataLocation: 'Lemmy Postgres database and pict-rs image volume on the deployment',
+  externalServices: Object.freeze([]),
+  exitPath:
+    'Dump the Lemmy Postgres database and copy the pict-rs volume; the forum runs as a private (members-only) instance.',
+});
+
 export function createForumPlugin(config = {}) {
   const injected = isPlainObject(config) ? config : {};
 
   return {
     id: PLUGIN_ID,
-    contractVersion: 1,
+    contractVersion: 2,
+    provides: PROVIDES,
+    sovereignty: SOVEREIGNTY,
     capabilities: CAPABILITIES,
     versionPins: VERSION_PINS,
     infra: {
