@@ -29,7 +29,9 @@ export function checkSchemaModule(mod, { grants, types, prefix }) {
   }
   const rootKeys = [...roots.Query.map((f) => `Query.${f}`), ...roots.Mutation.map((f) => `Mutation.${f}`)];
   assert.ok(rootKeys.length > 0);
-  assert.deepEqual([...rootKeys].sort(), Object.keys(mod.access).sort(), 'access map covers exactly the root fields');
+  // The gateway also requires a Node.<Type> rule for every node type (node(id) lookups are denied otherwise).
+  const nodeKeys = Object.keys(mod.nodes ?? {}).map((t) => `Node.${t}`);
+  assert.deepEqual([...rootKeys, ...nodeKeys].sort(), Object.keys(mod.access).sort(), 'access map covers exactly the root fields and node types');
   for (const [k, g] of Object.entries(mod.access)) assert.ok(grants.includes(g), `${k} uses declared grant ${g}`);
   for (const [name, n] of Object.entries(mod.nodes ?? {})) {
     assert.match(sdl, new RegExp(`type ${name} implements Node`), `${name} implements Node`);

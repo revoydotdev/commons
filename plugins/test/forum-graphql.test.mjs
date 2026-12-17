@@ -18,11 +18,12 @@ test('SDL: every declared type is Forum-prefixed and root fields are forum-prefi
   }
 });
 
-test('access: every root field in the SDL has a grant, and nothing else is listed', () => {
+test('access: every root field and node type has a grant, and nothing else is listed', () => {
   const fields = [];
   for (const block of schemaModule.typeDefs.matchAll(/extend type (Query|Mutation) \{([^}]*)\}/g)) {
     for (const f of block[2].matchAll(/^\s*(\w+)/gm)) fields.push(`${block[1]}.${f[1]}`);
   }
+  for (const type of Object.keys(schemaModule.nodes ?? {})) fields.push(`Node.${type}`);
   assert.deepEqual(Object.keys(schemaModule.access).sort(), fields.sort());
   for (const grant of Object.values(schemaModule.access)) assert.match(grant, /^cap-/);
   assert.equal(schemaModule.access['Mutation.forumRemovePost'], 'cap-lemmy-moderate');

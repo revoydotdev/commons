@@ -152,7 +152,8 @@ test('graphql module: SDL names, access map and node loader', async () => {
     const root = /^learning(Enrol|Unenrol|ExportCourse|SetGuestPreview)$/.test(name) ? 'Mutation' : 'Query';
     assert.ok(schemaModule.access[`${root}.${name}`], `${root}.${name} has no grant`);
   }
-  assert.deepEqual(Object.keys(schemaModule.access).length, 9);
+  assert.equal(schemaModule.access['Node.LearningCourse'], 'cap-learning-read');
+  assert.deepEqual(Object.keys(schemaModule.access).length, 10); // 9 root fields + Node.LearningCourse
   assert.equal(schemaModule.nodes.LearningCourse.prefix, 'learning.course');
 });
 
