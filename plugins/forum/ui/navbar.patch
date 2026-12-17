@@ -1,0 +1,235 @@
+diff --git a/src/shared/components/app/navbar.tsx b/src/shared/components/app/navbar.tsx
+index e4ed13d..48c1565 100644
+--- a/src/shared/components/app/navbar.tsx
++++ b/src/shared/components/app/navbar.tsx
+@@ -1,11 +1,16 @@
+ import { showAvatars } from "@utils/app";
+ import { isBrowser } from "@utils/browser";
+ import { numToSI } from "@utils/helpers";
+-import { amAdmin, canCreateCommunity } from "@utils/roles";
++import { amAdmin } from "@utils/roles";
+ import { Component, createRef, linkEvent } from "inferno";
+ import { NavLink } from "inferno-router";
+ import { GetSiteResponse } from "lemmy-js-client";
+ import { donateLemmyUrl } from "../../config";
++
++// Plinth: forum proposals can be handled outside Lemmy (for example by a member portal) rather than by its own
++// create-community form, so these point at the portal (a different host).
++const proposeForumUrl =
++  "__FORUM_PROPOSE_URL__";
+ import {
+   I18NextService,
+   UserService,
+@@ -102,18 +107,61 @@ export class Navbar extends Component<NavbarProps, NavbarState> {
+           className="navbar navbar-expand-md navbar-light p-0 px-3 container-lg"
+           id="navbar"
+         >
+-          <NavLink
++          {/* Plinth: the forum title is a plain heading, not a link. The home
++              link is "View All Posts in Subscribed Forums", first in the list. */}
++          <span
+             id="navTitle"
+-            to="/"
+-            title={siteView?.site.description ?? siteView?.site.name}
+-            className="d-flex align-items-center navbar-brand me-md-3"
+-            onMouseUp={linkEvent(this, handleCollapseClick)}
++            className="d-flex align-items-center navbar-brand me-md-3 pf-forum-title"
+           >
+             {siteView?.site.icon && showAvatars() && (
+               <PictrsImage src={siteView.site.icon} icon />
+             )}
+-            {siteView?.site.name}
+-          </NavLink>
++            {I18NextService.i18n.t("forum_site_title")}
++          </span>
++          {/* Plinth: intro under the title, then the construction notice. */}
++          <div className="pf-intro">
++            <div className="pf-intro-question">
++              {I18NextService.i18n.t("forum_intro_question")}
++            </div>
++            <div>{I18NextService.i18n.t("forum_intro_join")}</div>
++            <div>
++              <a href={proposeForumUrl}>
++                {I18NextService.i18n.t("forum_intro_propose")}
++              </a>
++            </div>
++          </div>
++          <div className="pf-notice">
++            <div>{I18NextService.i18n.t("construction_notice")}</div>
++            <div>
++              {I18NextService.i18n.t("contact_support_at")}{" "}
++              <a href="mailto:__FORUM_SUPPORT_EMAIL__">
++                __FORUM_SUPPORT_EMAIL__
++              </a>{" "}
++              {I18NextService.i18n.t("contact_support_feedback")}
++            </div>
++          </div>
++          {!person && (
++            <ul className="navbar-nav pf-auth d-none d-md-flex flex-row">
++              <li className="nav-item">
++                <NavLink
++                  to="/login"
++                  className="nav-link"
++                  title={I18NextService.i18n.t("login")}
++                >
++                  {I18NextService.i18n.t("login")}
++                </NavLink>
++              </li>
++              <li className="nav-item">
++                <NavLink
++                  to="/signup"
++                  className="nav-link"
++                  title={I18NextService.i18n.t("sign_up")}
++                >
++                  {I18NextService.i18n.t("sign_up")}
++                </NavLink>
++              </li>
++            </ul>
++          )}
+           {person && (
+             <ul className="navbar-nav d-flex flex-row ms-auto d-md-none">
+               <li id="navMessages" className="nav-item nav-item-icon">
+@@ -199,59 +247,61 @@ export class Navbar extends Component<NavbarProps, NavbarState> {
+             id="navbarDropdown"
+             ref={this.mobileMenuRef}
+           >
+-            <ul id="navbarLinks" className="me-auto navbar-nav">
+-              <li className="nav-item">
+-                <NavLink
+-                  to="/communities"
+-                  className="nav-link"
+-                  title={I18NextService.i18n.t("communities")}
+-                  onMouseUp={linkEvent(this, handleCollapseClick)}
+-                >
+-                  {I18NextService.i18n.t("communities")}
+-                </NavLink>
+-              </li>
+-              <li className="nav-item">
+-                {/* TODO make sure this works: https://github.com/infernojs/inferno/issues/1608 */}
+-                <NavLink
+-                  to={{
+-                    pathname: "/create_post",
+-                    search: "",
+-                    hash: "",
+-                    key: "",
+-                    state: { prevPath: this.currentLocation },
+-                  }}
+-                  className="nav-link"
+-                  title={I18NextService.i18n.t("create_post")}
+-                  onMouseUp={linkEvent(this, handleCollapseClick)}
+-                >
+-                  {I18NextService.i18n.t("create_post")}
+-                </NavLink>
+-              </li>
+-              {this.props.siteRes && canCreateCommunity(this.props.siteRes) && (
+-                <li className="nav-item">
+-                  <NavLink
+-                    to="/create_community"
+-                    className="nav-link"
+-                    title={I18NextService.i18n.t("create_community")}
+-                    onMouseUp={linkEvent(this, handleCollapseClick)}
+-                  >
+-                    {I18NextService.i18n.t("create_community")}
+-                  </NavLink>
+-                </li>
+-              )}
+-              <li className="nav-item">
+-                <a
+-                  className="nav-link d-inline-flex align-items-center d-md-inline-block"
+-                  title={I18NextService.i18n.t("support_lemmy")}
+-                  href={donateLemmyUrl}
+-                >
+-                  <Icon icon="heart" classes="small" />
+-                  <span className="d-inline ms-1 d-md-none ms-md-0">
+-                    {I18NextService.i18n.t("support_lemmy")}
+-                  </span>
+-                </a>
+-              </li>
+-            </ul>
++            {/* Plinth: the page links are a joined button group, like the home
++                filter row below. */}
++            <div id="navbarLinks" className="me-auto btn-group" role="group">
++              <NavLink
++                to="/communities"
++                className="btn btn-outline-secondary pf-nav-two-line"
++                title={I18NextService.i18n.t("view_forums_to_subscribe_to")}
++                onMouseUp={linkEvent(this, handleCollapseClick)}
++              >
++                <span className="pf-nav-line1">
++                  {I18NextService.i18n.t("nav_view")}
++                </span>
++                <span className="pf-nav-line2">
++                  {I18NextService.i18n.t("nav_forums_to_subscribe_to")}
++                </span>
++              </NavLink>
++              <NavLink
++                to="/"
++                exact
++                className="btn btn-outline-secondary pf-nav-two-line"
++                title={I18NextService.i18n.t(
++                  "view_all_posts_in_subscribed_forums",
++                )}
++                onMouseUp={linkEvent(this, handleCollapseClick)}
++              >
++                <span className="pf-nav-line1">
++                  {I18NextService.i18n.t("nav_view")}
++                </span>
++                <span className="pf-nav-line2">
++                  {I18NextService.i18n.t("nav_all_posts_in_subscribed_forums")}
++                </span>
++              </NavLink>
++              <a
++                className="btn btn-outline-secondary pf-nav-two-line"
++                href={proposeForumUrl}
++                title={I18NextService.i18n.t("request_to_create_new_forum")}
++              >
++                <span className="pf-nav-line1">
++                  {I18NextService.i18n.t("nav_request")}
++                </span>
++                <span className="pf-nav-line2">
++                  {I18NextService.i18n.t("nav_to_create_new_forum")}
++                </span>
++              </a>
++              <a
++                className="btn btn-outline-secondary d-inline-flex align-items-center"
++                title={I18NextService.i18n.t("support_lemmy")}
++                href={donateLemmyUrl}
++              >
++                <Icon icon="heart" classes="small" />
++                <span className="d-inline ms-1 d-md-none ms-md-0">
++                  {I18NextService.i18n.t("support_lemmy")}
++                </span>
++              </a>
++            </div>
+             <ul id="navbarIcons" className="navbar-nav">
+               <li id="navSearch" className="nav-item">
+                 <NavLink
+@@ -428,7 +478,7 @@ export class Navbar extends Component<NavbarProps, NavbarState> {
+                 </>
+               ) : (
+                 <>
+-                  <li className="nav-item">
++                  <li className="nav-item pf-auth-item">
+                     <NavLink
+                       to="/login"
+                       className="nav-link"
+@@ -438,7 +488,7 @@ export class Navbar extends Component<NavbarProps, NavbarState> {
+                       {I18NextService.i18n.t("login")}
+                     </NavLink>
+                   </li>
+-                  <li className="nav-item">
++                  <li className="nav-item pf-auth-item">
+                     <NavLink
+                       to="/signup"
+                       className="nav-link"
+@@ -463,10 +513,6 @@ export class Navbar extends Component<NavbarProps, NavbarState> {
+     }
+   }
+ 
+-  get currentLocation() {
+-    return this.context.router.history.location.pathname;
+-  }
+-
+   requestNotificationPermission() {
+     if (UserService.Instance.myUserInfo) {
+       document.addEventListener("lemmy-hydrated", function () {

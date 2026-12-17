@@ -1,0 +1,84 @@
+// Plinth forum theme variables.
+//
+// Brand values come from _brand.scss, which build.sh generates from the
+// THEME_* environment variables (accent, text, background, font, radius).
+// Defaults are neutral. This file is the only place the forum restates brand;
+// a deployment changes the environment, not this file.
+//
+// Built on Bootstrap 5 via lemmy-ui's shared base variables. See README.md in
+// this directory for the compile + deploy steps.
+
+@import "./variables";
+@import "./brand";
+
+// Light only. Without this, Bootstrap 5.3 emits a full [data-bs-theme=dark]
+// palette that lemmy-ui can switch on. Remove it if the rest of the deployment
+// has a dark mode the forum should match.
+$enable-dark-mode: false;
+
+// ---------------------------------------------------------------------------
+// Brand palette
+// ---------------------------------------------------------------------------
+
+// $brand-accent, $brand-text, $brand-bg, $brand-font and $brand-radius come
+// from _brand.scss.
+
+$gray-100: #f6f6f8;
+$gray-600: #6c757d;
+$gray-700: #495057;
+$gray-800: #343a40;
+$gray-900: #212529;
+$black: $brand-text;
+
+// Bootstrap semantic roles. The accent colour is used for links, buttons and focus, and
+// the text colour carries headings and body text, mirroring a typical site header and body.
+$primary: $brand-accent;
+$secondary: $gray-700;
+$info: $brand-accent;
+$success: #00a846;
+$warning: #f1641e;
+// Deliberately NOT derived from $primary. The stock litely theme defines
+// `$danger: darken($primary, 25%)`, which with a non-red primary would render
+// destructive actions (delete, ban, remove) as a dark shade of the accent — visually
+// indistinguishable from an ordinary accent control.
+$danger: #d8486a;
+
+$body-color: $brand-text;
+$body-bg: $brand-bg;
+$headings-color: $brand-text;
+$link-color: $brand-accent;
+$link-hover-color: darken($brand-accent, 12%);
+$border-color: rgba($brand-text, 0.18);
+$mark-bg: rgba($brand-accent, 0.14);
+
+// ---------------------------------------------------------------------------
+// Typography
+// ---------------------------------------------------------------------------
+
+// The stack is restated, not webfont-loaded, so the forum matches a site that
+// declares the same families and falls back the same way.
+$font-family-sans-serif: $brand-font;
+$font-weight-bold: 600;
+
+// ---------------------------------------------------------------------------
+// Surfaces
+// ---------------------------------------------------------------------------
+
+$card-color: $brand-text;
+$card-cap-color: $brand-text;
+$card-bg: $gray-100;
+
+$navbar-light-color: $gray-700;
+$navbar-light-hover-color: $brand-accent;
+$navbar-light-active-color: $brand-accent;
+$navbar-dark-toggler-border-color: rgba($black, 0.1);
+
+$form-feedback-valid-color: $success;
+$input-btn-focus-color: rgba($brand-accent, 0.4);
+
+$border-radius: $brand-radius;
+$border-radius-lg: 6px;
+$border-radius-sm: 3px;
+$rounded-pill: 4px;
+
+$hr-border-color: rgba($brand-text, 0.18);

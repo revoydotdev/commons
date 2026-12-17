@@ -1,0 +1,12 @@
+{
+  "_comment": "Copy to forum-ui.json (gitignored) and edit. Every key is optional except supportEmail.",
+  "noun": "Forum",
+  "nounPlural": "Forums",
+  "siteTitle": "Member Forums",
+  "introQuestion": "What’s on your mind?",
+  "notice": "Please let us know if anything is not working or could work better.",
+  "supportName": "the forum administrators",
+  "supportFeedback": "with any technical issues or feedback.",
+  "supportEmail": "forum-support@example.org",
+  "proposeUrl": "/create_community"
+}

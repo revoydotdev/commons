@@ -1,0 +1,29 @@
+# Lemmy 0.19.20 config for the DISPOSABLE local test stack. Not production.
+# Read by the lemmy container at /config/config.hjson (see docker-compose.yml).
+# Passwords here are fixed test values; they guard nothing.
+{
+  hostname: "localhost:18536"
+
+  # Bind all interfaces inside the compose bridge network. Only the nginx proxy
+  # publishes a port, and that is bound to 127.0.0.1 on the host.
+  bind: "0.0.0.0"
+  port: 8536
+
+  # Plain HTTP on the loopback test origin.
+  tls_enabled: false
+
+  pictrs: {
+    url: "http://pictrs:8080/"
+    image_mode: "None"
+  }
+
+  # The first-boot admin. Lemmy reads this block only on the very first boot
+  # against an empty database; the seed script then manages everything else
+  # through the API.
+  setup: {
+    admin_username: "pf_e2e_admin"
+    admin_password: "E2e-Admin-Pass-2026"
+    admin_email: "pf_e2e_admin@example.com"
+    site_name: "Plinth Test"
+  }
+}

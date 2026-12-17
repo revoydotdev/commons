@@ -1,0 +1,141 @@
+// Three-row forum header (pairs with ui/navbar.patch, which turns the site-name link into
+// a plain <span class="pf-forum-title">, adds a top-right auth copy for logged-out users,
+// and adds the construction notice).
+//
+// From md up:
+//   row 1: the forum title, centred on its own line;
+//   row 2: the construction notice, centred on its own line, pushing the menu down;
+//   row 3: the menu — page links (View Forums to Subscribe To, View All Posts in
+//          Subscribed Forums, Request to Create New Forum) flush left, account side flush right (Login / Sign
+//          Up when logged out; bell, gear and username when logged in).
+// Two flex-1 spacers flank nothing: the title is a full-width row, so it cannot drift
+// right when the right-hand side is empty, and the menu row uses space-between, so the
+// two sides can never overlap. The support (heart) and search icons are hidden from md
+// up. Below md there is no room for this layout beside the menu toggle, so the mobile
+// header stays as lemmy-ui lays it out.
+// The bar sits below the top of the viewport at every width, mobile included.
+// !important is required: the <nav> carries Bootstrap's p-0 utility, which sets
+// padding:0 !important and would otherwise win on specificity.
+#navbar {
+  padding-top: 2rem !important;
+}
+@include media-breakpoint-up(md) {
+  #navbar {
+    flex-wrap: wrap;
+    align-items: center;
+    padding-bottom: 0.5rem;
+  }
+  #navbar .pf-forum-title {
+    flex: 0 0 100%;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+    white-space: nowrap;
+    font-size: clamp(1.25rem, 2.4vw, 1.9rem);
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  // The intro is its own centred block between the title and the notice, so the
+  // menu is pushed further down. First line carries the emphasis.
+  #navbar .pf-intro {
+    flex: 0 0 100%;
+    text-align: center;
+    margin: 0;
+    padding: 0.5rem 1rem 0.25rem;
+    font-size: 0.95rem;
+    line-height: 1.6;
+  }
+  #navbar .pf-intro-question {
+    font-weight: 600;
+    font-size: 1.05rem;
+  }
+  // The notice is its own centred row: it flexes to full width, so the title stays
+  // centred above it and the menu is pushed below it. No max-width here — the navbar
+  // is already container-lg, and capping the notice narrower would unbalance the rows.
+  #navbar .pf-notice {
+    flex: 0 0 100%;
+    text-align: center;
+    margin: 0;
+    padding: 0.25rem 1rem 0.5rem;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--bs-secondary-color, #6c757d);
+  }
+  #navbar .pf-notice a {
+    white-space: nowrap;
+  }
+  // The two menu buttons that use a two-line label ("View" over the rest of the
+  // phrase): each line is its own block and centred, so the break always falls after
+  // "View" and line 2 stays on one line (nowrap is inherited from the rule below).
+  // Every other button in the group is centred vertically so the row stays even when
+  // one button is two lines tall. The heart button keeps its own inline-flex row
+  // (its icon and label sit side by side); column flex here would stack them, so
+  // it is excluded.
+  #navbarLinks .btn.pf-nav-two-line {
+    text-align: center;
+  }
+  #navbarLinks .pf-nav-two-line .pf-nav-line1,
+  #navbarLinks .pf-nav-two-line .pf-nav-line2 {
+    display: block;
+  }
+  #navbarLinks .btn:not(.d-inline-flex) {
+    display: inline-flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+  }
+  #navbarDropdown {
+    // Ordered before the logged-out auth copy: with margin-left:auto on a
+    // preceding sibling the dropdown would collapse to zero width, because auto
+    // margins absorb free space before flex-grow sees any. This way the menu
+    // fills the line and the auth copy sits at its right; with no auth copy
+    // (logged in) the menu fills the line alone.
+    order: 2;
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: space-between;
+    margin: 0;
+    padding: 0;
+  }
+  // Logged-out right side: the auth copy is a sibling of the dropdown, so pull it
+  // into row 3 at the right. (Logged in, this element is not rendered; #navbarIcons
+  // below is the right side instead.)
+  #navbar .pf-auth {
+    order: 3;
+    flex: 0 0 auto;
+    margin: 0 0 0 auto;
+  }
+  // The dropdown's two lists share row 3: links left, icons right.
+  #navbarLinks {
+    margin-right: auto !important;
+  }
+  #navbarIcons {
+    margin-left: auto !important;
+  }
+  #navbar .pf-auth .nav-link,
+  #navbarDropdown .nav-link,
+  #navbarLinks .btn {
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+  // Only the current page's button fills in, dark grey. Bootstrap's own active
+  // style is grey too, but stating it here keeps the design decision in one place
+  // and guarantees it survives any theme variable drift.
+  #navbarLinks .btn.active {
+    background-color: #495057;
+    border-color: #495057;
+    color: #fff;
+  }
+  // The joined button group must not force horizontal overflow on narrow screens.
+  #navbarLinks {
+    flex-wrap: wrap;
+  }
+  // Logged-out duplicates in the menu row, plus heart + search from md up.
+  #navbarDropdown .pf-auth-item,
+  #navbarIcons #navSearch,
+  #navbarLinks a[href*="join-lemmy"] {
+    display: none !important;
+  }
+}
+// Not a link any more: no pointer, no hover colour.
+#navTitle.pf-forum-title { cursor: default; }

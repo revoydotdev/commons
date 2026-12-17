@@ -1,0 +1,123 @@
+diff --git a/src/shared/components/home/home.tsx b/src/shared/components/home/home.tsx
+index c247075..3412e38 100644
+--- a/src/shared/components/home/home.tsx
++++ b/src/shared/components/home/home.tsx
+@@ -24,7 +24,6 @@ import type { QueryParams, StringBoolean } from "@utils/types";
+ import { RouteDataResponse } from "@utils/types";
+ import { NoOptionI18nKeys } from "i18next";
+ import { Component, InfernoNode, MouseEventHandler, linkEvent } from "inferno";
+-import { T } from "inferno-i18next-dess";
+ import { Link } from "inferno-router";
+ import {
+   AddAdmin,
+@@ -96,7 +95,6 @@ import { ListingTypeSelect } from "../common/listing-type-select";
+ import { SortSelect } from "../common/sort-select";
+ import { CommunityLink } from "../community/community-link";
+ import { PostListings } from "../post/post-listings";
+-import { SiteSidebar } from "./site-sidebar";
+ import { PaginatorCursor } from "../common/paginator-cursor";
+ import { getHttpBaseInternal } from "../../utils/env";
+ import {
+@@ -113,7 +111,6 @@ interface HomeState {
+   postsRes: RequestState<GetPostsResponse>;
+   commentsRes: RequestState<GetCommentsResponse>;
+   showSubscribedMobile: boolean;
+-  showSidebarMobile: boolean;
+   subscribedCollapsed: boolean;
+   tagline?: string;
+   siteRes: GetSiteResponse;
+@@ -248,7 +245,6 @@ export class Home extends Component<HomeRouteProps, HomeState> {
+     commentsRes: EMPTY_REQUEST,
+     siteRes: this.isoData.site_res,
+     showSubscribedMobile: false,
+-    showSidebarMobile: false,
+     subscribedCollapsed: false,
+     isIsomorphic: false,
+   };
+@@ -433,14 +429,7 @@ export class Home extends Component<HomeRouteProps, HomeState> {
+   }
+ 
+   get mobileView() {
+-    const {
+-      siteRes: {
+-        site_view: { counts, site },
+-        admins,
+-      },
+-      showSubscribedMobile,
+-      showSidebarMobile,
+-    } = this.state;
++    const { showSubscribedMobile } = this.state;
+ 
+     return (
+       <div className="row">
+@@ -452,20 +441,6 @@ export class Home extends Component<HomeRouteProps, HomeState> {
+               onClick={linkEvent(this, this.handleShowSubscribedMobile)}
+             />
+           )}
+-          <MobileButton
+-            textKey="sidebar"
+-            show={showSidebarMobile}
+-            onClick={linkEvent(this, this.handleShowSidebarMobile)}
+-          />
+-          {showSidebarMobile && (
+-            <SiteSidebar
+-              site={site}
+-              admins={admins}
+-              counts={counts}
+-              showLocal={showLocal(this.isoData)}
+-              isMobile={true}
+-            />
+-          )}
+           {showSubscribedMobile && (
+             <div className="card border-secondary mb-3">
+               {this.subscribedCommunities(true)}
+@@ -477,21 +452,9 @@ export class Home extends Component<HomeRouteProps, HomeState> {
+   }
+ 
+   get mySidebar() {
+-    const {
+-      siteRes: {
+-        site_view: { counts, site },
+-        admins,
+-      },
+-    } = this.state;
+-
++    // Plinth: no site box; the subscribed list moves up into its place.
+     return (
+       <div id="sidebarContainer">
+-        <SiteSidebar
+-          site={site}
+-          admins={admins}
+-          counts={counts}
+-          showLocal={showLocal(this.isoData)}
+-        />
+         {this.hasFollows && (
+           <div className="accordion">
+             <section
+@@ -516,12 +479,9 @@ export class Home extends Component<HomeRouteProps, HomeState> {
+           id="sidebarSubscribedHeader"
+         >
+           <h5 className="mb-0 d-inline">
+-            <T class="d-inline" i18nKey="subscribed_to_communities">
+-              #
+-              <Link className="text-body" to="/communities">
+-                #
+-              </Link>
+-            </T>
++            <Link className="text-body" to="/communities">
++              {I18NextService.i18n.t("jump_to_subscribed_forums")}
++            </Link>
+           </h5>
+           {!isMobile && (
+             <button
+@@ -781,10 +741,6 @@ export class Home extends Component<HomeRouteProps, HomeState> {
+     i.setState({ showSubscribedMobile: !i.state.showSubscribedMobile });
+   }
+ 
+-  handleShowSidebarMobile(i: Home) {
+-    i.setState({ showSidebarMobile: !i.state.showSidebarMobile });
+-  }
+-
+   handleCollapseSubscribe(i: Home) {
+     i.setState({ subscribedCollapsed: !i.state.subscribedCollapsed });
+   }

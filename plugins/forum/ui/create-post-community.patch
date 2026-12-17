@@ -1,0 +1,283 @@
+diff --git a/src/shared/components/post/create-post.tsx b/src/shared/components/post/create-post.tsx
+index 56e4a47..f835ddc 100644
+--- a/src/shared/components/post/create-post.tsx
++++ b/src/shared/components/post/create-post.tsx
+@@ -38,6 +38,8 @@ import {
+   wrapClient,
+ } from "../../services/HttpService";
+ import { HtmlTags } from "../common/html-tags";
++import { Spinner } from "../common/icon";
++import { Link } from "inferno-router";
+ import { PostForm } from "./post-form";
+ import { getHttpBaseInternal } from "../../utils/env";
+ import { IRoutePropsWithFetch } from "../../routes";
+@@ -47,6 +49,7 @@ import { isBrowser } from "@utils/browser";
+ 
+ export interface CreatePostProps {
+   communityId?: number;
++  communityName?: string;
+   url?: string;
+   title?: string;
+   body?: string;
+@@ -65,6 +68,7 @@ export function getCreatePostQueryParams(source?: string): CreatePostProps {
+   return getQueryParams<CreatePostProps>(
+     {
+       communityId: getIdFromString,
++      communityName: (name?: string) => name,
+       url: (url?: string) => url,
+       body: (body?: string) => body,
+       languageId: getIdFromString,
+@@ -90,6 +94,8 @@ interface CreatePostState {
+   loading: boolean;
+   selectedCommunityChoice?: Choice;
+   selectedCommunityIsNsfw: boolean;
++  // Plinth: set when the forum lookup fails, so the page shows the pick-a-forum message.
++  communityLookupFailed: boolean;
+   initialCommunitiesRes: RequestState<ListCommunitiesResponse>;
+   isIsomorphic: boolean;
+   resetCounter: number; // resets PostForm when changed
+@@ -117,6 +123,7 @@ export class CreatePost extends Component<
+     isIsomorphic: false,
+     resetCounter: 0,
+     selectedCommunityIsNsfw: false,
++    communityLookupFailed: false,
+   };
+ 
+   constructor(props: CreatePostRouteProps, context: any) {
+@@ -144,6 +151,7 @@ export class CreatePost extends Component<
+         loading: false,
+         initialCommunitiesRes,
+         isIsomorphic: true,
++        communityLookupFailed: communityRes?.state === "failed",
+       };
+ 
+       if (communityRes?.state === "success") {
+@@ -159,25 +167,33 @@ export class CreatePost extends Component<
+     }
+   }
+ 
+-  async fetchCommunity({ communityId }: CreatePostProps) {
++  // Plinth: the navbar passes communityName when composing from a forum page.
++  async fetchCommunity({ communityId, communityName }: CreatePostProps) {
++    const form: GetCommunity = {};
+     if (communityId) {
+-      const res = await HttpService.client.getCommunity({
+-        id: communityId,
++      form.id = communityId;
++    } else if (communityName) {
++      form.name = communityName;
++    } else {
++      return;
++    }
++    const res = await HttpService.client.getCommunity(form);
++    if (res.state === "success") {
++      this.setState({
++        selectedCommunityChoice: communityToChoice(res.data.community_view),
++        selectedCommunityIsNsfw: res.data.community_view.community.nsfw,
++        loading: false,
++        communityLookupFailed: false,
+       });
+-      if (res.state === "success") {
+-        this.setState({
+-          selectedCommunityChoice: communityToChoice(res.data.community_view),
+-          selectedCommunityIsNsfw: res.data.community_view.community.nsfw,
+-          loading: false,
+-        });
+-      }
++    } else if (res.state === "failed") {
++      this.setState({ communityLookupFailed: true });
+     }
+   }
+ 
+   async componentWillMount() {
+     // TODO test this
+     if (!this.state.isIsomorphic && isBrowser()) {
+-      const { communityId } = this.props;
++      const { communityId, communityName } = this.props;
+ 
+       const initialCommunitiesRes = await fetchCommunitiesForOptions(
+         HttpService.client,
+@@ -187,11 +203,13 @@ export class CreatePost extends Component<
+         initialCommunitiesRes,
+       });
+ 
++      const specified = communityId?.toString() ?? communityName ?? undefined;
+       if (
+-        communityId?.toString() !== this.state.selectedCommunityChoice?.value
++        specified !== undefined &&
++        specified !== this.state.selectedCommunityChoice?.value
+       ) {
+-        await this.fetchCommunity({ communityId });
+-      } else if (!communityId) {
++        await this.fetchCommunity({ communityId, communityName });
++      } else if (specified === undefined) {
+         this.setState({
+           selectedCommunityChoice: undefined,
+           loading: false,
+@@ -207,7 +225,6 @@ export class CreatePost extends Component<
+           url: locationState.url,
+           body: locationState.body,
+           altText: locationState.altText,
+-          nsfw: locationState.nsfw,
+           languageId: locationState.languageId,
+           customThumbnailUrl: locationState.customThumbnailUrl,
+         });
+@@ -220,7 +237,10 @@ export class CreatePost extends Component<
+     if (bareRoutePush(this.props, nextProps)) {
+       this.setState(s => ({ resetCounter: s.resetCounter + 1 }));
+     }
+-    if (this.props.communityId !== nextProps.communityId) {
++    if (
++      this.props.communityId !== nextProps.communityId ||
++      this.props.communityName !== nextProps.communityName
++    ) {
+       this.fetchCommunity(nextProps);
+     }
+   }
+@@ -237,28 +257,32 @@ export class CreatePost extends Component<
+       selectedCommunityIsNsfw,
+       siteRes,
+       loading,
++      communityLookupFailed,
+     } = this.state;
+     const {
+       body,
+       communityId,
++      communityName,
+       customThumbnailUrl,
+       languageId,
+       title,
+-      nsfw,
+       url,
+       altText,
+     } = this.props;
+ 
++    // Plinth: posts are made from inside a forum. The forum comes from
++    // selectedCommunityChoice (PostForm), so community_id is not passed in
++    // params, and nsfw is forced off because the NSFW checkbox was removed.
+     const params: PostFormParams = {
+       name: title,
+       url,
+       body,
+-      community_id: communityId,
+       custom_thumbnail: customThumbnailUrl,
+       language_id: languageId,
+-      nsfw: nsfw === "true",
++      nsfw: false,
+       alt_text: altText,
+     };
++    const forumRequested = !!communityId || !!communityName;
+ 
+     return (
+       <div className="create-post container-lg">
+@@ -269,33 +293,55 @@ export class CreatePost extends Component<
+         <div className="row">
+           <div id="createPostForm" className="col-12 col-lg-6 offset-lg-3 mb-4">
+             <h1 className="h4 mb-4">{I18NextService.i18n.t("create_post")}</h1>
+-            <PostForm
+-              key={this.state.resetCounter}
+-              onCreate={this.handlePostCreate}
+-              params={params}
+-              enableDownvotes={enableDownvotes(siteRes)}
+-              voteDisplayMode={voteDisplayMode(siteRes)}
+-              enableNsfw={enableNsfw(siteRes)}
+-              allLanguages={siteRes.all_languages}
+-              siteLanguages={siteRes.discussion_languages}
+-              selectedCommunityChoice={selectedCommunityChoice}
+-              onSelectCommunity={this.handleSelectedCommunityChange}
+-              initialCommunities={
+-                this.state.initialCommunitiesRes.state === "success"
+-                  ? this.state.initialCommunitiesRes.data.communities
+-                  : []
+-              }
+-              loading={loading}
+-              onBodyBlur={this.handleBodyBlur}
+-              onLanguageChange={this.handleLanguageChange}
+-              onTitleBlur={this.handleTitleBlur}
+-              onUrlBlur={this.handleUrlBlur}
+-              onThumbnailUrlBlur={this.handleThumbnailUrlBlur}
+-              onNsfwChange={this.handleNsfwChange}
+-              onAltTextBlur={this.handleAltTextBlur}
+-              onCopySuggestedTitle={this.handleCopySuggestedTitle}
+-              isNsfwCommunity={selectedCommunityIsNsfw}
+-            />
++            {!selectedCommunityChoice &&
++              forumRequested &&
++              !communityLookupFailed && (
++                // Plinth: forum still loading, so show the spinner, not the message.
++                <div className="text-center">
++                  <Spinner />
++                </div>
++              )}
++            {!selectedCommunityChoice &&
++              !(forumRequested && !communityLookupFailed) && (
++                // Plinth: no forum to post into (none given, or the lookup failed).
++                <div className="alert alert-info" role="status">
++                  <p className="mb-2">
++                    {I18NextService.i18n.t("create_post_pick_forum")}
++                  </p>
++                  <Link to="/communities">
++                    {I18NextService.i18n.t("view_forums_to_subscribe_to")}
++                  </Link>
++                </div>
++              )}
++            {selectedCommunityChoice && (
++              <PostForm
++                key={this.state.resetCounter}
++                onCreate={this.handlePostCreate}
++                params={params}
++                enableDownvotes={enableDownvotes(siteRes)}
++                voteDisplayMode={voteDisplayMode(siteRes)}
++                enableNsfw={enableNsfw(siteRes)}
++                allLanguages={siteRes.all_languages}
++                siteLanguages={siteRes.discussion_languages}
++                selectedCommunityChoice={selectedCommunityChoice}
++                onSelectCommunity={this.handleSelectedCommunityChange}
++                initialCommunities={
++                  this.state.initialCommunitiesRes.state === "success"
++                    ? this.state.initialCommunitiesRes.data.communities
++                    : []
++                }
++                loading={loading}
++                onBodyBlur={this.handleBodyBlur}
++                onLanguageChange={this.handleLanguageChange}
++                onTitleBlur={this.handleTitleBlur}
++                onUrlBlur={this.handleUrlBlur}
++                onThumbnailUrlBlur={this.handleThumbnailUrlBlur}
++                onNsfwChange={this.handleNsfwChange}
++                onAltTextBlur={this.handleAltTextBlur}
++                onCopySuggestedTitle={this.handleCopySuggestedTitle}
++                isNsfwCommunity={selectedCommunityIsNsfw}
++              />
++            )}
+           </div>
+         </div>
+       </div>
+@@ -392,7 +438,7 @@ export class CreatePost extends Component<
+ 
+   static async fetchInitialData({
+     headers,
+-    query: { communityId },
++    query: { communityId, communityName },
+   }: InitialFetchRequest<
+     CreatePostPathProps,
+     CreatePostProps
+@@ -405,11 +451,14 @@ export class CreatePost extends Component<
+       communityResponse: EMPTY_REQUEST,
+     };
+ 
++    // Plinth: communityName arrives from the navbar on forum pages.
++    const form: GetCommunity = {};
+     if (communityId) {
+-      const form: GetCommunity = {
+-        id: communityId,
+-      };
+-
++      form.id = communityId;
++    } else if (communityName) {
++      form.name = communityName;
++    }
++    if (form.id !== undefined || form.name !== undefined) {
+       data.communityResponse = await client.getCommunity(form);
+     }
+ 
