@@ -9,9 +9,16 @@
 # Usage:
 #   docker compose -f deploy/compose/docker-compose.full.yml --env-file deploy/compose/.env up -d
 #
-# The Plinth API/worker mounts this repository read-only and needs only Node 20
-# (no npm dependencies for the API). The web portal is built by an inline
+# The Plinth API and worker share one image built from this repository with
+# its locked production dependencies (`npm ci --omit=dev`; the GraphQL gateway
+# needs the `graphql` package). The web portal is built by an inline
 # multi-stage Dockerfile and served by nginx.
+#
+# Sign-in: set PLINTH_SESSION_SECRET (32+ random characters, e.g.
+# `openssl rand -base64 48`) in the .env file; compose refuses to start without
+# it. Forward-auth headers from Authelia are ignored unless
+# PLINTH_TRUST_FORWARD_AUTH=true and the proxy's address is in
+# PLINTH_TRUSTED_PROXIES; see docs/GATEWAY.md, "Authentication".
 
 name: plinth
 
@@ -24,6 +31,12 @@ x-plinth-env: &plinth-env
   ORG_PORTAL_URL: https://portal.${ORG_DOMAIN:-example.org}
   ORG_CLOUD_URL: https://cloud.${ORG_DOMAIN:-example.org}
   PLINTH_ENABLED_PLUGINS: ${PLINTH_ENABLED_PLUGINS:-nocodb,nextcloud,mail}
+  PLINTH_SESSION_SECRET: ${PLINTH_SESSION_SECRET:?set PLINTH_SESSION_SECRET (32+ random characters) in the .env file}
+  PLINTH_COOKIE_SLUG: ${ORG_SLUG:-plinth}
+  PLINTH_COOKIE_DOMAIN: ${ORG_DOMAIN:-example.org}
+  PLINTH_COOKIE_SECURE: "true"
+  PLINTH_TRUST_FORWARD_AUTH: ${PLINTH_TRUST_FORWARD_AUTH:-false}
+  PLINTH_TRUSTED_PROXIES: ${PLINTH_TRUSTED_PROXIES:-}
   PLINTH_CONFIG: '{"org":{"name":"${ORG_NAME:-Plinth Organization}","shortName":"${ORG_SHORT_NAME:-Plinth}","slug":"${ORG_SLUG:-plinth}","domain":"${ORG_DOMAIN:-example.org}","portalUrl":"https://portal.${ORG_DOMAIN:-example.org}","cloudUrl":"https://cloud.${ORG_DOMAIN:-example.org}"},"policy":{"roleGroups":{"admins":"org-admins","members":"org-members"},"siloPrefix":"proj-","capabilityPrefix":"cap-","superAdmins":["admin@example.org"]},"plugins":{"nocodb":{"baseUrl":"http://nocodb:8080","apiToken":"CHANGE_ME"},"nextcloud":{"baseUrl":"http://nextcloud:80","adminPassword":"CHANGE_ME"},"mail":{"domain":"${ORG_DOMAIN:-example.org}"}}}'
 
 services:
@@ -191,7 +204,15 @@ services:
       - plinth
 
   plinth-api:
-    image: node:20-alpine
+    image: plinth-api:local
+    build:
+      context: ../..
+      dockerfile_inline: |
+        FROM node:20-alpine
+        WORKDIR /app
+        COPY . .
+        RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+        USER node
     restart: unless-stopped
     working_dir: /app
     command: ["node", "apps/api/src/server.mjs"]
@@ -199,8 +220,6 @@ services:
       <<: *plinth-env
       HOST: 0.0.0.0
       PORT: "5000"
-    volumes:
-      - ../..:/app:ro
     ports:
       - "127.0.0.1:5000:5000"
     healthcheck:
@@ -212,7 +231,7 @@ services:
       - plinth
 
   plinth-worker:
-    image: node:20-alpine
+    image: plinth-api:local
     restart: unless-stopped
     working_dir: /app
     command: ["node", "apps/api/src/worker.mjs"]
@@ -220,8 +239,6 @@ services:
       <<: *plinth-env
       PLINTH_WORKER_ID: ${PLINTH_WORKER_ID:-plinth-worker}
       PLINTH_JOB_POLL_MS: ${PLINTH_JOB_POLL_MS:-500}
-    volumes:
-      - ../..:/app:ro
     depends_on:
       plinth-api:
         condition: service_started
