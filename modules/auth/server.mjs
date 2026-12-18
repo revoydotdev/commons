@@ -1,7 +1,7 @@
 /**
- * Plinth Auth & 3-cookie forward-auth SSO module.
+ * Commons Auth & 3-cookie forward-auth SSO module.
  * @license AGPL-3.0-or-later
- * @copyright SL Revoy / Plinth contributors
+ * @copyright SL Revoy / Commons contributors
  */
 
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -113,7 +113,7 @@ function normalizeSecret(secret) {
 }
 
 /**
- * Create the Plinth auth module.
+ * Create the Commons auth module.
  * @param {{
  *   config?: Record<string, any>,
  *   identity: { authenticate: (email: string, password: string) => any },
@@ -143,7 +143,7 @@ export function createAuthModule({ config = {}, identity, secret, legacyUpgradeH
     authCfg.slug,
     cookieCfg.slug,
     cfg.cookieSlug,
-    'plinth',
+    'commons',
   );
   const domain = firstNonEmptyString(
     cfg.domain,

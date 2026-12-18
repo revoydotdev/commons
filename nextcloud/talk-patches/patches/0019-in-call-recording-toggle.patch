@@ -5,7 +5,7 @@ index 0000000..87679c8
 +++ b/src/components/TopBar/CallRecordingNotice.vue
 @@ -0,0 +1,171 @@
 +<!--
-+  - Plinth: a centred notice for everyone in the call whenever the room's recording starts, stops or
++  - Commons: a centred notice for everyone in the call whenever the room's recording starts, stops or
 +  - fails. Mounted once, from TopBar.vue, only while in a call. It does not trap focus and does not dim
 +  - or block the call; Escape or OK dismisses it, and it dismisses itself after a few seconds.
 +-->
@@ -182,7 +182,7 @@ index 0000000..112e0d4
 +++ b/src/components/TopBar/CallRecordingToggle.vue
 @@ -0,0 +1,128 @@
 +<!--
-+  - Plinth: start/stop button for the call recording, in the in-call top bar. Mounted from TopBar.vue
++  - Commons: start/stop button for the call recording, in the in-call top bar. Mounted from TopBar.vue
 +  - only while in a call. Shown only to people the server will let start a recording (see `mayManage`).
 +-->
 +
@@ -317,14 +317,14 @@ index cb3c6b5..0fcba11 100644
  
  			<CallButton v-if="!isInCall" class="top-bar__call" shrinkOnMobile />
  
-+			<!-- Plinth: in-call recording on/off (admins only, only where recording is possible) -->
++			<!-- Commons: in-call recording on/off (admins only, only where recording is possible) -->
 +			<CallRecordingToggle v-if="isInCall" :token="token" />
-+			<!-- Plinth: centred notice for everyone in the call when recording starts, stops or fails -->
++			<!-- Commons: centred notice for everyone in the call when recording starts, stops or fails -->
 +			<CallRecordingNotice v-if="isInCall" :token="token" />
 +
- 			<!-- Plinth project room: full screen as its own icon, the menu as a labelled Settings button -->
+ 			<!-- Commons project room: full screen as its own icon, the menu as a labelled Settings button -->
  			<div v-if="!isSidebar && projectChat" class="top-bar__menu">
- 				<!-- Plinth: public link for this group (global admins only; renders nothing otherwise) -->
+ 				<!-- Commons: public link for this group (global admins only; renders nothing otherwise) -->
 @@ -191,6 +196,8 @@
  import ExtendOneToOneDialog from '../ExtendOneToOneDialog.vue'
  import ThreadHeader from '../RightSidebar/Threads/ThreadHeader.vue'
@@ -397,7 +397,7 @@ index dfe89bd..9ba5974 100644
 -			</template>
 -
 -			<NcActionSeparator v-if="!isOneToOneConversation || canModerateRecording" />
-+			<!-- Plinth: starting and stopping a recording lives in CallRecordingToggle.vue (in-call top bar) -->
++			<!-- Commons: starting and stopping a recording lives in CallRecordingToggle.vue (in-call top bar) -->
 +			<NcActionSeparator v-if="!isOneToOneConversation" />
  		</template>
  
@@ -441,7 +441,7 @@ index 39ac0b3..fc6108f 100644
  	},
  
  	async startCallRecording(context, { token, callRecording }) {
-+		// Plinth: a refused start (e.g. 403 for a non-admin) must not leave the UI stuck in "starting".
++		// Commons: a refused start (e.g. 403 for a non-admin) must not leave the UI stuck in "starting".
 +		const previousCallRecording = context.getters.conversation(token)?.callRecording ?? CALL.RECORDING.OFF
 +
  		try {

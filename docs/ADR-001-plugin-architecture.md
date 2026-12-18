@@ -2,11 +2,11 @@
 
 - **Status:** Accepted
 - **Scope:** `plugins/*`, `packages/core`, `modules/ops`
-- **License:** AGPL-3.0-or-later, copyright SL Revoy / Plinth contributors
+- **License:** AGPL-3.0-or-later, copyright SL Revoy / Commons contributors
 
 ## Context
 
-Plinth coordinates several upstream applications (NocoDB, Nextcloud, mail and
+Commons coordinates several upstream applications (NocoDB, Nextcloud, mail and
 services without native OIDC/SSO) for a member-run collective. Each upstream
 has different APIs, provisioning flows, group models, version cadences and
 failure modes. Early integration logic tended to leak into request handlers and
@@ -23,7 +23,7 @@ We need a boundary that:
 - makes drift and health observable and testable against fakes;
 - supports applications that lack OIDC through small, auditable SSO bridges;
 - respects the inward-dependency rule: `plugins/*`, `modules/*` and `apps/*`
-  depend on `@plinth/core`; core depends on none of them.
+  depend on `@commons/core`; core depends on none of them.
 
 ## Decision
 
@@ -36,7 +36,7 @@ ESM module per integration exposing `create<Name>Plugin(config)`.
    and operator workflows (`reconcile`, `repair`). The full shape is documented
    in [`docs/PLUGIN-CONTRACT.md`](PLUGIN-CONTRACT.md) and typed in
    `packages/core/src/plugin.d.ts` and `packages/contracts`.
-2. **Inward dependencies.** Plugins depend only on `@plinth/core` contracts and
+2. **Inward dependencies.** Plugins depend only on `@commons/core` contracts and
    Node 20+ built-ins. Plugins never import modules, apps or each other, and
    contain no external npm dependencies. Apps compose concrete plugins and
    inject scoped `PluginContext` (`orgSlug`, `pluginId`, `config`).

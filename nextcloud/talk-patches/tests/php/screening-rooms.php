@@ -3,9 +3,9 @@ declare(strict_types=1);
 
 // Runs the real overlay ScreeningRooms parser and prints JSON for tests/screening-profile.test.mjs.
 // No Nextcloud classes are needed: the Nextcloud glue in the class is never called here.
-require __DIR__ . '/../../overlay/lib/Plinth/ScreeningRooms.php';
+require __DIR__ . '/../../overlay/lib/Commons/ScreeningRooms.php';
 
-use OCA\Talk\Plinth\ScreeningRooms as S;
+use OCA\Talk\Commons\ScreeningRooms as S;
 
 $parse = [
 	'valid' => S::parse('["bvgchhmf","79xre285"]'),

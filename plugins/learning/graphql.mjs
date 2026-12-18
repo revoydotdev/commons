@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 
 /**
- * GraphQL schema module for learning/v1, composed by the gateway (@plinth/gateway).
+ * GraphQL schema module for learning/v1, composed by the gateway (@commons/gateway).
  * SDL only; no graphql-js import. Resolvers get the resolved provider's plugin object and
  * use its `learning` service, so any learning/v1 provider works.
  *

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
 # Build the patched lemmy-ui image: upstream lemmy-ui at a pinned tag + ui/*.patch +
 # forum-terms.py wording from forum-ui.json.
@@ -10,13 +10,13 @@
 # no longer applies". Strings go through forum-terms.py (en.json keys), not into TSX.
 # Upstream's own Dockerfile is used unchanged.
 #
-#   FORUM_UI_CONFIG=./forum-ui.json ./build.sh   -> builds plinth-lemmy-ui:<tag>-pf1 locally
+#   FORUM_UI_CONFIG=./forum-ui.json ./build.sh   -> builds commons-lemmy-ui:<tag>-pf1 locally
 #   ./build.sh --check                           -> clone, apply patches, run forum-terms, no docker build
 #   ./build.sh --install                         -> also streams the image to a host (see below)
 #
 # --install pipes `docker save` into $LEMMY_REMOTE_SHELL (for example "ssh admin@forum-host"),
 # which must run `sudo docker load` for you. Deploying is a separate step (README.md):
-# point docker-compose.yml's LEMMY_UI_IMAGE at the new tag and restart plinth-lemmy.service.
+# point docker-compose.yml's LEMMY_UI_IMAGE at the new tag and restart commons-lemmy.service.
 #
 # Build-time network pulls (declared in plugins/forum/plugin.mjs sovereignty): git clone of
 # the lemmy-ui repo and its lemmy-translations submodule from GitHub, then the Dockerfile's
@@ -25,7 +25,7 @@
 set -euo pipefail
 
 LEMMY_UI_TAG="0.19.20"   # keep in step with theme/build.sh, test/docker-compose.yml and LEMMY_VERSION
-IMAGE="plinth-lemmy-ui:${LEMMY_UI_TAG}-pf1"
+IMAGE="commons-lemmy-ui:${LEMMY_UI_TAG}-pf1"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG="${FORUM_UI_CONFIG:-${HERE}/forum-ui.json}"
 

@@ -6,7 +6,7 @@ index 90d4db4..63a0122 100644
  								:class="{ video: !isStripe }"
  								:data-peer-id="callParticipantModel.attributes.peerId"
  								:draggable="!isStripe ? 'true' : 'false'"
-+								:style="plinthTileStyle(callParticipantModel.attributes.peerId)"
++								:style="commonsTileStyle(callParticipantModel.attributes.peerId)"
  								:showVideoOverlay="showVideoOverlay"
  								:token="token"
  								:model="callParticipantModel"
@@ -14,22 +14,22 @@ index 90d4db4..63a0122 100644
  								Dev mode on ;-)
  							</h1>
  						</template>
-+						<!-- Plinth 0078: the own tile can be dragged and is a drop target, like the others -->
++						<!-- Commons 0078: the own tile can be dragged and is a drop target, like the others -->
  						<LocalVideo
  							v-if="!isStripe && !isRecording"
  							ref="localVideo"
  							class="video"
-+							:class="{ 'plinth-self-moved': plinthSelfMoved }"
++							:class="{ 'commons-self-moved': commonsSelfMoved }"
 +							:data-peer-id="SELF_TILE_ID"
 +							draggable="true"
-+							:style="plinthTileStyle(SELF_TILE_ID)"
++							:style="commonsTileStyle(SELF_TILE_ID)"
  							isGrid
  							:fitVideo="false"
  							:token="token"
 @@ -190,7 +196,7 @@ import { useCallViewStore } from '../../../stores/callView.ts'
- // Plinth 0067
+ // Commons 0067
  import { GRID_MAX_COLUMNS, GRID_MAX_ROWS } from '../../../utils/callTiling.js'
- // Plinth 0069: the viewer's own drag-to-swap order (per viewer, stored by CallView)
+ // Commons 0069: the viewer's own drag-to-swap order (per viewer, stored by CallView)
 -import { applyTileOrder, swapTiles } from '../../../utils/tileOrder.js'
 +import { applyTileOrder, pageTileCssOrder, SELF_TILE_ID, swapTiles } from '../../../utils/tileOrder.js'
  import { placeholderImage, placeholderModel, placeholderName, placeholderSharedData } from './gridPlaceholders.ts'
@@ -44,32 +44,32 @@ index 90d4db4..63a0122 100644
  			dummies,
  			screenshotMode,
 @@ -575,6 +582,20 @@ export default {
- 			return this.plinthOrderedVideosAll.filter((model) => !this.plinthHidesFromStripe(model))
+ 			return this.commonsOrderedVideosAll.filter((model) => !this.commonsHidesFromStripe(model))
  		},
  
-+		// Plinth 0078: CSS order of every tile on this page, the viewer's own tile included
-+		plinthTileCssOrder() {
++		// Commons 0078: CSS order of every tile on this page, the viewer's own tile included
++		commonsTileCssOrder() {
 +			if (this.devMode || this.isStripe) {
 +				return {}
 +			}
-+			return pageTileCssOrder(this.displayedVideos.map((model) => model.attributes.peerId), this.plinthTileOrder)
++			return pageTileCssOrder(this.displayedVideos.map((model) => model.attributes.peerId), this.commonsTileOrder)
 +		},
 +
 +		// The own tile is no longer last: upstream's `.video:last-child` column pin must not apply to it
-+		plinthSelfMoved() {
-+			const order = this.plinthTileCssOrder[SELF_TILE_ID]
++		commonsSelfMoved() {
++			const order = this.commonsTileCssOrder[SELF_TILE_ID]
 +			return order !== undefined && order !== this.displayedVideos.length
 +		},
 +
- 		// Plinth 0069: a drag-swapped order replaces upstream's bucket sort for this viewer
- 		plinthOrderedVideosAll() {
- 			const natural = this.plinthOrderedVideosNatural
+ 		// Commons 0069: a drag-swapped order replaces upstream's bucket sort for this viewer
+ 		commonsOrderedVideosAll() {
+ 			const natural = this.commonsOrderedVideosNatural
 @@ -969,6 +990,11 @@ export default {
  			return event.target?.closest?.('[data-peer-id]')?.dataset.peerId ?? null
  		},
  
-+		plinthTileStyle(id) {
-+			const order = this.plinthTileCssOrder[id]
++		commonsTileStyle(id) {
++			const order = this.commonsTileCssOrder[id]
 +			return order === undefined ? undefined : { order }
 +		},
 +
@@ -80,18 +80,18 @@ index 90d4db4..63a0122 100644
  				return
  			}
  			event.preventDefault()
--			const ids = this.plinthOrderedVideosNatural.map((model) => model.attributes.peerId)
-+			// Plinth 0078: the own tile is part of the order, so a peer can swap with it
-+			const ids = [...this.plinthOrderedVideosNatural.map((model) => model.attributes.peerId), SELF_TILE_ID]
- 			this.$emit('reorder', swapTiles(ids, this.plinthTileOrder, from, to))
+-			const ids = this.commonsOrderedVideosNatural.map((model) => model.attributes.peerId)
++			// Commons 0078: the own tile is part of the order, so a peer can swap with it
++			const ids = [...this.commonsOrderedVideosNatural.map((model) => model.attributes.peerId), SELF_TILE_ID]
+ 			this.$emit('reorder', swapTiles(ids, this.commonsTileOrder, from, to))
  		},
  
 @@ -1227,6 +1254,11 @@ export default {
  	grid-column-end: -1;
  }
  
-+// Plinth 0078: the own tile was dragged elsewhere, so it takes its CSS order's place, not the last column
-+.video.plinth-self-moved:last-child {
++// Commons 0078: the own tile was dragged elsewhere, so it takes its CSS order's place, not the last column
++.video.commons-self-moved:last-child {
 +	grid-column-end: auto;
 +}
 +
@@ -114,7 +114,7 @@ index 9a16625..5e265e6 100644
  					</div>
  				</div>
  			</NcAppSidebarTab>
-+			<!-- Plinth 0078: with a Chat tab, Shared items is a button beside the microphone (TopBarSharedItems), not a tab. -->
++			<!-- Commons 0078: with a Chat tab, Shared items is a button beside the microphone (TopBarSharedItems), not a tab. -->
  			<NcAppSidebarTab
 -				v-if="showSharedItemsTab"
 +				v-if="showSharedItemsTab && !chatTabShown"
@@ -126,7 +126,7 @@ index 9a16625..5e265e6 100644
  import { useActorStore } from '../../stores/actor.ts'
  import { useSidebarStore } from '../../stores/sidebar.ts'
 -import { requestChatDrawerOpen } from '../../utils/chatDrawer.js'
-+import { CHAT_DRAWER_SECTION_PARTICIPANTS, CHAT_DRAWER_SECTION_SEARCH, PLINTH_SHOW_THREADS_EVENT, requestChatDrawerOpen } from '../../utils/chatDrawer.js'
++import { CHAT_DRAWER_SECTION_PARTICIPANTS, CHAT_DRAWER_SECTION_SEARCH, COMMONS_SHOW_THREADS_EVENT, requestChatDrawerOpen } from '../../utils/chatDrawer.js'
  import { clampSidebarWidth, resolveSidebarWidth } from '../../utils/sidebarWidth.js'
  
  const canStartConversations = getTalkConfig('local', 'conversations', 'can-create')
@@ -143,14 +143,14 @@ index 9a16625..5e265e6 100644
  
  	mounted() {
  		subscribe('spreed:select-active-sidebar-tab', this.handleUpdateActive)
-+		// Plinth 0078: "Show threads" in the Shared items pop-up opens the sidebar on the threads list
-+		window.addEventListener(PLINTH_SHOW_THREADS_EVENT, this.handleShowThreads)
++		// Commons 0078: "Show threads" in the Shared items pop-up opens the sidebar on the threads list
++		window.addEventListener(COMMONS_SHOW_THREADS_EVENT, this.handleShowThreads)
  		window.addEventListener('resize', this.onWindowResize)
  	},
  
  	beforeUnmount() {
  		unsubscribe('spreed:select-active-sidebar-tab', this.handleUpdateActive)
-+		window.removeEventListener(PLINTH_SHOW_THREADS_EVENT, this.handleShowThreads)
++		window.removeEventListener(COMMONS_SHOW_THREADS_EVENT, this.handleShowThreads)
  		window.removeEventListener('resize', this.onWindowResize)
  	},
  
@@ -174,13 +174,13 @@ index b4176c2..694cc08 100644
  	isUser: boolean
  	state: SidebarContentState
  	mode: 'compact' | 'preview' | 'full'
-+	// Plinth 0078: no room name (or avatar) over the sidebar chat; the top bar already names the room
++	// Commons 0078: no room name (or avatar) over the sidebar chat; the top bar already names the room
 +	hideName?: boolean
  }>()
  
  const emit = defineEmits<{
 @@ -244,7 +246,7 @@ function handleHeaderClick() {
- 				<!-- Plinth 0053: Search chat is a tab beside Shared items (RightSidebar.vue), not a header icon. -->
+ 				<!-- Commons 0053: Search chat is a tab beside Shared items (RightSidebar.vue), not a header icon. -->
  			</div>
  
 -			<div class="content__scroller animated">
@@ -193,16 +193,16 @@ index 40f4c42..d5ef12d 100644
 --- a/src/components/TopBar/TopBar.vue
 +++ b/src/components/TopBar/TopBar.vue
 @@ -134,6 +134,10 @@
- 			<!-- Plinth 0053: Public Link sits beside Set Up a Meeting (global admins only; renders nothing otherwise) -->
+ 			<!-- Commons 0053: Public Link sits beside Set Up a Meeting (global admins only; renders nothing otherwise) -->
  			<PublicLinkButton v-if="!isSidebar && projectChat && !isInCall" :token="token" />
  
-+			<!-- Plinth 0078: out of a call, a project room's sidebar holds the chat and has no Shared items tab;
++			<!-- Commons 0078: out of a call, a project room's sidebar holds the chat and has no Shared items tab;
 +				the pop-up button sits here instead (in a call it is beside the microphone). -->
 +			<TopBarSharedItems v-if="!isSidebar && !isInCall && sidebarChatShownHere" :token="token" />
 +
  			<CallButton v-if="!isInCall" class="top-bar__call" shrinkOnMobile />
  
- 			<!-- Plinth: in-call recording on/off (admins only, only where recording is possible) -->
+ 			<!-- Commons: in-call recording on/off (admins only, only where recording is possible) -->
 @@ -194,10 +198,12 @@
  <script>
  import { emit } from '@nextcloud/event-bus'
@@ -229,7 +229,7 @@ index 40f4c42..d5ef12d 100644
  import { getTalkConfig, hasTalkFeature } from '../../services/CapabilitiesManager.ts'
  import { useActorStore } from '../../stores/actor.ts'
 @@ -246,6 +254,7 @@ export default {
- 		PlinthScreeningDialog,
+ 		CommonsScreeningDialog,
  		CalendarEventsDialog,
  		CallButton,
 +		TopBarSharedItems,
@@ -240,11 +240,11 @@ index 40f4c42..d5ef12d 100644
  	},
  
  	setup() {
-+		const plinthProjectRoom = useProjectRoom()
-+		const plinthIsMobile = useIsMobile()
++		const commonsProjectRoom = useProjectRoom()
++		const commonsIsMobile = useIsMobile()
  		return {
-+			// Plinth 0078: same rule as RightSidebar's chatInSidebar
-+			sidebarChatShownHere: computed(() => plinthProjectRoom.value && !plinthIsMobile.value),
++			// Commons 0078: same rule as RightSidebar's chatInSidebar
++			sidebarChatShownHere: computed(() => commonsProjectRoom.value && !commonsIsMobile.value),
  			AVATAR,
  			PARTICIPANT,
  			groupwareStore: useGroupwareStore(),
@@ -256,7 +256,7 @@ index 5d5682b..6a8245e 100644
  			</NcPopover>
  		</div>
  
-+		<!-- Plinth 0078: Shared items, beside the microphone (was a sidebar tab) -->
++		<!-- Commons 0078: Shared items, beside the microphone (was a sidebar tab) -->
 +		<TopBarSharedItems v-if="!isSidebar && showSharedItems" :token="token" />
 +
  		<LocalAudioControlButton
@@ -265,7 +265,7 @@ index 5d5682b..6a8245e 100644
 @@ -186,10 +189,12 @@ import IconPictureInPictureBottomRight from 'vue-material-design-icons/PictureIn
  import LocalAudioControlButton from '../CallView/shared/LocalAudioControlButton.vue'
  import LocalVideoControlButton from '../CallView/shared/LocalVideoControlButton.vue'
- import PlinthScreeningDialog from '../PlinthScreening/ScreeningDialog.vue'
+ import CommonsScreeningDialog from '../CommonsScreening/ScreeningDialog.vue'
 +import TopBarSharedItems from './TopBarSharedItems.vue'
  import IconBackground from '../../../img/material-icons/replace-background.svg?raw'
  import { useIsInCall } from '../../composables/useIsInCall.js'
@@ -281,13 +281,13 @@ index 5d5682b..6a8245e 100644
  		LocalAudioControlButton,
 +		TopBarSharedItems,
  		LocalVideoControlButton,
- 		PlinthScreeningDialog,
+ 		CommonsScreeningDialog,
  		NcActionButton,
 @@ -272,6 +278,11 @@ export default {
  			return this.pip.supported()
  		},
  
-+		// Plinth 0078: same rule as the sidebar tab it replaces (federated rooms need the capability)
++		// Commons 0078: same rule as the sidebar tab it replaces (federated rooms need the capability)
 +		showSharedItems() {
 +			return !this.conversation.remoteServer || hasTalkFeature(this.token, 'federated-shared-items')
 +		},

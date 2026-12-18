@@ -6,8 +6,8 @@ index 3f24cd9..81859b7 100644
  			</TransitionWrapper>
  
  			<ThreadHeader v-if="isSidebar && threadId" standalone />
--			<!-- Plinth 0071: people toggle with count; the drawer holds chat search and the participants list -->
-+			<!-- Plinth 0071: people toggle with count; the drawer holds chat search and the participants list.
+-			<!-- Commons 0071: people toggle with count; the drawer holds chat search and the participants list -->
++			<!-- Commons 0071: people toggle with count; the drawer holds chat search and the participants list.
 +				Exactly one drawer: this one in the main chat, or the sidebar chat when a call or project chat has it. -->
  			<ChatParticipantsDrawer
 -				v-if="isSidebar && !threadId"
@@ -28,7 +28,7 @@ index 3f24cd9..81859b7 100644
  			default: false,
  		},
 +
-+		// Plinth 0074: true when the sidebar already shows the chat (in a call or project room)
++		// Commons 0074: true when the sidebar already shows the chat (in a call or project room)
 +		sidebarChatShown: {
 +			type: Boolean,
 +			default: false,
@@ -40,7 +40,7 @@ index 3f24cd9..81859b7 100644
  	},
  
  	computed: {
-+		// Plinth 0074: the drawer shows where chat is shown, and never in a thread
++		// Commons 0074: the drawer shows where chat is shown, and never in a thread
 +		showChatDrawer() {
 +			return chatDrawerVisible({
 +				isSidebar: this.isSidebar,
@@ -57,7 +57,7 @@ index 80d6701..d824e63 100644
 --- a/src/components/RightSidebar/RightSidebar.vue
 +++ b/src/components/RightSidebar/RightSidebar.vue
 @@ -39,17 +39,7 @@
- 			<!-- Plinth 0054: no Turn off Waiting Room / Import email participants strip; the Waiting Room switch is in Settings → Meeting. -->
+ 			<!-- Commons 0054: no Turn off Waiting Room / Import email participants strip; the Waiting Room switch is in Settings → Meeting. -->
  		</template>
  		<NcAppSidebarTab
 -			v-if="contentState === 'search'"
@@ -150,8 +150,8 @@ index 80d6701..d824e63 100644
  	},
  
  	watch: {
--		// Plinth 0071: the Participants tab is gone wherever Chat is, so fall back to Chat
-+		// Plinth 0074: there is no Participants or Search tab; those requests open the chat drawer
+-		// Commons 0071: the Participants tab is gone wherever Chat is, so fall back to Chat
++		// Commons 0074: there is no Participants or Search tab; those requests open the chat drawer
  		activeTab: {
  			immediate: true,
  			handler(tab) {
@@ -194,7 +194,7 @@ index 80d6701..d824e63 100644
  		},
  
  		handleUpdateState(value) {
-+			// Plinth 0074: message search lives in the chat drawer, not a sidebar tab
++			// Commons 0074: message search lives in the chat drawer, not a sidebar tab
 +			if (value === 'search') {
 +				requestChatDrawerOpen(window.localStorage)
 +				return
@@ -226,9 +226,9 @@ index 00010ba..e270e56 100644
  import { isConversationPhoneRoom } from '../utils/conversation.ts'
 @@ -43,6 +43,21 @@ const isProjectRoom = useProjectRoom()
  const isMobile = useIsMobile()
- // Plinth: in a project room the chat lives in the right sidebar (desktop only)
+ // Commons: in a project room the chat lives in the right sidebar (desktop only)
  const chatInSidebar = computed(() => isProjectRoom.value && !isMobile.value)
-+// Plinth 0074: the main chat's participants drawer uses the same rules as the sidebar's chat drawer
++// Commons 0074: the main chat's participants drawer uses the same rules as the sidebar's chat drawer
 +const participantsCanSearch = computed(() => {
 +	const conversation = store.getters.conversation(props.token)
 +	if (!conversation) {
@@ -243,7 +243,7 @@ index 00010ba..e270e56 100644
 +	const canFullModerate = conversation?.participantType === PARTICIPANT.TYPE.OWNER || conversation?.participantType === PARTICIPANT.TYPE.MODERATOR
 +	return canFullModerate && participantsCanSearch.value
 +})
- // Plinth: the project stage must reflect the room's call state, not only whether this user has joined
+ // Commons: the project stage must reflect the room's call state, not only whether this user has joined
  const roomHasCall = computed(() => Boolean(store.getters.conversation(props.token)?.hasCall))
  const { joinCall } = useJoinCall()
 @@ -166,7 +181,7 @@ function handleDirectCall(routeToken: string) {

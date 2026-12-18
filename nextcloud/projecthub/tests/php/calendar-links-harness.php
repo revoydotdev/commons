@@ -5,10 +5,10 @@
 declare(strict_types=1);
 
 require __DIR__ . '/../../lib/Mail/CalendarLinks.php';
-require __DIR__ . '/../../../talk-patches/overlay/lib/Plinth/MeetingRecurrence.php';
+require __DIR__ . '/../../../talk-patches/overlay/lib/Commons/MeetingRecurrence.php';
 
 use OCA\ProjectHub\Mail\CalendarLinks;
-use OCA\Talk\Plinth\MeetingRecurrence;
+use OCA\Talk\Commons\MeetingRecurrence;
 
 $in = json_decode(file_get_contents(__DIR__ . '/../fixtures/calendar-links.inputs.json'), true, 512, JSON_THROW_ON_ERROR);
 $now = new DateTimeImmutable($in['now']);

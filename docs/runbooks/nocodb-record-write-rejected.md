@@ -13,7 +13,7 @@ are alerted absolutely.
 1. **Get the upstream message.** The 4xx body is what actually tells you the cause:
 
    ```bash
-   ${PLINTH_HOST} "tail -50 /var/www/${ORG_DOMAIN}/server/logs/error.log" | grep -o '\"msg\":\"[^\"]*\"'
+   ${COMMONS_HOST} "tail -50 /var/www/${ORG_DOMAIN}/server/logs/error.log" | grep -o '\"msg\":\"[^\"]*\"'
    ```
 
    The portal also logs `upstreamMessage` and `rejectedFields` on every
@@ -24,8 +24,8 @@ are alerted absolutely.
    more than once (for example strict unknown-field rejection and attachment-reference validation).
 
    ```bash
-   ${PLINTH_HOST} "journalctl -u nocodb-rebuild.service --no-pager | tail -30"
-   ${PLINTH_HOST} "sudo docker images | grep nocodb"
+   ${COMMONS_HOST} "journalctl -u nocodb-rebuild.service --no-pager | tail -30"
+   ${COMMONS_HOST} "sudo docker images | grep nocodb"
    ```
 
 3. **Prefer adapting our payload to rolling NocoDB back.** Both attachment outages were fixed in
@@ -34,7 +34,7 @@ are alerted absolutely.
    target image against **`xc_knex_migrationsv0`** (not `v2`), and stop and ask:
 
    ```bash
-   ${PLINTH_HOST} "sudo -u postgres psql -d nocodb -c 'SELECT name, migration_time FROM xc_knex_migrationsv0 ORDER BY id DESC LIMIT 10'"
+   ${COMMONS_HOST} "sudo -u postgres psql -d nocodb -c 'SELECT name, migration_time FROM xc_knex_migrationsv0 ORDER BY id DESC LIMIT 10'"
    ```
 
    `nocodb-local:previous` is not necessarily the image that ran before the last change. Check
@@ -45,7 +45,7 @@ are alerted absolutely.
    one NocoDB refuses:
 
    ```bash
-   ${PLINTH_HOST} "cd /var/www/${ORG_DOMAIN}/server && sudo -u http env NODE_ENV=production node scripts/nocodbAttachmentSmokeTest.mjs"
+   ${COMMONS_HOST} "cd /var/www/${ORG_DOMAIN}/server && sudo -u http env NODE_ENV=production node scripts/nocodbAttachmentSmokeTest.mjs"
    ```
 
    If `contract` passes and `ours/new` or `ours/kept` fails, NocoDB changed what it accepts and our
@@ -71,7 +71,7 @@ restores the previous image). For the full member flow, the lifecycle harness's 
 file, persist it to a member card, and read it back:
 
 ```bash
-${PLINTH_HOST} "cd /var/www/${ORG_DOMAIN}/server && sudo -u http env NODE_ENV=production node scripts/memberLifecycleTest.mjs"
+${COMMONS_HOST} "cd /var/www/${ORG_DOMAIN}/server && sudo -u http env NODE_ENV=production node scripts/memberLifecycleTest.mjs"
 ```
 
 ## Recovering stranded signups

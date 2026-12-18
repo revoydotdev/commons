@@ -1,7 +1,7 @@
 # Lemmy as the forum, and what a native forum would take
 
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- Copyright SL Revoy / Plinth contributors -->
+<!-- Copyright SL Revoy / Commons contributors -->
 
 Status: design note, not an implementation. `forum/v1` (interface, conformance
 suite, Lemmy adapter, GraphQL module) exists and passes against a fake Lemmy.

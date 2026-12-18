@@ -1,4 +1,4 @@
-# Plinth operator runbooks
+# Commons operator runbooks
 
 Neutral procedures for the four operational incidents covered by the bundled
 Prometheus alerts in `deploy/monitoring/alerts.yml`. Replace `<org-domain>`
@@ -6,13 +6,13 @@ and any placeholder paths with your deployment values. Never paste secrets,
 tokens, cookies or member data into tickets, chat or logs; use the redacted
 identifiers exposed by the operator endpoints.
 
-License: AGPL-3.0-or-later, copyright SL Revoy / Plinth contributors.
+License: AGPL-3.0-or-later, copyright SL Revoy / Commons contributors.
 
 ## Dead-letter jobs
 
-**Alert:** `PlinthDeadLetterJobs` — `sum(plinth_jobs_dead_letters) > 0` for 5m.
-Related: `PlinthJobWorkerStale` — `time() -
-max by (worker) (plinth_job_worker_last_seen_timestamp_seconds) > 300`.
+**Alert:** `CommonsDeadLetterJobs` — `sum(commons_jobs_dead_letters) > 0` for 5m.
+Related: `CommonsJobWorkerStale` — `time() -
+max by (worker) (commons_job_worker_last_seen_timestamp_seconds) > 300`.
 
 **Impact:** retryable background work (provisioning fan-out, plugin
 reconciliation, mail processing) has permanently exhausted its attempts and
@@ -29,8 +29,8 @@ progress once leases expire.
 2. Correlate with structured logs by job id and worker id, and check the
    affected plugin's `GET /api/plugins/<id>/status`. Never log full payloads if
    they may contain personal data or credentials.
-3. If the alert is `PlinthJobWorkerStale` instead, check `systemctl status
-   plinth-worker`, `journalctl -u plinth-worker`, clocks, `/etc/plinth/plinth.env`
+3. If the alert is `CommonsJobWorkerStale` instead, check `systemctl status
+   commons-worker`, `journalctl -u commons-worker`, clocks, `/etc/commons/commons.env`
    permissions, and queue connectivity. An expired lease consumes an attempt:
    a worker that keeps dying mid-job will eventually dead-letter its work.
 
@@ -53,18 +53,18 @@ progress once leases expire.
 
 ### Verify
 
-- Dead-letter count returns to zero (`plinth_jobs_dead_letters == 0`) and a
+- Dead-letter count returns to zero (`commons_jobs_dead_letters == 0`) and a
   replayed job reaches `completed`.
 - `GET /api/ops/summary` shows no stuck pending/leased backlog, worker
-  heartbeat timestamps advance, and `PlinthDeadLetterJobs` resolves after its
+  heartbeat timestamps advance, and `CommonsDeadLetterJobs` resolves after its
   `for` window.
 - Record what was done and why; preserve the dead job's error for post-incident
   review.
 
 ## Collective-parity drift
 
-**Alert:** `PlinthPluginDriftDetected` — `sum by (plugin)
-(plinth_plugin_drift_items) > 0` for 10m. Related: `PlinthHealthDownOrUnknown`.
+**Alert:** `CommonsPluginDriftDetected` — `sum by (plugin)
+(commons_plugin_drift_items) > 0` for 10m. Related: `CommonsHealthDownOrUnknown`.
 
 **Meaning:** the collective's desired membership, silos, groups or capability
 access no longer matches what a plugin observes upstream. A `DriftReport` has
@@ -78,9 +78,9 @@ establish state; `unknown`/`down` is never treated as clean.
    upstream edits first — doing so hides the source of drift.
 2. Break down items by `kind`:
    - `missing` — desired group/account/access absent upstream.
-   - `extra` — upstream group/account/access Plinth does not expect.
+   - `extra` — upstream group/account/access Commons does not expect.
    - `mismatched` — role, membership or attributes differ.
-   - `unmanaged` — outside Plinth's management scope; informational, not
+   - `unmanaged` — outside Commons's management scope; informational, not
      repairable.
 3. Compare expected state (identity `listMembers()`, group/policy config,
    desired silos) with actual upstream administration views read-only. Check
@@ -99,7 +99,7 @@ establish state; `unknown`/`down` is never treated as clean.
    upstream databases. Then reconcile; the drift should disappear.
 3. **Unmanaged or non-repairable items:** investigate ownership before any
    deletion. Never bulk-delete upstream accounts, groups or data. Record the
-   item and, if it is legitimately outside Plinth scope, leave it unmanaged or
+   item and, if it is legitimately outside Commons scope, leave it unmanaged or
    update management policy/config through review.
 4. **Upstream unreachable** (`down`/`unknown`): fix connectivity/credentials
    first; drift cannot be assessed from missing data.
@@ -108,7 +108,7 @@ establish state; `unknown`/`down` is never treated as clean.
 
 - Re-run reconciliation and confirm every plugin reports `inSync: true`,
   `status: 'ok'`, and no actionable items.
-- `plinth_plugin_drift_items{plugin}` returns to `0` and health returns to
+- `commons_plugin_drift_items{plugin}` returns to `0` and health returns to
   `ok`; the alert clears after its `for` window.
 - If repair unexpectedly removed access, pause further repair, restore the
   affected membership from the audited record/backup, and re-run reconciliation
@@ -117,13 +117,13 @@ establish state; `unknown`/`down` is never treated as clean.
 ## NocoDB SSO binding failures
 
 **Symptoms:** members loop between login and NocoDB, see an access-denied page,
-or nginx `/verify` rejects the NocoDB session cookie (`plinth_nc_sub`).
+or nginx `/verify` rejects the NocoDB session cookie (`commons_nc_sub`).
 
 **How the bridge works:** nginx forward-auth sends verified `Remote-Email`,
 `Remote-User` and `Remote-Groups` to the SSO bridge. The bridge canonicalizes
 the email, derives a deterministic NocoDB password with
 `NOCODB_SSO_SHARED_SECRET`, signs in or provisions the user, and sets NocoDB's
-auth cookie plus a binding cookie `plinth_nc_sub = HMAC(secret, canonical
+auth cookie plus a binding cookie `commons_nc_sub = HMAC(secret, canonical
 email)`. On each request `/verify` compares that binding with the currently
 authenticated identity.
 
@@ -139,7 +139,7 @@ authenticated identity.
    identical on every bridge replica and unchanged since cookies/users were
    created. A mismatch across replicas or a half-rotated secret invalidates
    derived passwords and binding tags. For planned rotation, update and restart
-   all replicas together, then have affected users sign out/clear `plinth_nc_sub`
+   all replicas together, then have affected users sign out/clear `commons_nc_sub`
    and `nc_xc_auth` cookies and re-enter through the portal. Ensure
    `NOCODB_API_TOKEN`, `NOCODB_BASE_ID` and `NOCODB_DATABASE_URL` are valid so
    the bridge's reset/invite path can re-establish accounts; prefer a planned
@@ -185,7 +185,7 @@ The Nextcloud plugin exposes `versionPins` and `checkUpgradeGuard(targetVersion)
 
 1. Back up the Nextcloud database, configuration, custom apps and data snapshot
    (or storage snapshot); verify the restore procedure is runnable. Back up
-   `/etc/plinth/plinth.env` to the secret store.
+   `/etc/commons/commons.env` to the secret store.
 2. Confirm the installed Nextcloud version and the ProjectHub app's supported
    range against the plugin's `versionPins`. Run
    `checkUpgradeGuard(targetVersion)` through the plugin/ops path; it returns
@@ -208,12 +208,12 @@ The Nextcloud plugin exposes `versionPins` and `checkUpgradeGuard(targetVersion)
 2. Watch for app compatibility errors; incompatible bundled apps must be
    updated or disabled before completing the upgrade. Preserve ProjectHub and
    its config.
-3. Restart Plinth API and worker, exit maintenance mode, and resume
+3. Restart Commons API and worker, exit maintenance mode, and resume
    reconciliation.
 
 ### Post-upgrade verification
 
-- `GET /api/healthz` reports `ok`; `PlinthHealthDownOrUnknown` clears and each
+- `GET /api/healthz` reports `ok`; `CommonsHealthDownOrUnknown` clears and each
   plugin health report is `ok`/`degraded` with no `down`/`unknown` probes.
 - Run reconciliation and confirm `inSync: true` with zero actionable drift; if
   drift appears, follow the collective-parity runbook and repair only

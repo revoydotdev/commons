@@ -31,7 +31,7 @@ index 56e4a47..f835ddc 100644
    loading: boolean;
    selectedCommunityChoice?: Choice;
    selectedCommunityIsNsfw: boolean;
-+  // Plinth: set when the forum lookup fails, so the page shows the pick-a-forum message.
++  // Commons: set when the forum lookup fails, so the page shows the pick-a-forum message.
 +  communityLookupFailed: boolean;
    initialCommunitiesRes: RequestState<ListCommunitiesResponse>;
    isIsomorphic: boolean;
@@ -57,7 +57,7 @@ index 56e4a47..f835ddc 100644
    }
  
 -  async fetchCommunity({ communityId }: CreatePostProps) {
-+  // Plinth: the navbar passes communityName when composing from a forum page.
++  // Commons: the navbar passes communityName when composing from a forum page.
 +  async fetchCommunity({ communityId, communityName }: CreatePostProps) {
 +    const form: GetCommunity = {};
      if (communityId) {
@@ -152,7 +152,7 @@ index 56e4a47..f835ddc 100644
        altText,
      } = this.props;
  
-+    // Plinth: posts are made from inside a forum. The forum comes from
++    // Commons: posts are made from inside a forum. The forum comes from
 +    // selectedCommunityChoice (PostForm), so community_id is not passed in
 +    // params, and nsfw is forced off because the NSFW checkbox was removed.
      const params: PostFormParams = {
@@ -204,14 +204,14 @@ index 56e4a47..f835ddc 100644
 +            {!selectedCommunityChoice &&
 +              forumRequested &&
 +              !communityLookupFailed && (
-+                // Plinth: forum still loading, so show the spinner, not the message.
++                // Commons: forum still loading, so show the spinner, not the message.
 +                <div className="text-center">
 +                  <Spinner />
 +                </div>
 +              )}
 +            {!selectedCommunityChoice &&
 +              !(forumRequested && !communityLookupFailed) && (
-+                // Plinth: no forum to post into (none given, or the lookup failed).
++                // Commons: no forum to post into (none given, or the lookup failed).
 +                <div className="alert alert-info" role="status">
 +                  <p className="mb-2">
 +                    {I18NextService.i18n.t("create_post_pick_forum")}
@@ -266,7 +266,7 @@ index 56e4a47..f835ddc 100644
        communityResponse: EMPTY_REQUEST,
      };
  
-+    // Plinth: communityName arrives from the navbar on forum pages.
++    // Commons: communityName arrives from the navbar on forum pages.
 +    const form: GetCommunity = {};
      if (communityId) {
 -      const form: GetCommunity = {

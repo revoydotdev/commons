@@ -24,13 +24,13 @@ test('no name anywhere keeps the prompt', () => {
 
 test('the join response carries the guest attendee name for anonymous guests only', () => {
 	assert.match(patch, /\+\t\tif \(\$this->userId === null && \$authenticatedEmailGuest === null && \$participant->isGuest\(\)\) \{/)
-	assert.match(patch, /\+\t\t\t\$data\['plinthGuestDisplayName'\] = \$participant->getAttendee\(\)->getDisplayName\(\);/)
+	assert.match(patch, /\+\t\t\t\$data\['commonsGuestDisplayName'\] = \$participant->getAttendee\(\)->getDisplayName\(\);/)
 	assert.match(patch, /\+\t\t\$response = new DataResponse\(\$data, Http::STATUS_OK, \$headers\);/)
 })
 
 test('both join paths restore the name right after the participant is set, and never throw', () => {
-	assert.match(patch, /\+\t\t\tuseGuestNameStore\(\)\.plinthRestoreFromJoin\(token, response\.data\.ocs\.data\)/)
-	assert.match(patch, /\+\t\t\t\tuseGuestNameStore\(pinia\)\.plinthRestoreFromJoin\(this\.currentRoomToken, response\.data\.ocs\.data\)/)
+	assert.match(patch, /\+\t\t\tuseGuestNameStore\(\)\.commonsRestoreFromJoin\(token, response\.data\.ocs\.data\)/)
+	assert.match(patch, /\+\t\t\t\tuseGuestNameStore\(pinia\)\.commonsRestoreFromJoin\(this\.currentRoomToken, response\.data\.ocs\.data\)/)
 	assert.match(patch, /\+\t\tif \(!actorStore\.isActorGuest \|\| actorStore\.displayName \|\| !actorStore\.actorId\) \{/)
-	assert.match(patch, /\+\t\t\tplinthRestoreFromJoinUnsafe\(token, data\)\n\+\t\t\} catch \(error\) \{/)
+	assert.match(patch, /\+\t\t\tcommonsRestoreFromJoinUnsafe\(token, data\)\n\+\t\t\} catch \(error\) \{/)
 })

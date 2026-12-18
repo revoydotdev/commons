@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 """Tests for upstream selection and fallback policy. No GPU, no network, no third-party packages."""
 
 import importlib.util

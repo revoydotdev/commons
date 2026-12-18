@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 import { getNamedType, getNullableType, isCompositeType, isListType, getOperationAST } from 'graphql';
 
 export const DEFAULT_LIMITS = Object.freeze({

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 const patch = readFileSync(new URL('../patches/0042-chairs-record.patch', import.meta.url), 'utf8')
 const added = patch.split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++')).join('\n')
 const removed = patch.split('\n').filter((l) => l.startsWith('-') && !l.startsWith('---')).join('\n')
-const resolver = readFileSync(new URL('../overlay/lib/Plinth/ProjectTierResolver.php', import.meta.url), 'utf8')
+const resolver = readFileSync(new URL('../overlay/lib/Commons/ProjectTierResolver.php', import.meta.url), 'utf8')
 
 test('start and stop no longer require moderator or proj-superadmin; they ask mayRecord', () => {
   assert.equal((added.match(/#\[RequireLoggedInParticipant\]/g) || []).length, 2)
@@ -15,8 +15,8 @@ test('start and stop no longer require moderator or proj-superadmin; they ask ma
 })
 
 test('start still requires the room to allow recording and video status', () => {
-  const ctrl = patch.split('@@').find((h) => h.includes('plinthRecordingOn'))
-  assert.ok(ctrl, 'plinthRecordingOn check kept in context')
+  const ctrl = patch.split('@@').find((h) => h.includes('commonsRecordingOn'))
+  assert.ok(ctrl, 'commonsRecordingOn check kept in context')
 })
 
 test('mayRecord: admins anywhere, otherwise effective chair of the room project, fails closed', () => {

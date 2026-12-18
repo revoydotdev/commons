@@ -14,8 +14,8 @@ index 4da98b8..861a330 100644
 @@ -965,9 +965,11 @@ h5.calendar-meeting__section,
  	}
  
- 	// Plinth 0056: Start Time at the leading edge, End Time at the trailing edge (label right-aligned).
-+	// Plinth 0061: Start Time and End Time sit next to each other at the leading edge.
+ 	// Commons 0056: Start Time at the leading edge, End Time at the trailing edge (label right-aligned).
++	// Commons 0061: Start Time and End Time sit next to each other at the leading edge.
  	&__line--times {
  		align-items: flex-start;
 -		justify-content: space-between;

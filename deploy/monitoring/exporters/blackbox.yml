@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
-# Blackbox exporter probe modules for Plinth.
+# Blackbox exporter probe modules for Commons.
 # Install as /etc/blackbox_exporter/blackbox.yml and restart blackbox_exporter.
 # Targets are supplied by Prometheus via relabel_configs; never hard-code
 # production hostnames in this file.

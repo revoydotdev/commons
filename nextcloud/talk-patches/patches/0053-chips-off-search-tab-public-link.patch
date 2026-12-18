@@ -23,7 +23,7 @@ index 404d466..edc9cfb 100644
 - */
 -function removeSelectedParticipant(value: Participant) {
 -	selectedAttendeeIds.value = selectedAttendeeIds.value.filter((id) => value.attendeeId !== id)
--	// Plinth: removing someone must also clear "invite all", or the meeting still goes to everyone.
+-	// Commons: removing someone must also clear "invite all", or the meeting still goes to everyone.
 -	checkSelection(selectedAttendeeIds.value)
 -}
 -
@@ -46,7 +46,7 @@ index 404d466..edc9cfb 100644
 -								:participant="participant"
 -								@update="removeSelectedParticipant" />
 -						</TransitionWrapper>
-+						<!-- Plinth 0053: no chips; the list itself shows who is selected (highlighted, with a check). -->
++						<!-- Commons 0053: no chips; the list itself shows who is selected (highlighted, with a check). -->
  						<ul v-if="filteredParticipants.length" class="calendar-meeting__attendees">
  							<SelectableParticipant
  								v-for="participant in filteredParticipants"
@@ -58,7 +58,7 @@ index 2436531..769c183 100644
  					:active="activeTab === 'shared-items'"
  					@showThreadsTab="handleUpdateState('threads')" />
  			</NcAppSidebarTab>
-+			<!-- Plinth 0053: message search as a tab beside Shared items (was the magnifier in the header). -->
++			<!-- Commons 0053: message search as a tab beside Shared items (was the magnifier in the header). -->
 +			<NcAppSidebarTab
 +				id="search-chat"
 +				key="search-chat"
@@ -94,7 +94,7 @@ index 2436531..769c183 100644
  :deep(.app-sidebar-tabs__nav) {
  	padding: 0 10px;
  
-+	// Plinth 0053: every tab shares the sidebar's width (Participants … Search chat), so none
++	// Commons 0053: every tab shares the sidebar's width (Participants … Search chat), so none
 +	// scrolls out of view; a caption that still does not fit is cut with an ellipsis.
 +	display: flex;
 +	padding-inline: 4px;
@@ -145,7 +145,7 @@ index 943c552..50f4b41 100644
 -						<IconMagnify :size="20" />
 -					</template>
 -				</NcButton>
-+				<!-- Plinth 0053: Search chat is a tab beside Shared items (RightSidebar.vue), not a header icon. -->
++				<!-- Commons 0053: Search chat is a tab beside Shared items (RightSidebar.vue), not a header icon. -->
  			</div>
  
  			<div class="content__scroller animated">
@@ -170,7 +170,7 @@ index 4f0ae3d..0f8c73f 100644
  
  <template>
  	<template v-if="canManage">
-+		<!-- Plinth 0053: a labelled primary button (purple, white text), like Start Call. -->
++		<!-- Commons 0053: a labelled primary button (purple, white text), like Start Call. -->
  		<NcButton
  			class="top-bar__public-link"
 -			variant="tertiary"
@@ -200,19 +200,19 @@ index 9a90324..f5d1ef4 100644
  			<!-- Upcoming meetings -->
  			<CalendarEventsDialog v-if="showCalendarEvents" :token="token" />
  
-+			<!-- Plinth 0053: Public Link sits beside Set Up a Meeting (global admins only; renders nothing otherwise) -->
++			<!-- Commons 0053: Public Link sits beside Set Up a Meeting (global admins only; renders nothing otherwise) -->
 +			<PublicLinkButton v-if="!isSidebar && projectChat && !isInCall" :token="token" />
 +
  			<CallButton v-if="!isInCall" class="top-bar__call" shrinkOnMobile />
  
- 			<!-- Plinth: in-call recording on/off (admins only, only where recording is possible) -->
+ 			<!-- Commons: in-call recording on/off (admins only, only where recording is possible) -->
 @@ -141,8 +144,6 @@
  
- 			<!-- Plinth project room: full screen as its own icon, the menu as a labelled Settings button -->
+ 			<!-- Commons project room: full screen as its own icon, the menu as a labelled Settings button -->
  			<div v-if="!isSidebar && projectChat" class="top-bar__menu">
--				<!-- Plinth: public link for this group (global admins only; renders nothing otherwise) -->
+-				<!-- Commons: public link for this group (global admins only; renders nothing otherwise) -->
 -				<PublicLinkButton v-if="!isInCall" :token="token" />
- 				<!-- Plinth: recording preferences (admins and working group chairs only; renders nothing otherwise) -->
+ 				<!-- Commons: recording preferences (admins and working group chairs only; renders nothing otherwise) -->
  				<RecordingButton v-if="!isInCall" :token="token" />
  				<NcButton
 @@ -520,6 +521,7 @@ export default {

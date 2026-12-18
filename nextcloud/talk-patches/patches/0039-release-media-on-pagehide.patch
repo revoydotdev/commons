@@ -6,7 +6,7 @@ index 16161e3..e0cf65f 100644
  
  	this._tracks = []
  
-+	// Plinth 0039: release the camera and microphone as soon as the page starts to unload.
++	// Commons 0039: release the camera and microphone as soon as the page starts to unload.
 +	// Reloading a page in a call with both on froze Vivaldi 8.3 (Chromium) for good on Linux: the
 +	// renderer's main thread blocked in its own media teardown. Stopping the tracks in pagehide hands
 +	// the devices back before that teardown, so it has nothing live left to wait on. pagehide fires

@@ -22,19 +22,19 @@ for the domain, forwarding or storing to the canonical **non-www**
 ## First look — which of the two is it?
 
 ```bash
-${PLINTH_HOST} "curl -s -o /dev/null -w 'healthz http=%{http_code} in %{time_total}s\n' https://${ORG_DOMAIN}/api/healthz"
-${PLINTH_HOST} "curl -s https://${ORG_DOMAIN}/api/healthz | python3 -m json.tool | grep -A5 mailgunInboundRoute"
+${COMMONS_HOST} "curl -s -o /dev/null -w 'healthz http=%{http_code} in %{time_total}s\n' https://${ORG_DOMAIN}/api/healthz"
+${COMMONS_HOST} "curl -s https://${ORG_DOMAIN}/api/healthz | python3 -m json.tool | grep -A5 mailgunInboundRoute"
 ```
 
 - **HTTP 200 with `\"ok\": false`** → the route really is wrong, or the Mailgun API
   call failed. Read the `error` field, then see below.
-- **Non-200, slow, or no answer** → this is not a Mailgun problem. `plinth-api`
+- **Non-200, slow, or no answer** → this is not a Mailgun problem. `commons-api`
   is down or degraded; work `portal-down.md` instead.
 
 A failed lookup is also logged, so there is a trace on the host:
 
 ```bash
-${PLINTH_HOST} "sudo grep 'mailgun inbound route check failed' /var/www/${ORG_DOMAIN}/server/logs/combined.log | tail -20"
+${COMMONS_HOST} "sudo grep 'mailgun inbound route check failed' /var/www/${ORG_DOMAIN}/server/logs/combined.log | tail -20"
 ```
 
 ## If the route is genuinely wrong
@@ -42,7 +42,7 @@ ${PLINTH_HOST} "sudo grep 'mailgun inbound route check failed' /var/www/${ORG_DO
 List what Mailgun actually holds:
 
 ```bash
-${PLINTH_HOST} "curl -s -u \"api:\$(sudo grep -oP 'MAILGUN_API_KEY=\K.*' /var/www/${ORG_DOMAIN}/server/.env.production | tr -d '\\\"')\" 'https://api.mailgun.net/v3/routes?limit=100' | python3 -m json.tool"
+${COMMONS_HOST} "curl -s -u \"api:\$(sudo grep -oP 'MAILGUN_API_KEY=\K.*' /var/www/${ORG_DOMAIN}/server/.env.production | tr -d '\\\"')\" 'https://api.mailgun.net/v3/routes?limit=100' | python3 -m json.tool"
 ```
 
 Two common failure shapes:
@@ -58,7 +58,7 @@ Fix in the Mailgun dashboard (Receiving → Routes), then confirm the probe
 recovers within ~30s:
 
 ```bash
-${PLINTH_HOST} "curl -s 'http://127.0.0.1:9115/probe?module=http_mailgun_route_healthz&target=https://${ORG_DOMAIN}/api/healthz' | grep ^probe_success"
+${COMMONS_HOST} "curl -s 'http://127.0.0.1:9115/probe?module=http_mailgun_route_healthz&target=https://${ORG_DOMAIN}/api/healthz' | grep ^probe_success"
 ```
 
 ## If it flapped for exactly one interval and cleared itself
@@ -78,7 +78,7 @@ Check first that the negative TTL is still short, and that the Mailgun API is
 answering inside the 2s `TIMEOUT_MS` — it normally responds in ~0.1s:
 
 ```bash
-${PLINTH_HOST} "curl -s -o /dev/null -w '%{time_total}s http=%{http_code}\n' -u \"api:\$(sudo grep -oP 'MAILGUN_API_KEY=\K.*' /var/www/${ORG_DOMAIN}/server/.env.production | tr -d '\\\"')\" 'https://api.mailgun.net/v3/routes?limit=100'"
+${COMMONS_HOST} "curl -s -o /dev/null -w '%{time_total}s http=%{http_code}\n' -u \"api:\$(sudo grep -oP 'MAILGUN_API_KEY=\K.*' /var/www/${ORG_DOMAIN}/server/.env.production | tr -d '\\\"')\" 'https://api.mailgun.net/v3/routes?limit=100'"
 ```
 
 ## Related

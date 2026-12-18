@@ -1,12 +1,12 @@
-# Plinth Nextcloud office sidecars
+# Commons Nextcloud office sidecars
 
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- Copyright SL Revoy / Plinth contributors -->
+<!-- Copyright SL Revoy / Commons contributors -->
 
 Optional container/systemd templates for Nextcloud document editing and push
 notifications. Both units are templates: render them with the deployment
-environment so `${ORG_DOMAIN}` (and `${PLINTH_HOST}` in the notification
-comment) match your Plinth host before installing.
+environment so `${ORG_DOMAIN}` (and `${COMMONS_HOST}` in the notification
+comment) match your Commons host before installing.
 
 ## Files
 
@@ -56,7 +56,7 @@ sudo systemctl daemon-reload
 systemctl enable --now notify_push.service
 ```
 
-Configure the reverse proxy so `https://${PLINTH_HOST}/push` forwards to
+Configure the reverse proxy so `https://${COMMONS_HOST}/push` forwards to
 `http://127.0.0.1:7867` (including websocket upgrade headers), then enable
 the app and register the endpoint:
 
@@ -73,4 +73,4 @@ curl -s http://127.0.0.1:7867/health
 ```
 
 No credentials, certificates or keys belong in this directory; keep them in
-root-owned files under `/etc/plinth` or in your secret store.
+root-owned files under `/etc/commons` or in your secret store.

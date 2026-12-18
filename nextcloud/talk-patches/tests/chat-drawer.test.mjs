@@ -1,4 +1,4 @@
-// Plinth 0071: participants drawer open state (overlay/src/utils/chatDrawer.js).
+// Commons 0071: participants drawer open state (overlay/src/utils/chatDrawer.js).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { dirname, join } from 'node:path'
@@ -44,7 +44,7 @@ test('a storage that throws is treated as closed and never throws', () => {
 	assert.equal(D.readChatDrawerOpen(null), false)
 })
 
-// Plinth 0074: exactly one drawer where chat is shown, none in a thread.
+// Commons 0074: exactly one drawer where chat is shown, none in a thread.
 test('main chat outside a call shows the drawer', () => {
 	assert.equal(D.chatDrawerVisible({ isSidebar: false, threadId: null, sidebarChatShown: false }), true)
 })

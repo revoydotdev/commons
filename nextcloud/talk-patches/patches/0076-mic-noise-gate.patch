@@ -14,7 +14,7 @@ index 754d280..c5fe061 100644
  
  	this._noiseSuppressor = new NoiseSuppressor()
  
-+	// Plinth 0076: conservative gate/click ducker on the microphone only (after noise suppression)
++	// Commons 0076: conservative gate/click ducker on the microphone only (after noise suppression)
 +	this._noiseGate = new NoiseGate()
 +
  	this._videoTrackConstrainer = new TrackConstrainer()

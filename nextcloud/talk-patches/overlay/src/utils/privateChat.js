@@ -1,5 +1,5 @@
 /**
- * Plinth 0079: Zoom-style private messages in a group room's chat, carried by Talk's own one-to-one
+ * Commons 0079: Zoom-style private messages in a group room's chat, carried by Talk's own one-to-one
  * conversations (Talk has no message that only one person in a group room can see). The composer's "To:"
  * row picks Everyone (the room) or one member; a private message is posted to the 1:1 conversation with that
  * member, and private messages to and from members of this room appear in the room's chat under
@@ -145,7 +145,7 @@ export function addPrivateItem(items, item, limit = 200) {
 }
 
 /**
- * Plinth 0080: each person you exchange private messages with gets their own colour (pill, chip, group edge),
+ * Commons 0080: each person you exchange private messages with gets their own colour (pill, chip, group edge),
  * picked at random among the colours nobody else in the room has yet. All are dark enough for white text
  * (6:1 or better).
  */

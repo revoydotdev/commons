@@ -8,7 +8,7 @@ strips comments, so edit settings through the admin API
 initial configuration only. Parse the file with a TOML parser, never by
 grepping for section headers.
 
-License: AGPL-3.0-or-later, copyright SL Revoy / Plinth contributors.
+License: AGPL-3.0-or-later, copyright SL Revoy / Commons contributors.
 
 ## Files
 
@@ -50,5 +50,5 @@ secrets during rendering and are never committed.
 - Publish or disable Stalwart DKIM selectors; if the selectors are not in DNS,
   signing produces failed signatures even though the relay signs with its own
   aligned DKIM.
-- Monitor the queue and delivery failures via the `plinth_stalwart_*`
+- Monitor the queue and delivery failures via the `commons_stalwart_*`
   textfile metrics and the queue-stuck runbook.

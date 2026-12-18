@@ -2,7 +2,7 @@
  * GET /api/sovereignty: public-safe sovereignty report (no member data).
  * Returns true when it handled the request.
  * @license AGPL-3.0-or-later
- * Copyright SL Revoy / Plinth contributors
+ * Copyright SL Revoy / Commons contributors
  */
 
 import { Buffer } from 'node:buffer';

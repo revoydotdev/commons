@@ -1,5 +1,5 @@
 /**
- * Organization configuration and policy defaults for the Plinth kernel.
+ * Organization configuration and policy defaults for the Commons kernel.
  * Every value here is org-agnostic; deployments override via configuration.
  * @license AGPL-3.0-or-later
  */

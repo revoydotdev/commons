@@ -1,7 +1,7 @@
 # Forum UI patch no longer applies
 
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- Copyright SL Revoy / Plinth contributors -->
+<!-- Copyright SL Revoy / Commons contributors -->
 
 Use when `plugins/forum/ui/build.sh` fails with `error: patch failed` after the
 lemmy-ui tag was bumped. Nothing is broken in production: the running image is

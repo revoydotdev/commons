@@ -6,7 +6,7 @@ index 114d183..9d0797b 100644
  					:localMediaModel="localMediaModel"
  					:localCallParticipantModel="localCallParticipantModel"
  					:sharedDatas="sharedDatas"
-+					:plinthMainPeerId="plinthMainPeerId"
++					:commonsMainPeerId="commonsMainPeerId"
  					v-bind="$attrs"
  					@selectVideo="handleSelectVideo"
  					@clickLocalVideo="handleClickLocalVideo" />
@@ -14,10 +14,10 @@ index 114d183..9d0797b 100644
  			return this.callViewStore.isGrid && !this.isSidebar
  		},
  
-+		// Plinth 0032: the remote participant whose camera fills the main view. The stripe leaves them out
++		// Commons 0032: the remote participant whose camera fills the main view. The stripe leaves them out
 +		// instead of showing a grey name-only placeholder in their place. Mirrors the v-if chain of the
 +		// promoted view; null when a screen or the local camera is in the main view.
-+		plinthMainPeerId() {
++		commonsMainPeerId() {
 +			if (this.devMode || this.isGrid || this.isSidebar || !this.callParticipantModels.length) {
 +				return null
 +			}
@@ -42,8 +42,8 @@ index b13fc0c..82d7df7 100644
  	},
  
  	props: {
-+		// Plinth 0032: peer shown in the main view, left out of the stripe
-+		plinthMainPeerId: {
++		// Commons 0032: peer shown in the main view, left out of the stripe
++		commonsMainPeerId: {
 +			type: String,
 +			default: null,
 +		},
@@ -56,7 +56,7 @@ index b13fc0c..82d7df7 100644
  				return Array.from(Array(this.dummies).keys())
  			} else {
 -				return this.callParticipantModels
-+				return this.callParticipantModels.filter((model) => !this.plinthHidesFromStripe(model))
++				return this.callParticipantModels.filter((model) => !this.commonsHidesFromStripe(model))
  			}
  		},
  
@@ -65,7 +65,7 @@ index b13fc0c..82d7df7 100644
  			// however, if a screen share is in progress, it means the video of the presenting user is not visible,
  			// so we can show it in the stripe
 -			return this.videos.length <= 1 && !this.screens.length
-+			// Plinth 0032: count everyone, including the participant left out of the stripe
++			// Commons 0032: count everyone, including the participant left out of the stripe
 +			return (this.devMode ? this.videos.length : this.callParticipantModels.length) <= 1 && !this.screens.length
  		},
  
@@ -74,10 +74,10 @@ index b13fc0c..82d7df7 100644
  		},
  
  		orderedVideos() {
-+			return this.plinthOrderedVideosAll.filter((model) => !this.plinthHidesFromStripe(model))
++			return this.commonsOrderedVideosAll.filter((model) => !this.commonsHidesFromStripe(model))
 +		},
 +
-+		plinthOrderedVideosAll() {
++		commonsOrderedVideosAll() {
  			// Dynamic ordering is not possible for guests because
  			// participants store is not initialized
  			if (this.isGuestNonModerator || this.devMode) {
@@ -85,8 +85,8 @@ index b13fc0c..82d7df7 100644
  	},
  
  	methods: {
-+		plinthHidesFromStripe(model) {
-+			return !this.devMode && this.isStripe && !!this.plinthMainPeerId && model?.attributes?.peerId === this.plinthMainPeerId
++		commonsHidesFromStripe(model) {
++			return !this.devMode && this.isStripe && !!this.commonsMainPeerId && model?.attributes?.peerId === this.commonsMainPeerId
 +		},
 +
  		t,
@@ -100,7 +100,7 @@ index 89db3d9..041edbf 100644
  					return
  				}
  
-+				console.error('[Plinth] screen share failed:', err && err.name, err && err.message)
++				console.error('[Commons] screen share failed:', err && err.name, err && err.message)
 +
  				// Picker cancelled or sharing failed: drop the window opened for this share
  				if (this.pip.state.openedForShare) {
@@ -109,7 +109,7 @@ index 89db3d9..041edbf 100644
  					case 'PERMISSION_DENIED':
  					case 'NotAllowedError':
  						break
-+					// Plinth 0032: name the cause; the generic message gave people nothing to act on
++					// Commons 0032: name the cause; the generic message gave people nothing to act on
 +					case 'NotReadableError':
 +					case 'NotFoundError':
 +					case 'AbortError':
@@ -135,7 +135,7 @@ index 8dad079..66f3840 100644
  	isGrid?: boolean | null
  	isStripeOpen?: boolean | null
  	clearLast?: boolean
-+	// Plinth 0032: false for temporary switches (screen share) that must not become the saved preference
++	// Commons 0032: false for temporary switches (screen share) that must not become the saved preference
 +	persist?: boolean
  }
  
@@ -145,9 +145,9 @@ index 8dad079..66f3840 100644
  			// from a previous call is not carried over
  			this.setSelectedVideoPeerId(null)
 -			const gridPreference = BrowserStorage.getItem(`callprefs-${conversation.token}-isgrid`)
-+			// Plinth 0032: a share still running when the last call ended must not carry over
++			// Commons 0032: a share still running when the last call ended must not carry over
 +			this.presentationStarted = false
-+			// Plinth 0032: new key. The old one was overwritten with "speaker view" by every screen share,
++			// Commons 0032: new key. The old one was overwritten with "speaker view" by every screen share,
 +			// so it no longer says what anyone chose.
 +			const gridPreference = BrowserStorage.getItem(`callprefs-${conversation.token}-isgrid2`)
  			const isGrid = gridPreference === null

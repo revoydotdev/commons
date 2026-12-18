@@ -19,7 +19,7 @@ function extractNewFile(path) {
   }
   return body.join('\n')
 }
-const dir = mkdtempSync(join(tmpdir(), 'plinth-gov-'))
+const dir = mkdtempSync(join(tmpdir(), 'commons-gov-'))
 const file = join(dir, 'gov.mjs')
 writeFileSync(file, extractNewFile('src/utils/webrtc/ReceivedVideoQualityGovernor.js'))
 const { LevelController, aggregateSample, initialLevel, MAX_LEVEL } = await import(file)
@@ -106,5 +106,5 @@ test('CallView maps levels to layers and no longer caps full rate at 8 participa
   assert.match(added, /if \(level <= 0\) \{\s*\n\+\s*spatial = SIMULCAST\.HIGH/)
   assert.match(added, /spatial = level >= 3 \? SIMULCAST\.MEDIUM : SIMULCAST\.HIGH/)
   assert.match(added, /spatial = level === 1 \? SIMULCAST\.MEDIUM : SIMULCAST\.LOW/)
-  assert.match(added, /this\.plinthReceiveGovernor\?\.stop\(\)/)
+  assert.match(added, /this\.commonsReceiveGovernor\?\.stop\(\)/)
 })

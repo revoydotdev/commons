@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -65,7 +65,7 @@ test('pool accepts a query-runner object and rejects invalid runners', async () 
 });
 
 test('migration runner applies sorted SQL files once and records filenames', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'plinth-migrations-'));
+  const dir = await mkdtemp(join(tmpdir(), 'commons-migrations-'));
   try {
     await writeFile(join(dir, '002_second.sql'), 'SELECT 2;\n', 'utf8');
     await writeFile(join(dir, '001_first.sql'), 'SELECT 1;\n', 'utf8');
@@ -107,7 +107,7 @@ test('migration runner applies sorted SQL files once and records filenames', asy
 });
 
 test('migration runner is idempotent on a second run', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'plinth-migrations-'));
+  const dir = await mkdtemp(join(tmpdir(), 'commons-migrations-'));
   try {
     await writeFile(join(dir, '001_first.sql'), 'SELECT 1;\n', 'utf8');
     await writeFile(join(dir, '002_second.sql'), 'SELECT 2;\n', 'utf8');
@@ -335,8 +335,8 @@ test('runAllMigrations adds the tables-native migration only when that plugin is
     return { result, executed };
   };
   const without = await run([]);
-  assert.ok(!without.result.applied.includes('001_plinth_tables.sql'));
+  assert.ok(!without.result.applied.includes('001_commons_tables.sql'));
   const withTables = await run(['tables-native']);
-  assert.ok(withTables.result.applied.includes('001_plinth_tables.sql'));
-  assert.ok(withTables.executed.some((sql) => /plinth_tables\.records/.test(sql)));
+  assert.ok(withTables.result.applied.includes('001_commons_tables.sql'));
+  assert.ok(withTables.executed.some((sql) => /commons_tables\.records/.test(sql)));
 });

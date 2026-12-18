@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
 # Nextcloud release-visibility probe.
 #
@@ -24,23 +24,23 @@
 # Runs as user http (group http can write the textfile directory). checkupdates
 # must not run as root.
 #
-# Run by plinth-nextcloud-release.timer (daily). Alerts live in
+# Run by commons-nextcloud-release.timer (daily). Alerts live in
 # deploy/monitoring/alerts.yml.
 set -u
 
-if [[ -r /etc/plinth/plinth.env ]]; then
+if [[ -r /etc/commons/commons.env ]]; then
   set -a
   # shellcheck disable=SC1091
-  . /etc/plinth/plinth.env
+  . /etc/commons/commons.env
   set +a
 fi
 
 : "${ORG_DOMAIN:=example.org}"
-: "${PLINTH_ROOT:=/opt/plinth}"
+: "${COMMONS_ROOT:=/opt/commons}"
 : "${TEXTFILE_DIR:=/var/lib/node_exporter/textfile_collector}"
 TEXTFILE_DIR="${TEXTFILE_DIR%/}"
 
-OUT="$TEXTFILE_DIR/plinth_nextcloud_release.prom"
+OUT="$TEXTFILE_DIR/commons_nextcloud_release.prom"
 
 ver_major() { printf '%s' "${1%%.*}"; }
 # Strip pacman's -pkgrel suffix: 34.0.4-1 -> 34.0.4
@@ -87,32 +87,32 @@ installed_major=$(ver_major "$installed"); installed_major=${installed_major:-0}
 repo_major=0
 [[ $repo_known -eq 1 ]] && repo_major=$(ver_major "$repo")
 
-tmp=$(mktemp "$TEXTFILE_DIR/.plinth_nextcloud_release.XXXXXX")
+tmp=$(mktemp "$TEXTFILE_DIR/.commons_nextcloud_release.XXXXXX")
 {
-  echo '# HELP plinth_nextcloud_release_probe_ok 1 when the Nextcloud release probe could read pacman and checkupdates'
-  echo '# TYPE plinth_nextcloud_release_probe_ok gauge'
-  echo "plinth_nextcloud_release_probe_ok $probe_ok"
-  echo '# HELP plinth_nextcloud_pinned 1 when pacman IgnorePkg holds nextcloud back'
-  echo '# TYPE plinth_nextcloud_pinned gauge'
-  echo "plinth_nextcloud_pinned $pinned"
-  echo '# HELP plinth_nextcloud_installed_major Installed Nextcloud major version'
-  echo '# TYPE plinth_nextcloud_installed_major gauge'
-  echo "plinth_nextcloud_installed_major $installed_major"
-  echo '# HELP plinth_nextcloud_repo_version_known 1 when the available repo version could be determined'
-  echo '# TYPE plinth_nextcloud_repo_version_known gauge'
-  echo "plinth_nextcloud_repo_version_known $repo_known"
-  echo '# HELP plinth_nextcloud_repo_major Major version available in the repo (0 = unknown)'
-  echo '# TYPE plinth_nextcloud_repo_major gauge'
-  echo "plinth_nextcloud_repo_major $repo_major"
-  echo '# HELP plinth_nextcloud_update_available 1 when a newer Nextcloud is available than the installed one'
-  echo '# TYPE plinth_nextcloud_update_available gauge'
-  echo "plinth_nextcloud_update_available $update_available"
-  echo '# HELP plinth_nextcloud_major_update_available 1 when the available Nextcloud is a newer major'
-  echo '# TYPE plinth_nextcloud_major_update_available gauge'
-  echo "plinth_nextcloud_major_update_available $major_behind"
-  echo '# HELP plinth_nextcloud_release_check_timestamp_seconds Unix time of the last Nextcloud release check'
-  echo '# TYPE plinth_nextcloud_release_check_timestamp_seconds gauge'
-  echo "plinth_nextcloud_release_check_timestamp_seconds $(date +%s)"
+  echo '# HELP commons_nextcloud_release_probe_ok 1 when the Nextcloud release probe could read pacman and checkupdates'
+  echo '# TYPE commons_nextcloud_release_probe_ok gauge'
+  echo "commons_nextcloud_release_probe_ok $probe_ok"
+  echo '# HELP commons_nextcloud_pinned 1 when pacman IgnorePkg holds nextcloud back'
+  echo '# TYPE commons_nextcloud_pinned gauge'
+  echo "commons_nextcloud_pinned $pinned"
+  echo '# HELP commons_nextcloud_installed_major Installed Nextcloud major version'
+  echo '# TYPE commons_nextcloud_installed_major gauge'
+  echo "commons_nextcloud_installed_major $installed_major"
+  echo '# HELP commons_nextcloud_repo_version_known 1 when the available repo version could be determined'
+  echo '# TYPE commons_nextcloud_repo_version_known gauge'
+  echo "commons_nextcloud_repo_version_known $repo_known"
+  echo '# HELP commons_nextcloud_repo_major Major version available in the repo (0 = unknown)'
+  echo '# TYPE commons_nextcloud_repo_major gauge'
+  echo "commons_nextcloud_repo_major $repo_major"
+  echo '# HELP commons_nextcloud_update_available 1 when a newer Nextcloud is available than the installed one'
+  echo '# TYPE commons_nextcloud_update_available gauge'
+  echo "commons_nextcloud_update_available $update_available"
+  echo '# HELP commons_nextcloud_major_update_available 1 when the available Nextcloud is a newer major'
+  echo '# TYPE commons_nextcloud_major_update_available gauge'
+  echo "commons_nextcloud_major_update_available $major_behind"
+  echo '# HELP commons_nextcloud_release_check_timestamp_seconds Unix time of the last Nextcloud release check'
+  echo '# TYPE commons_nextcloud_release_check_timestamp_seconds gauge'
+  echo "commons_nextcloud_release_check_timestamp_seconds $(date +%s)"
 } > "$tmp"
 chmod 644 "$tmp"
 mv "$tmp" "$OUT"

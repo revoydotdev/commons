@@ -2,11 +2,11 @@
 
 - **Status:** Accepted
 - **Scope:** `packages/core/src/health.mjs`, plugins, ops module, monitoring
-- **License:** AGPL-3.0-or-later, copyright SL Revoy / Plinth contributors
+- **License:** AGPL-3.0-or-later, copyright SL Revoy / Commons contributors
 
 ## Context
 
-Plinth aggregates health from identity, every enabled plugin and the ops
+Commons aggregates health from identity, every enabled plugin and the ops
 module, and uses reconciliation reports to detect drift between desired and
 upstream state. Naive implementations have two failure modes:
 
@@ -34,16 +34,16 @@ missing or partial information.
    explaining why.
 4. **Unknown is not healthy:** `/api/healthz` returns HTTP 200 only when the
    aggregate is `ok`; everything else returns 503. The
-   `PlinthHealthDownOrUnknown` alert fires when the aggregate metric reports
+   `CommonsHealthDownOrUnknown` alert fires when the aggregate metric reports
    `status="down"` or `status="unknown"`.
 5. **Structured reports:** health returns `{ status, probes, total, counts,
    summary?, checkedAt? }`, where each probe has `name`, `status` and optional
    non-secret `message`/`latencyMs`/`details`. Expected upstream unreachability
    is reported as `down`/`unknown` probes; unexpected exceptions in a plugin
    health call are caught by the app and treated as `down`.
-6. **Metrics reflect reality:** `plinth_health_status{status}` exposes one-hot
+6. **Metrics reflect reality:** `commons_health_status{status}` exposes one-hot
    values for all statuses so a missing scrape is distinguishable in
-   Prometheus (and `plinth_up` covers process liveness).
+   Prometheus (and `commons_up` covers process liveness).
 
 ### Drift and repair semantics
 
@@ -55,7 +55,7 @@ missing or partial information.
 2. **Drift items are explicit:** `kind` is `missing`, `extra`, `mismatched` or
    `unmanaged`; items carry stable ids, optional non-secret expected/actual
    values, and `repairable`.
-3. **Unmanaged is not drift to delete.** Objects outside Plinth's management
+3. **Unmanaged is not drift to delete.** Objects outside Commons's management
    scope are reported as `unmanaged` with `repairable: false` for operator
    awareness; repair never deletes them.
 4. **Repair only fixes repairable items and reports truthfully.** `repair`
@@ -70,16 +70,16 @@ missing or partial information.
    `allowed: false` when compatibility is unknown or outside the declared range
    instead of assuming an upgrade is safe.
 7. **Zero-valued series are emitted.** Metrics such as
-   `plinth_plugin_drift_items{plugin}` and `plinth_jobs_dead_letters` are
+   `commons_plugin_drift_items{plugin}` and `commons_jobs_dead_letters` are
    present at `0` so dashboards and alerts can distinguish healthy silence from
    a broken exporter.
 
 ### Monitoring consequences
 
 The bundle in `deploy/monitoring/alerts.yml` alerts on the honest states:
-`PlinthDeadLetterJobs` (dead-letter count > 0), `PlinthPluginDriftDetected`
-(actionable drift items > 0 for 10m), `PlinthHealthDownOrUnknown` (aggregate
-`down` or `unknown` for 5m), and `PlinthJobWorkerStale` (worker heartbeat older
+`CommonsDeadLetterJobs` (dead-letter count > 0), `CommonsPluginDriftDetected`
+(actionable drift items > 0 for 10m), `CommonsHealthDownOrUnknown` (aggregate
+`down` or `unknown` for 5m), and `CommonsJobWorkerStale` (worker heartbeat older
 than five minutes). Operator procedures are in [`docs/RUNBOOKS.md`](RUNBOOKS.md).
 
 ## Consequences

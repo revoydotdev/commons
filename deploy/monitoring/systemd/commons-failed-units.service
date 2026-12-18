@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Commons contributors
+#
+# Install as /etc/systemd/system/commons-failed-units.service.
+# Configuration comes from /etc/commons/commons.env (ORG_DOMAIN, COMMONS_ROOT,
+# TEXTFILE_DIR).
+[Unit]
+Description=Commons failed-systemd-unit probe (textfile metric)
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/commons/commons.env
+# Root: needs write access to the node_exporter textfile collector directory.
+ExecStart=/bin/bash ${COMMONS_ROOT}/deploy/monitoring/probes/check-failed-units.sh

@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Commons contributors
+#
+# Install as ~/.config/systemd/user/commons-alert-watcher.timer and enable with
+#   systemctl --user enable --now commons-alert-watcher.timer
+
+[Unit]
+Description=Poll Alertmanager for BlackboxProbeFailing every 60s
+Documentation=file:/opt/commons/docs/RUNBOOKS.md
+After=graphical-session.target network-online.target
+
+[Timer]
+# Fire 30s after the timer unit starts (gives session DBUS/SSH time to settle)
+OnStartupSec=30s
+# Then every 60s thereafter
+OnUnitInactiveSec=60s
+# Randomise up to 5s to avoid thundering-herd if multiple sessions share timers
+RandomizedDelaySec=5s
+# Run the service even if the previous run didn't finish cleanly
+Persistent=false
+Unit=commons-alert-watcher.service
+
+[Install]
+WantedBy=timers.target

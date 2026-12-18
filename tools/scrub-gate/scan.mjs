@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 
 import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
@@ -10,8 +10,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const SKIP_DIRS = new Set(['.git', 'node_modules', '.staging-input']);
 
-const SELF_TEST_PATTERN = 'PLINTH_SCRUB_SELFTEST_TOKEN_[0-9A-F]+';
-const SELF_TEST_TOKEN = 'PLINTH_SCRUB_SELFTEST_TOKEN_9F3A2C';
+const SELF_TEST_PATTERN = 'COMMONS_SCRUB_SELFTEST_TOKEN_[0-9A-F]+';
+const SELF_TEST_TOKEN = 'COMMONS_SCRUB_SELFTEST_TOKEN_9F3A2C';
 
 const TOOL_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const PUBLIC_PATTERNS_FILE = path.join(TOOL_DIR, 'public-patterns.txt');
@@ -261,7 +261,7 @@ function parseArgs(argv) {
 
 async function runSelfTest() {
   const scriptPath = fileURLToPath(import.meta.url);
-  const tempRoot = await mkdtemp(path.join(tmpdir(), 'plinth-scrub-selftest-'));
+  const tempRoot = await mkdtemp(path.join(tmpdir(), 'commons-scrub-selftest-'));
 
   try {
     const patternsPath = path.join(tempRoot, 'patterns.txt');

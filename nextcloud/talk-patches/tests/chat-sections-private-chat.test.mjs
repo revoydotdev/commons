@@ -1,4 +1,4 @@
-// Plinth 0079/0083: collapsible Chat section (all collapsed stays in the sidebar since 0083), "Expand Chat"; Zoom-style private messages
+// Commons 0079/0083: collapsible Chat section (all collapsed stays in the sidebar since 0083), "Expand Chat"; Zoom-style private messages
 // carried by 1:1 conversations, from the composer's To: row, the participants list and chat author names.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -15,7 +15,7 @@ const patch83 = read('patches/0083-drawers-stay-in-sidebar-collapse-arrow.patch'
 const projecthubBarCss = read('../projecthub/css/bar.css')
 const projecthubTalkCss = read('../projecthub/css/talk.css')
 const drawer = read('overlay/src/components/ChatParticipantsDrawer.vue')
-const privateChat = read('overlay/src/components/PlinthPrivateChat.vue')
+const privateChat = read('overlay/src/components/CommonsPrivateChat.vue')
 
 // --- sections -------------------------------------------------------------------------------
 
@@ -52,7 +52,7 @@ test('0083: all collapsed stays all collapsed (no fold, nothing reopens by itsel
 	assert.deepEqual(S.toggleChatSection(none, 'shared'), { peopleOpen: false, sharedOpen: true, chatOpen: false })
 	assert.equal(S.CHAT_SECTIONS_FOLD_EVENT, undefined)
 	assert.equal(S.onlySection, undefined)
-	const composable = read('overlay/src/composables/usePlinthChatSections.js')
+	const composable = read('overlay/src/composables/useCommonsChatSections.js')
 	assert.doesNotMatch(composable, /dispatchEvent|strip/)
 })
 
@@ -80,42 +80,42 @@ test('section heights: clamped, keyboard steps, saved per browser', () => {
 test('drawer: three sections that slide, sized ones take their dragged height, the lowest open one fills', () => {
 	const people = drawer.indexOf('<ParticipantsTab')
 	const shared = drawer.indexOf('<SharedItemsTab :active="sharedOpen"')
-	const chat = drawer.indexOf('class="plinth-chat-drawer__chat-title"')
+	const chat = drawer.indexOf('class="commons-chat-drawer__chat-title"')
 	assert.ok(people > 0 && shared > people && chat > shared, 'participants, shared items, chat')
-	assert.equal((drawer.match(/<Transition name="plinth-slide">/g) || []).length, 2)
-	assert.equal((drawer.match(/<PlinthSectionResizer\n/g) || []).length, 2)
+	assert.equal((drawer.match(/<Transition name="commons-slide">/g) || []).length, 2)
+	assert.equal((drawer.match(/<CommonsSectionResizer\n/g) || []).length, 2)
 	assert.match(drawer, /:enabled="isSized\('people'\)"/)
 	assert.match(drawer, /:enabled="isSized\('shared'\)"/)
 	assert.match(drawer, /return this\.isSized\(section\) \? \{ height: `\$\{this\.heightOf\(section\)\}px` \} : undefined/)
-	assert.match(drawer, /:class="\{ 'plinth-chat-drawer--fill': drawerFills \}"/)
-	assert.match(drawer, /\.plinth-slide-enter-from,\n\.plinth-slide-leave-to \{\n\theight: 0 !important;/)
+	assert.match(drawer, /:class="\{ 'commons-chat-drawer--fill': drawerFills \}"/)
+	assert.match(drawer, /\.commons-slide-enter-from,\n\.commons-slide-leave-to \{\n\theight: 0 !important;/)
 	assert.match(drawer, /prefers-reduced-motion: reduce/)
 	// Shared items loads its overview each time the section opens
 	assert.match(drawer, /this\.sharedItemsStore\.fetchSharedItemsOverview\(this\.token\)/)
-	assert.match(drawer, /class="plinth-chat-drawer__heading plinth-chat-drawer__chat-toggle"\n\t+:aria-expanded="chatOpen \? 'true' : 'false'"\n\t+@click="toggleChat">/)
-	assert.match(drawer, /v-show="chatOpen \|\| !showChatTitle"\n\t+class="plinth-chat-drawer__search"/)
+	assert.match(drawer, /class="commons-chat-drawer__heading commons-chat-drawer__chat-toggle"\n\t+:aria-expanded="chatOpen \? 'true' : 'false'"\n\t+@click="toggleChat">/)
+	assert.match(drawer, /v-show="chatOpen \|\| !showChatTitle"\n\t+class="commons-chat-drawer__search"/)
 	// the main chat (outside the sidebar) never folds anything
 	assert.match(drawer, /if \(!this\.showChatTitle\) \{\n\t+this\.sections\.peopleOpen = !this\.sections\.peopleOpen/)
 })
 
 test('section resizer: drags and arrow keys set the height above it; a plain divide when nothing is sized', () => {
-	const resizer = read('overlay/src/components/PlinthSectionResizer.vue')
+	const resizer = read('overlay/src/components/CommonsSectionResizer.vue')
 	assert.match(resizer, /role="separator"\n\t+aria-orientation="horizontal"/)
 	assert.match(resizer, /this\.\$emit\('resize', this\.clamp\(this\.startHeight \+ event\.clientY - this\.startY\)\)/)
 	assert.match(resizer, /nextSectionHeight\(this\.height, event\.key, event\.shiftKey, this\.max\)/)
 	assert.match(resizer, /cursor: row-resize;/)
-	assert.match(resizer, /<div v-else class="plinth-section-resizer" role="separator" aria-orientation="horizontal" \/>/)
+	assert.match(resizer, /<div v-else class="commons-section-resizer" role="separator" aria-orientation="horizontal" \/>/)
 })
 
 test('0083: no top-bar strip; the sidebar keeps its toggle and its collapse arrow shows in project rooms', () => {
-	assert.equal(existsSync(join(root, 'overlay/src/components/TopBar/PlinthDrawerStrip.vue')), false)
-	assert.match(patch83, /^-\t+<PlinthDrawerStrip v-if="!isSidebar && plinthChatSections\.strip\.shown" :token="token" \/>$/m)
-	assert.match(patch83, /^-\t+:noToggle="plinthStripMode"$/m)
+	assert.equal(existsSync(join(root, 'overlay/src/components/TopBar/CommonsDrawerStrip.vue')), false)
+	assert.match(patch83, /^-\t+<CommonsDrawerStrip v-if="!isSidebar && commonsChatSections\.strip\.shown" :token="token" \/>$/m)
+	assert.match(patch83, /^-\t+:noToggle="commonsStripMode"$/m)
 	assert.match(patch83, /^-\t+window\.addEventListener\(CHAT_SECTIONS_FOLD_EVENT, this\.handleSectionsFold\)$/m)
-	assert.doesNotMatch(patch83, /^\+.*(?:plinthStrip|PlinthDrawerStrip|CHAT_SECTIONS_(?:UN)?FOLD_EVENT)/m)
+	assert.doesNotMatch(patch83, /^\+.*(?:commonsStrip|CommonsDrawerStrip|CHAT_SECTIONS_(?:UN)?FOLD_EVENT)/m)
 	// the reopen button is wide enough for its label, and the top bar keeps clear of it
-	assert.match(patch83, /^\+\.plinth-expand-chat-toggle\.button-vue:not\(#plinth-expand-chat-specificity\) \{$/m)
-	assert.match(patch83, /^\+\.content:has\(\.app-sidebar__toggle\.plinth-expand-chat-toggle\) \{$/m)
+	assert.match(patch83, /^\+\.commons-expand-chat-toggle\.button-vue:not\(#commons-expand-chat-specificity\) \{$/m)
+	assert.match(patch83, /^\+\.content:has\(\.app-sidebar__toggle\.commons-expand-chat-toggle\) \{$/m)
 	// ProjectHub hides the sidebar title in project rooms but not the 0075 arrow, and reserves no empty header row
 	assert.doesNotMatch(projecthubBarCss, /\.app-sidebar__close/)
 	assert.match(projecthubBarCss, /\.app-sidebar-header__mainname-container/)
@@ -123,7 +123,7 @@ test('0083: no top-bar strip; the sidebar keeps its toggle and its collapse arro
 })
 
 test('0083: the To: row uses the composer columns, so Everyone lines up with the message box', () => {
-	assert.match(privateChat, /<div class="plinth-private-chat" :class="\{ 'plinth-private-chat--sidebar': inSidebar \}">/)
+	assert.match(privateChat, /<div class="commons-private-chat" :class="\{ 'commons-private-chat--sidebar': inSidebar \}">/)
 	assert.match(privateChat, /inSidebar: \{ from: 'chatView:isSidebar', default: false \}/)
 	assert.match(privateChat, /column-gap: var\(--default-grid-baseline\);/)
 	assert.match(privateChat, /max-width: \$messages-input-max-width;\n\t\tmargin-inline: auto;/)
@@ -132,14 +132,14 @@ test('0083: the To: row uses the composer columns, so Everyone lines up with the
 })
 
 test('ChatView hides messages and composer while the sidebar chat is collapsed', () => {
-	assert.match(patch, /^\+\t+v-show="plinthChatOpen"\n \t+v-model:isChatScrolledToBottom/m)
-	assert.match(patch, /^\+\t+v-show="plinthChatOpen && !plinthPrivateTarget"$/m)
-	assert.match(patch, /return !this\.isSidebar \|\| !this\.showChatDrawer \|\| this\.plinthChatSections\.chatOpen/)
+	assert.match(patch, /^\+\t+v-show="commonsChatOpen"\n \t+v-model:isChatScrolledToBottom/m)
+	assert.match(patch, /^\+\t+v-show="commonsChatOpen && !commonsPrivateTarget"$/m)
+	assert.match(patch, /return !this\.isSidebar \|\| !this\.showChatDrawer \|\| this\.commonsChatSections\.chatOpen/)
 })
 
 test('RightSidebar folds on request, in project rooms too, and its reopen button says Expand Chat', () => {
-	assert.match(patch, /return this\.isSidebarAvailable && \(this\.show \|\| \(this\.chatInSidebar && !this\.plinthFolded\)\)/)
-	assert.match(patch, /<span class="plinth-expand-chat__label">\{\{ t\('spreed', 'Expand Chat'\) \}\}<\/span>\n\+\t+<IconArrowCollapseLeft :size="20" \/>/)
+	assert.match(patch, /return this\.isSidebarAvailable && \(this\.show \|\| \(this\.chatInSidebar && !this\.commonsFolded\)\)/)
+	assert.match(patch, /<span class="commons-expand-chat__label">\{\{ t\('spreed', 'Expand Chat'\) \}\}<\/span>\n\+\t+<IconArrowCollapseLeft :size="20" \/>/)
 	assert.match(patch, /'aria-label': t\('spreed', 'Expand Chat'\)/)
 })
 
@@ -196,13 +196,13 @@ test('composer row: Everyone pressed by default, un-pressing opens the picker; s
 	assert.match(privateChat, /await this\.\$store\.dispatch\('createOneToOneConversation', target\.userId\)/)
 	assert.match(privateChat, /await postNewMessage\(\{ token: conversation\.token, message \}\)/)
 	assert.match(privateChat, /subscribe\('notifications:notification:received', this\.onNotification\)/)
-	assert.match(patch, /<PlinthPrivateChat v-if="plinthPrivateChat" v-show="plinthChatOpen" :token="token" \/>/)
+	assert.match(patch, /<CommonsPrivateChat v-if="commonsPrivateChat" v-show="commonsChatOpen" :token="token" \/>/)
 })
 
 test('participants list, author names and Reply privately pick the private recipient', () => {
 	assert.match(patch, /\{\{ t\('spreed', 'Message privately'\) \}\}/)
-	assert.match(patch, /return this\.canBeModerated \|\| this\.canSendCallNotification \|\| this\.plinthCanMessagePrivately/)
-	assert.match(patch, /@click="plinthOnRowClick">/)
+	assert.match(patch, /return this\.canBeModerated \|\| this\.canSendCallNotification \|\| this\.commonsCanMessagePrivately/)
+	assert.match(patch, /@click="commonsOnRowClick">/)
 	assert.match(patch, /class="messages__author-button"/)
 	assert.match(patch, /if \(privateChatEnabled\(this\.message\.token\)\) \{\n\+\t+setPrivateTarget\(this\.message\.token/)
 })
@@ -219,7 +219,7 @@ test('the picker offers only the people in the call right now', () => {
 
 test('the recipient picker is a pop-up over the sidebar, anchored top-right of the To: row, not a dialog', () => {
 	assert.doesNotMatch(privateChat, /NcDialog/)
-	assert.match(privateChat, /class="plinth-private-chat__picker"\n\t+role="dialog"/)
+	assert.match(privateChat, /class="commons-private-chat__picker"\n\t+role="dialog"/)
 	assert.match(privateChat, /&__picker \{\n\t\tposition: absolute;\n\t\tbottom: calc\(100% \+ 4px\);\n\t\tinset-inline-end: 0;/)
 	assert.match(privateChat, /width: min\(100%, 340px\);/)
 	assert.match(privateChat, /&__to \{\n\t\tposition: relative;/)
@@ -254,10 +254,10 @@ test('private messages: grouped by person in order, each group in its colour', (
 	assert.deepEqual(P.groupPrivateItems(items).map((g) => [g.userId, g.items.map((i) => i.key)]), [['amy', ['a', 'b']], ['bob', ['c']], ['amy', ['d']]])
 	assert.deepEqual(P.groupPrivateItems(undefined), [])
 	assert.match(privateChat, /v-for="group in groups"/)
-	assert.match(privateChat, /:style="\{ '--plinth-pm-color': colorOf\(group\.userId\) \}"/)
-	assert.match(privateChat, /:style="\{ '--plinth-pm-color': colorOf\(state\.target\.userId\) \}"/)
-	assert.match(privateChat, /border-inline-start: 4px solid var\(--plinth-pm-color\);/)
-	const composable = read('overlay/src/composables/usePlinthPrivateChat.js')
+	assert.match(privateChat, /:style="\{ '--commons-pm-color': colorOf\(group\.userId\) \}"/)
+	assert.match(privateChat, /:style="\{ '--commons-pm-color': colorOf\(state\.target\.userId\) \}"/)
+	assert.match(privateChat, /border-inline-start: 4px solid var\(--commons-pm-color\);/)
+	const composable = read('overlay/src/composables/useCommonsPrivateChat.js')
 	assert.match(composable, /assignPrivateColor\(state\.colors, target\.userId\)/)
 	assert.match(composable, /assignPrivateColor\(state\.colors, item\.userId\)/)
 })
@@ -266,12 +266,12 @@ test('0082: alone in a call, the empty space says "Please wait for others to joi
 	const p82 = read('patches/0082-empty-call-wait-message.patch')
 	assert.match(p82, /^\+\t+return t\('spreed', 'Please wait for others to join'\)$/m)
 	assert.match(p82, /^\+\t+return this\.conversation\?\.participantType === PARTICIPANT\.TYPE\.GUEST$/m)
-	assert.match(p82, /^\+\t+if \(this\.isPasswordRequestConversation \|\| this\.isFileConversation \|\| this\.plinthIsGuest\) \{$/m)
-	assert.match(p82, /^\+.*&& !this\.plinthIsGuest$/m)
+	assert.match(p82, /^\+\t+if \(this\.isPasswordRequestConversation \|\| this\.isFileConversation \|\| this\.commonsIsGuest\) \{$/m)
+	assert.match(p82, /^\+.*&& !this\.commonsIsGuest$/m)
 })
 
 test('drawer headings: Chat matches Participants and Shared Items, and Items is capitalised', () => {
-	assert.match(drawer, /<span class="plinth-chat-drawer__heading-text">\{\{ t\('spreed', 'Shared Items'\) \}\}<\/span>/)
-	assert.match(drawer, /<span class="plinth-chat-drawer__heading-text">\{\{ t\('spreed', 'Chat'\) \}\}<\/span>/)
+	assert.match(drawer, /<span class="commons-chat-drawer__heading-text">\{\{ t\('spreed', 'Shared Items'\) \}\}<\/span>/)
+	assert.match(drawer, /<span class="commons-chat-drawer__heading-text">\{\{ t\('spreed', 'Chat'\) \}\}<\/span>/)
 	assert.doesNotMatch(drawer, /'Shared items'/)
 })

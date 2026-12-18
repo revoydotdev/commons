@@ -1,5 +1,5 @@
 {
-  "name": "@plinth/contracts",
+  "name": "@commons/contracts",
   "version": "0.1.0",
   "description": "Shared TypeScript contracts for health reports, drift reports, and member profiles.",
   "license": "AGPL-3.0-or-later",

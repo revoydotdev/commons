@@ -8,7 +8,7 @@
  * fields to a short token alphabet so free text cannot be smuggled in.
  *
  * @license AGPL-3.0-or-later
- * Copyright SL Revoy / Plinth contributors
+ * Copyright SL Revoy / Commons contributors
  */
 
 import { HEALTH_STATUSES } from './health.mjs';
@@ -333,34 +333,34 @@ function esc(value) {
  */
 export function renderSovereigntyMetrics(report) {
   const lines = [
-    '# HELP plinth_sovereignty_inference_share Share of inference by hardware owner per capability (0..1); absent when no usage',
-    '# TYPE plinth_sovereignty_inference_share gauge',
+    '# HELP commons_sovereignty_inference_share Share of inference by hardware owner per capability (0..1); absent when no usage',
+    '# TYPE commons_sovereignty_inference_share gauge',
   ];
   for (const c of report.capabilities) {
     for (const owner of HARDWARE_OWNERS) {
       if (c.share[owner] === null) continue;
-      lines.push(`plinth_sovereignty_inference_share{capability="${esc(c.capability)}",owner="${owner}"} ${c.share[owner]}`);
+      lines.push(`commons_sovereignty_inference_share{capability="${esc(c.capability)}",owner="${owner}"} ${c.share[owner]}`);
     }
   }
   const optional = report.dependencies.filter((d) => d.optional).length;
   lines.push(
-    '# HELP plinth_sovereignty_external_dependencies Declared external services outside the deployment',
-    '# TYPE plinth_sovereignty_external_dependencies gauge',
-    `plinth_sovereignty_external_dependencies{optional="true"} ${optional}`,
-    `plinth_sovereignty_external_dependencies{optional="false"} ${report.dependencies.length - optional}`,
-    '# HELP plinth_sovereignty_status Sovereignty report status (one-hot)',
-    '# TYPE plinth_sovereignty_status gauge',
+    '# HELP commons_sovereignty_external_dependencies Declared external services outside the deployment',
+    '# TYPE commons_sovereignty_external_dependencies gauge',
+    `commons_sovereignty_external_dependencies{optional="true"} ${optional}`,
+    `commons_sovereignty_external_dependencies{optional="false"} ${report.dependencies.length - optional}`,
+    '# HELP commons_sovereignty_status Sovereignty report status (one-hot)',
+    '# TYPE commons_sovereignty_status gauge',
   );
   for (const s of HEALTH_STATUSES) {
-    lines.push(`plinth_sovereignty_status{status="${s}"} ${report.status === s ? 1 : 0}`);
+    lines.push(`commons_sovereignty_status{status="${s}"} ${report.status === s ? 1 : 0}`);
   }
   lines.push(
-    '# HELP plinth_sovereignty_window_events Inference events in the report window',
-    '# TYPE plinth_sovereignty_window_events gauge',
-    `plinth_sovereignty_window_events ${report.overall.events}`,
-    '# HELP plinth_sovereignty_hosted_share Overall third-party share of inference (absent when no usage)',
-    '# TYPE plinth_sovereignty_hosted_share gauge',
+    '# HELP commons_sovereignty_window_events Inference events in the report window',
+    '# TYPE commons_sovereignty_window_events gauge',
+    `commons_sovereignty_window_events ${report.overall.events}`,
+    '# HELP commons_sovereignty_hosted_share Overall third-party share of inference (absent when no usage)',
+    '# TYPE commons_sovereignty_hosted_share gauge',
   );
-  if (report.overall.hostedShare !== null) lines.push(`plinth_sovereignty_hosted_share ${report.overall.hostedShare}`);
+  if (report.overall.hostedShare !== null) lines.push(`commons_sovereignty_hosted_share ${report.overall.hostedShare}`);
   return `${lines.join('\n')}\n`;
 }

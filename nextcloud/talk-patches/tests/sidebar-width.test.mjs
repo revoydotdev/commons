@@ -1,4 +1,4 @@
-// Plinth 0070: resizable sidebar width (overlay/src/utils/sidebarWidth.js).
+// Commons 0070: resizable sidebar width (overlay/src/utils/sidebarWidth.js).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { dirname, join } from 'node:path'

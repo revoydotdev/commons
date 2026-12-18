@@ -1,11 +1,11 @@
 /**
- * Plinth 0071: the participants drawer inside the Chat tab. Its open/closed state is remembered
+ * Commons 0071: the participants drawer inside the Chat tab. Its open/closed state is remembered
  * per browser. Anything other than the stored 'open' is closed, so a broken value never opens it.
  *
  * Pure functions, unit-tested in tests/chat-drawer.test.mjs.
  */
 
-export const CHAT_DRAWER_STORAGE_KEY = 'plinth.chatParticipantsDrawer'
+export const CHAT_DRAWER_STORAGE_KEY = 'commons.chatParticipantsDrawer'
 
 /**
  * @param {Storage|null} storage
@@ -32,7 +32,7 @@ export function writeChatDrawerOpen(storage, open) {
 }
 
 /**
- * Plinth 0074: which chat gets the drawer. Exactly one drawer shows where chat is shown:
+ * Commons 0074: which chat gets the drawer. Exactly one drawer shows where chat is shown:
  * the sidebar chat when the sidebar has one (in a call or a project room), otherwise the main chat.
  * A thread view has no drawer.
  *
@@ -49,16 +49,16 @@ export function chatDrawerVisible({ isSidebar, threadId, sidebarChatShown }) {
 	return isSidebar ? sidebarChatShown : !sidebarChatShown
 }
 
-export const CHAT_DRAWER_OPEN_EVENT = 'plinth-chat-drawer-open'
+export const CHAT_DRAWER_OPEN_EVENT = 'commons-chat-drawer-open'
 
-/** Plinth 0078: an open request for the participants section expands it (it is collapsed by default). */
+/** Commons 0078: an open request for the participants section expands it (it is collapsed by default). */
 export const CHAT_DRAWER_SECTION_PARTICIPANTS = 'participants'
 export const CHAT_DRAWER_SECTION_SEARCH = 'search'
 
 /**
  * Opens the drawer from anywhere (deep links, "Add participants", search shortcut).
  * The mounted drawer listens for the event; the stored state covers one that mounts later.
- * Plinth 0078: `section` says what to show: the chat search (default) or the participants list.
+ * Commons 0078: `section` says what to show: the chat search (default) or the participants list.
  *
  * @param {Storage|null} storage
  * @param {string} [section]
@@ -69,7 +69,7 @@ export function requestChatDrawerOpen(storage, section = CHAT_DRAWER_SECTION_SEA
 }
 
 /**
- * Plinth 0078: the number in the "Participants (n)" heading: people in the call right now.
+ * Commons 0078: the number in the "Participants (n)" heading: people in the call right now.
  * A participant counts when its inCall flags are set and are not the disconnected value.
  *
  * @param {Array<{inCall?: number}>|null|undefined} participants
@@ -83,5 +83,5 @@ export function participantsHeadingCount(participants, disconnectedFlag) {
 	return participants.filter((p) => p && p.inCall && p.inCall !== disconnectedFlag).length
 }
 
-/** Plinth 0078: the Shared items pop-up asks the sidebar to open on its threads list. */
-export const PLINTH_SHOW_THREADS_EVENT = 'plinth-show-threads'
+/** Commons 0078: the Shared items pop-up asks the sidebar to open on its threads list. */
+export const COMMONS_SHOW_THREADS_EVENT = 'commons-show-threads'

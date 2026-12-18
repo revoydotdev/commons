@@ -1,5 +1,5 @@
 /**
- * Plinth inbound LMTP / Mailgun envelope parser.
+ * Commons inbound LMTP / Mailgun envelope parser.
  *
  * Normalizes inbound sender/recipient addresses, extracts reply-relay thread
  * tokens (`reply+<token>@<relayDomain>`), and sanitizes headers so untrusted

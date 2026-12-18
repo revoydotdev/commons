@@ -1,10 +1,10 @@
 #!/bin/bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
 # Nightly Nextcloud data + config snapshot with maintenance-mode safety.
 #
-# Reads /etc/plinth/backup.env (override with PLINTH_BACKUP_ENV).
+# Reads /etc/commons/backup.env (override with COMMONS_BACKUP_ENV).
 # Snapshots are hard-linked against the previous snapshot with rsync
 # --link-dest so unchanged files cost no extra space. Nextcloud is put into
 # maintenance mode for the copy; an EXIT trap always turns it back off and
@@ -15,9 +15,9 @@
 set -euo pipefail
 umask 077
 
-ENV_FILE="${PLINTH_BACKUP_ENV:-/etc/plinth/backup.env}"
+ENV_FILE="${COMMONS_BACKUP_ENV:-/etc/commons/backup.env}"
 if [[ ! -r "$ENV_FILE" ]]; then
-  echo "plinth-backup-nextcloud-data: cannot read $ENV_FILE" >&2
+  echo "commons-backup-nextcloud-data: cannot read $ENV_FILE" >&2
   exit 1
 fi
 set -a
@@ -25,7 +25,7 @@ set -a
 . "$ENV_FILE"
 set +a
 
-: "${BACKUP_ROOT:=/var/backups/plinth}"
+: "${BACKUP_ROOT:=/var/backups/commons}"
 : "${NEXTCLOUD_DATA_DIR:=/var/lib/nextcloud/data}"
 : "${NEXTCLOUD_CONFIG_DIR:=/etc/webapps/nextcloud/config}"
 : "${NEXTCLOUD_OCC:=/usr/share/webapps/nextcloud/occ}"
@@ -34,20 +34,20 @@ set +a
 : "${NEXTCLOUD_SNAPSHOT_RETENTION:=7}"
 
 if ! [[ "$NEXTCLOUD_SNAPSHOT_RETENTION" =~ ^[0-9]+$ ]] || [[ "$NEXTCLOUD_SNAPSHOT_RETENTION" -lt 1 ]]; then
-  echo "plinth-backup-nextcloud-data: NEXTCLOUD_SNAPSHOT_RETENTION must be a positive integer" >&2
+  echo "commons-backup-nextcloud-data: NEXTCLOUD_SNAPSHOT_RETENTION must be a positive integer" >&2
   exit 1
 fi
 
 if [[ ! -d "$NEXTCLOUD_DATA_DIR" ]]; then
-  echo "plinth-backup-nextcloud-data: data directory not found: $NEXTCLOUD_DATA_DIR" >&2
+  echo "commons-backup-nextcloud-data: data directory not found: $NEXTCLOUD_DATA_DIR" >&2
   exit 1
 fi
 if [[ ! -f "$NEXTCLOUD_OCC" ]]; then
-  echo "plinth-backup-nextcloud-data: occ not found: $NEXTCLOUD_OCC" >&2
+  echo "commons-backup-nextcloud-data: occ not found: $NEXTCLOUD_OCC" >&2
   exit 1
 fi
 if ! PHP_BIN=$(command -v "$NEXTCLOUD_PHP_BIN"); then
-  echo "plinth-backup-nextcloud-data: PHP binary not found: $NEXTCLOUD_PHP_BIN" >&2
+  echo "commons-backup-nextcloud-data: PHP binary not found: $NEXTCLOUD_PHP_BIN" >&2
   exit 1
 fi
 

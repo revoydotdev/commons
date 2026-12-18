@@ -252,38 +252,38 @@ index 0000000..be9381a
 @@ -0,0 +1,173 @@
 +<!--
 +  - SPDX-License-Identifier: AGPL-3.0-or-later
-+  Plinth patch 0020: content of the floating participants window. Teleported into the
++  Commons patch 0020: content of the floating participants window. Teleported into the
 +  Picture-in-Picture document by CallView. Plain buttons and inline SVG only: Nc* popovers,
 +  tooltips and hotkey directives bind to the opener's document. No document.* lookups.
 +-->
 +
 +<template>
-+	<div class="plinth-pip__content">
-+		<div class="plinth-pip__grid" :data-count="tiles.length || 1">
++	<div class="commons-pip__content">
++		<div class="commons-pip__grid" :data-count="tiles.length || 1">
 +			<ParticipantsPipTile
 +				v-for="entry in tiles"
 +				:key="entry.model.attributes.peerId"
 +				:model="entry.model"
 +				:sharedData="entry.sharedData"
 +				:name="entry.name" />
-+			<div v-if="!tiles.length" class="plinth-pip__empty">
++			<div v-if="!tiles.length" class="commons-pip__empty">
 +				{{ t('spreed', 'No other participants yet') }}
 +			</div>
-+			<div v-if="overflow > 0" class="plinth-pip__more">
++			<div v-if="overflow > 0" class="commons-pip__more">
 +				{{ t('spreed', '+{count} more', { count: overflow }) }}
 +			</div>
 +		</div>
-+		<div class="plinth-pip__controls">
++		<div class="commons-pip__controls">
 +			<button
 +				v-if="canPublishAudio"
 +				type="button"
-+				class="plinth-pip__button"
++				class="commons-pip__button"
 +				:disabled="!audioAvailable"
 +				:aria-pressed="audioEnabled ? 'false' : 'true'"
 +				:title="muteLabel"
 +				:aria-label="muteLabel"
 +				@click="toggleAudio">
-+				<svg class="plinth-pip__icon" viewBox="0 0 24 24" aria-hidden="true">
++				<svg class="commons-pip__icon" viewBox="0 0 24 24" aria-hidden="true">
 +					<path v-if="audioEnabled" d="M12,2A3,3 0 0,1 15,5V11A3,3 0 0,1 12,14A3,3 0 0,1 9,11V5A3,3 0 0,1 12,2M19,11C19,14.53 16.39,17.44 13,17.93V21H11V17.93C7.61,17.44 5,14.53 5,11H7A5,5 0 0,0 12,16A5,5 0 0,0 17,11H19Z" />
 +					<path v-else d="M19,11C19,12.19 18.66,13.3 18.1,14.28L16.87,13.05C17.14,12.43 17.3,11.74 17.3,11H19M15,11.16L9,5.18V5A3,3 0 0,1 12,2A3,3 0 0,1 15,5V11L15,11.16M4.27,3L21,19.73L19.73,21L15.54,16.81C14.77,17.27 13.91,17.58 13,17.72V21H11V17.72C7.72,17.23 5,14.41 5,11H6.7C6.7,14 9.24,16.1 12,16.1C12.81,16.1 13.6,15.91 14.31,15.58L12.65,13.92L12,14A3,3 0 0,1 9,11V10.28L3,4.27L4.27,3Z" />
 +				</svg>
@@ -292,13 +292,13 @@ index 0000000..be9381a
 +			<button
 +				v-if="isSharing"
 +				type="button"
-+				class="plinth-pip__button plinth-pip__button--danger"
++				class="commons-pip__button commons-pip__button--danger"
 +				@click="stopSharing">
 +				{{ t('spreed', 'Stop sharing') }}
 +			</button>
 +			<button
 +				type="button"
-+				class="plinth-pip__button"
++				class="commons-pip__button"
 +				@click="$emit('returnToCall')">
 +				{{ t('spreed', 'Return to call') }}
 +			</button>
@@ -431,37 +431,37 @@ index 0000000..5c70d70
 @@ -0,0 +1,192 @@
 +<!--
 +  - SPDX-License-Identifier: AGPL-3.0-or-later
-+  Plinth patch 0020: one tile of the floating participants window.
++  Commons patch 0020: one tile of the floating participants window.
 +  Rendered into another document: plain elements only, no Nc* popovers, no hotkey
 +  directives, no scoped styles (the window gets PIP_CSS), no document.* lookups.
 +-->
 +
 +<template>
 +	<div
-+		class="plinth-pip__tile"
++		class="commons-pip__tile"
 +		:data-speaking="isSpeaking ? 'true' : 'false'"
 +		role="group"
 +		:aria-label="name">
 +		<video
 +			v-if="hasVideo"
 +			ref="video"
-+			class="plinth-pip__video"
++			class="commons-pip__video"
 +			autoplay
 +			playsinline
 +			muted
 +			disablePictureInPicture />
 +		<div
 +			v-else
-+			class="plinth-pip__avatar"
-+			:style="{ '--plinth-pip-avatar': avatarColor }"
++			class="commons-pip__avatar"
++			:style="{ '--commons-pip-avatar': avatarColor }"
 +			aria-hidden="true">
 +			{{ initials }}
 +		</div>
-+		<div class="plinth-pip__label">
-+			<span class="plinth-pip__name">{{ name }}</span>
++		<div class="commons-pip__label">
++			<span class="commons-pip__name">{{ name }}</span>
 +			<svg
 +				v-if="!audioAvailable"
-+				class="plinth-pip__icon"
++				class="commons-pip__icon"
 +				viewBox="0 0 24 24"
 +				role="img"
 +				:aria-label="t('spreed', 'Microphone off')">
@@ -721,7 +721,7 @@ index 0000000..4e1a2c1
 +/**
 + * SPDX-License-Identifier: AGPL-3.0-or-later
 + *
-+ * Plinth patch 0020: floating participants window (Document Picture-in-Picture).
++ * Commons patch 0020: floating participants window (Document Picture-in-Picture).
 + *
 + * State is module-level so CallView, BottomBar and TopBarMediaControls share one window.
 + * `open()` must reach `requestWindow()` synchronously (it needs transient user activation),
@@ -847,7 +847,7 @@ index 0000000..4e1a2c1
 +		}
 +
 +		const container = doc.createElement('div')
-+		container.className = 'plinth-pip'
++		container.className = 'commons-pip'
 +		doc.body.appendChild(container)
 +
 +		pipWindow.addEventListener('pagehide', () => {
@@ -906,7 +906,7 @@ index 69dfcef..d36be19 100644
  			.catch((error) => callback(error))
  	} else if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
 -		navigator.mediaDevices.getDisplayMedia({
-+		// Plinth patch 0020: Conditional Focus API (Chrome 109+) to keep focus on Talk when a
++		// Commons patch 0020: Conditional Focus API (Chrome 109+) to keep focus on Talk when a
 +		// browser tab is shared. Where it does not exist this stays null and nothing changes.
 +		let controller = null
 +		try {

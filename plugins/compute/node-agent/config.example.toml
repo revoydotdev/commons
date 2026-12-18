@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
-# Copy to ~/.config/plinth-node/config.toml. Nothing here is a secret except the credential file.
+# Copy to ~/.config/commons-node/config.toml. Nothing here is a secret except the credential file.
 
 pool_url = "https://pool.example.org/compute"   # the pool's HTTPS address; the agent only dials out
 node_id = "alex-desktop"                        # 3-64 letters, digits, . - _ ; shown in the pool's node list
@@ -17,8 +17,8 @@ only_between = "22:00-07:00"
 days = [0, 1, 2, 3, 4, 5, 6]                    # 0 = Sunday
 
 # Optional commands run when the agent pauses or resumes, for example to close or open your tunnel.
-# on_pause = ["systemctl", "--user", "stop", "plinth-asr-tunnel.service"]
-# on_resume = ["systemctl", "--user", "start", "plinth-asr-tunnel.service"]
+# on_pause = ["systemctl", "--user", "stop", "commons-asr-tunnel.service"]
+# on_resume = ["systemctl", "--user", "start", "commons-asr-tunnel.service"]
 
 # What this machine offers. Only models whose health_url answers are advertised.
 

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Commons contributors
+#
+# Install as /etc/systemd/system/commons-stalwart-queue.service.
+# Configuration comes from /etc/commons/commons.env (ORG_DOMAIN, COMMONS_ROOT,
+# TEXTFILE_DIR, plus optional STALWART_CONFIG and STALWART_QUEUE_API).
+[Unit]
+Description=Commons Stalwart outbound-queue probe (textfile metric)
+After=stalwart-mail.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/commons/commons.env
+# Root: reads /etc/stalwart-mail/config.toml for the admin secret and writes
+# the node_exporter textfile collector directory. The secret never leaves the
+# probe process; see the header of check-stalwart-queue.sh.
+ExecStart=/bin/bash ${COMMONS_ROOT}/deploy/monitoring/probes/check-stalwart-queue.sh

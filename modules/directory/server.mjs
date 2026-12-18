@@ -1,5 +1,5 @@
 /**
- * Plinth Directory Module — config-driven member directory over the identity port.
+ * Commons Directory Module — config-driven member directory over the identity port.
  * @license AGPL-3.0-or-later
  */
 

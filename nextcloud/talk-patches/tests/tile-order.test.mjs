@@ -1,4 +1,4 @@
-// Plinth 0069: per-viewer tile order (overlay/src/utils/tileOrder.js).
+// Commons 0069: per-viewer tile order (overlay/src/utils/tileOrder.js).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { dirname, join } from 'node:path'

@@ -1,11 +1,11 @@
-# @plinth/forum-sso-bridge
+# @commons/forum-sso-bridge
 
 Zero-prompt SSO bridge for Lemmy, designed to sit behind nginx forward-auth
 (for example Authelia). Lemmy 0.19.x has no OIDC/SSO support, so this bridge
 drives Lemmy's ordinary login/register API with a deterministic password
 derived from the member's directory UID.
 
-License: AGPL-3.0-or-later. Copyright SL Revoy / Plinth contributors.
+License: AGPL-3.0-or-later. Copyright SL Revoy / Commons contributors.
 
 When Lemmy ships first-class OIDC support, register it as an Authelia OIDC
 client and remove this service.
@@ -20,7 +20,7 @@ client and remove this service.
    password; on first visit it registers the account, walking up to five
    username suffixes on collision.
 4. It returns host-only session cookies `jwt` (read by Lemmy's SSR UI) and
-   `plinth_forum_sub` (binding tag), then redirects to a same-origin `?next=`
+   `commons_forum_sub` (binding tag), then redirects to a same-origin `?next=`
    path.
 5. `GET /verify` lets nginx confirm on each request that the `jwt` cookie
    belongs to the currently authenticated identity. `GET /healthz` reports

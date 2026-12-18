@@ -1,4 +1,4 @@
-# Plinth operator runbook library
+# Commons operator runbook library
 
 One runbook per Prometheus alert rule or operational failure mode. Keep them
 short: symptoms, first-look commands, likely root causes, and a rollback. See
@@ -7,8 +7,8 @@ reference alert rules in `deploy/monitoring/alerts.yml`.
 
 ## Conventions
 
-- `${PLINTH_HOST}` — the Plinth deployment host. Shell snippets written as
-  `${PLINTH_HOST} "<command>"` mean "run `<command>` on the deployment host
+- `${COMMONS_HOST}` — the Commons deployment host. Shell snippets written as
+  `${COMMONS_HOST} "<command>"` mean "run `<command>` on the deployment host
   through the host's remote-exec wrapper".
 - `${ORG_DOMAIN}` — the organization's primary domain.
 - `${ENCODER_HOST}` — optional external host for media encoding, TURN, and
@@ -18,7 +18,7 @@ reference alert rules in `deploy/monitoring/alerts.yml`.
 - Never paste secrets, tokens, cookies, or member data into tickets, chat, or
   logs; use redacted identifiers exposed by the operator endpoints.
 
-License: AGPL-3.0-or-later, copyright SL Revoy / Plinth contributors.
+License: AGPL-3.0-or-later, copyright SL Revoy / Commons contributors.
 
 ## Platform and portal alerts
 
@@ -36,7 +36,7 @@ License: AGPL-3.0-or-later, copyright SL Revoy / Plinth contributors.
 - [MembershipSubmissionsBacklogAging](./membership-submissions-backlog.md)
 - [NocoDBDashboardAssetsBroken / NocoDBAssetCheckStale](./nocodb-dashboard-assets-broken.md)
 - [CollectiveGroupParityBroken / CollectiveParityCheckStale](./collective-parity.md)
-- [PlinthSovereigntyHostedShareHigh / PlinthSovereigntyReportUnknown / PlinthSovereigntyMetricsAbsent](./sovereignty-report.md)
+- [CommonsSovereigntyHostedShareHigh / CommonsSovereigntyReportUnknown / CommonsSovereigntyMetricsAbsent](./sovereignty-report.md)
 
 ## Infrastructure alerts
 
@@ -81,7 +81,7 @@ License: AGPL-3.0-or-later, copyright SL Revoy / Plinth contributors.
   — run before and after a Nextcloud major upgrade to prove the Nextcloud DOM
   selectors ProjectHub depends on still exist.
 - [Host patch upgrade checklist](./patch-upgrade-checklist.md) — read before
-  any `pacman -Syu` on `${PLINTH_HOST}`.
+  any `pacman -Syu` on `${COMMONS_HOST}`.
 - [Talk call quality triage](./talk-call-quality.md)
 - [Talk film screenings ("Screen a film")](./talk-screening.md)
 - [Forum export](./forum-export.md)

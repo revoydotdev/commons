@@ -1,5 +1,5 @@
 <!--
-  - Plinth: the confirmation shown after Set Up a Meeting succeeds, modelled on Zoom's
+  - Commons: the confirmation shown after Set Up a Meeting succeeds, modelled on Zoom's
   - post-schedule screen: what was scheduled, one-click "add to my calendar" for Google, Outlook and
   - Apple (.ics), and Copy invitation / Copy link. Link building is src/utils/calendarLinks.ts.
 -->

@@ -1,5 +1,5 @@
 /**
- * Plinth: which calendar a scheduled meeting lands in, now that the Set Up a Meeting dialog has
+ * Commons: which calendar a scheduled meeting lands in, now that the Set Up a Meeting dialog has
  * no Calendar dropdown. Plain TypeScript with no imports so nextcloud-apps/projecthub/tests can run it.
  *
  * 1. The room's own group calendar (ProjectHub `talk-calendars` -> `project`), when the user can write

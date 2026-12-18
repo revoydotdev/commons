@@ -1,5 +1,5 @@
 /**
- * In-memory identity adapter implementing the Plinth identity port. Intended
+ * In-memory identity adapter implementing the Commons identity port. Intended
  * for tests, local development, and kernel integration demos; production
  * deployments use the lldap/Authelia adapter instead.
  *

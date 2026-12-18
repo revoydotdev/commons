@@ -3,9 +3,9 @@ declare(strict_types=1);
 
 // Runs the real overlay policy over the full matrix and prints JSON for
 // tests/project-tier-permissions.test.mjs. No Nextcloud classes are needed.
-require __DIR__ . '/../../overlay/lib/Plinth/ProjectTierPolicy.php';
+require __DIR__ . '/../../overlay/lib/Commons/ProjectTierPolicy.php';
 
-use OCA\Talk\Plinth\ProjectTierPolicy as P;
+use OCA\Talk\Commons\ProjectTierPolicy as P;
 
 $actors = [
 	'admin' => ['users', ['proj-superadmin', 'proj-demo']],

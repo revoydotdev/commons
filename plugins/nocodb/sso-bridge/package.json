@@ -1,5 +1,5 @@
 {
-  "name": "@plinth/nocodb-sso-bridge",
+  "name": "@commons/nocodb-sso-bridge",
   "version": "0.1.0",
   "license": "AGPL-3.0-or-later",
   "description": "Forward-auth SSO bridge for NocoDB OSS: deterministic sign-in, just-in-time provisioning, and identity-bound session cookies.",

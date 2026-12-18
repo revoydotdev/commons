@@ -4,10 +4,10 @@ index 603e880..898b79d 100644
 +++ b/src/components/TopBar/PublicLinkButton.vue
 @@ -1,7 +1,7 @@
  <!--
-   - Plinth: "Public link" for a group's Talk room (global admins only).
+   - Commons: "Public link" for a group's Talk room (global admins only).
 -  - It opens a separate, password-protected public conversation for the group, so people
 -  - without an account can chat and join calls without seeing the group's own chat.
-+  - Plinth 0036: it puts a password on the group's own chat, so people without an account
++  - Commons 0036: it puts a password on the group's own chat, so people without an account
 +  - join this conversation and its calls with the link and the password.
    - Backed by ProjectHub: /apps/projecthub/api/public-room (status, create, password).
  -->

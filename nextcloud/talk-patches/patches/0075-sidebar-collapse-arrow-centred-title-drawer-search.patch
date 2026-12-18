@@ -7,8 +7,8 @@ index d824e63..9a16625 100644
  
  <template>
 -	<NcAppSidebar
-+	<!-- Plinth 0075: NcAppSidebar with a right-facing collapse arrow instead of the X (PlinthAppSidebar.js). -->
-+	<PlinthAppSidebar
++	<!-- Commons 0075: NcAppSidebar with a right-facing collapse arrow instead of the X (CommonsAppSidebar.js). -->
++	<CommonsAppSidebar
  		v-if="isSidebarAvailable"
  		ref="sidebar"
  		v-model:active="activeTab"
@@ -17,7 +17,7 @@ index d824e63..9a16625 100644
  			</NcAppSidebarTab>
  		</template>
 -	</NcAppSidebar>
-+	</PlinthAppSidebar>
++	</CommonsAppSidebar>
  </template>
  
  <script>
@@ -33,7 +33,7 @@ index d824e63..9a16625 100644
  import BreakoutRoomsTab from './BreakoutRooms/BreakoutRoomsTab.vue'
  import InternalSignalingHint from './InternalSignalingHint.vue'
  import LobbyStatus from './LobbyStatus.vue'
-+import PlinthAppSidebar from './PlinthAppSidebar.js'
++import CommonsAppSidebar from './CommonsAppSidebar.js'
  import RightSidebarContent from './RightSidebarContent.vue'
  import SharedItemsTab from './SharedItems/SharedItemsTab.vue'
  import SipSettings from './SipSettings.vue'
@@ -42,7 +42,7 @@ index d824e63..9a16625 100644
  		ChatView,
  		InternalSignalingHint,
 -		NcAppSidebar,
-+		PlinthAppSidebar,
++		CommonsAppSidebar,
  		NcAppSidebarTab,
  		NcButton,
  		NcIconSvgWrapper,
@@ -64,7 +64,7 @@ index 50f4b41..b4176c2 100644
  				padding-inline-end: calc(2 * var(--actions-offset) + var(--app-sidebar-close-button-offset));
  			}
 +
-+			// Plinth 0075: the room name is centred over the whole sidebar width. The start padding mirrors the
++			// Commons 0075: the room name is centred over the whole sidebar width. The start padding mirrors the
 +			// end padding (which keeps clear of the collapse arrow), less the header's own start padding.
 +			&--centered {
 +				text-align: center;

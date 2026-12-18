@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 
 /**
  * forum/v1 over Lemmy's /api/v3 REST API (0.19.x), for deployments that keep
@@ -317,7 +317,7 @@ export function createLemmyForum({ baseUrl, token, fetch: fetchImpl } = {}) {
       const posts = await collect('/post/list', 'posts', toPost, { query: { sort: 'New', type_: 'All' } });
       const comments = [];
       for (const p of posts) comments.push(...(await service.listComments(p.id)));
-      return { format: 'plinth-forum-export/1', exportedAt: new Date().toISOString(), communities, posts, comments };
+      return { format: 'commons-forum-export/1', exportedAt: new Date().toISOString(), communities, posts, comments };
     },
   };
 

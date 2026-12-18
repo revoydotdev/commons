@@ -7,12 +7,12 @@ index 041edbf..d6c8f99 100644
  			// click's user activation, so opening afterwards was refused and only an in-tab prompt appeared
  			// that the sharer never sees.
 -			if (this.pip.supported() && !this.pip.state.window) {
-+			// Plinth 0034: Chromium only. Firefox 151 also has the window API, but a window opened while
++			// Commons 0034: Chromium only. Firefox 151 also has the window API, but a window opened while
 +			// its screen picker is up makes the share fail once a screen is picked (reported 2026-12-01,
 +			// macOS Firefox). Elsewhere the window opens after sharing has started (callback above), or
 +			// the in-tab prompt appears if the browser refuses then.
-+			const plinthChromium = !!navigator.userAgentData?.brands?.some((b) => /Chromium/i.test(b.brand))
-+			if (plinthChromium && this.pip.supported() && !this.pip.state.window) {
++			const commonsChromium = !!navigator.userAgentData?.brands?.some((b) => /Chromium/i.test(b.brand))
++			if (commonsChromium && this.pip.supported() && !this.pip.state.window) {
  				this.pip.open({ forShare: true })
  			}
  		},

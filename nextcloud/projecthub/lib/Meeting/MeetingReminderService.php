@@ -346,7 +346,7 @@ class MeetingReminderService {
             } else {
                 $template->addBodyButton('Join meeting', $join, 'Join meeting');
                 $template->addBodyText(
-                    htmlspecialchars('The link opens the group\'s Talk chat; press "Join call" there. If you are not logged in, you will be asked to log in to the Plinth portal first and then taken straight to the call.'),
+                    htmlspecialchars('The link opens the group\'s Talk chat; press "Join call" there. If you are not logged in, you will be asked to log in to the Commons portal first and then taken straight to the call.'),
                 );
             }
             $template->addFooter();

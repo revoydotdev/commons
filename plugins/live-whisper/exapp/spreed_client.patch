@@ -12,9 +12,9 @@
  from websockets.exceptions import WebSocketException
  
  LOGGER = logging.getLogger("lt.spreed_client")
-+# Plinth: finished caption sentences are appended here, one JSONL file per call join, and the host job
-+# plinth-caption-transcripts turns them into a transcript in the Admin folder (docs/infra/live-whisper/README.md)
-+PLINTH_CAPTION_DIR = os.environ.get("PLINTH_CAPTION_DIR", "/nc_app_live_transcription_data/plinth-captions")
++# Commons: finished caption sentences are appended here, one JSONL file per call join, and the host job
++# commons-caption-transcripts turns them into a transcript in the Admin folder (docs/infra/live-whisper/README.md)
++COMMONS_CAPTION_DIR = os.environ.get("COMMONS_CAPTION_DIR", "/nc_app_live_transcription_data/commons-captions")
  
  
  @dataclasses.dataclass
@@ -22,9 +22,9 @@
  		self.targets: dict[str, Target] = {}
  		self.target_lock = asyncio.Lock()
  		self.nc_sid_map: dict[str, str] = {}  # {"nc_session_id": "session_id"}, use the same target lock
-+		# Plinth: who each HPB session is, for the saved caption transcript: {hpb_sid: {"nc", "userid"}}
-+		self._plinth_speakers: dict[str, dict[str, str]] = {}
-+		self._plinth_caption_path: str | None = None
++		# Commons: who each HPB session is, for the saved caption transcript: {hpb_sid: {"nc", "userid"}}
++		self._commons_speakers: dict[str, dict[str, str]] = {}
++		self._commons_caption_path: str | None = None
  		# the first target's Nextcloud session ID, used to defer the first target add until we join the call
  		self._nc_sid_wait_stash: dict[str, None] = {}
  		self.transcript_queue: asyncio.Queue = asyncio.Queue()
@@ -32,10 +32,10 @@
  				})
  				return
  			sids = list(self.targets.keys())
-+			speaker = dict(self._plinth_speakers.get(transcript.speaker_session_id, {}))
++			speaker = dict(self._commons_speakers.get(transcript.speaker_session_id, {}))
 +
 +		if transcript.final:
-+			self._plinth_save_caption(transcript, speaker)
++			self._commons_save_caption(transcript, speaker)
  
  		for sid in sids:
  			await self.send_message({
@@ -43,8 +43,8 @@
  				}
  			})
  
-+	def _plinth_save_caption(self, transcript: Transcript, speaker: dict[str, str]) -> None:
-+		"""Plinth: append one finished caption sentence to this call's JSONL file. Never raises.
++	def _commons_save_caption(self, transcript: Transcript, speaker: dict[str, str]) -> None:
++		"""Commons: append one finished caption sentence to this call's JSONL file. Never raises.
 +
 +		Only sentences that were shown to someone are saved (send_transcript returns earlier when nobody has
 +		captions on), which matches the notice in the call.
@@ -53,11 +53,11 @@
 +			text = (transcript.message or "").strip()
 +			if not text:
 +				return
-+			if self._plinth_caption_path is None:
-+				room_dir = os.path.join(PLINTH_CAPTION_DIR, os.path.basename(self.room_token))
++			if self._commons_caption_path is None:
++				room_dir = os.path.join(COMMONS_CAPTION_DIR, os.path.basename(self.room_token))
 +				os.makedirs(room_dir, exist_ok=True)
 +				stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
-+				self._plinth_caption_path = os.path.join(room_dir, f"{stamp}-{token_urlsafe(4)}.jsonl")
++				self._commons_caption_path = os.path.join(room_dir, f"{stamp}-{token_urlsafe(4)}.jsonl")
 +			line = json.dumps({
 +				"t": round(time.time(), 2),
 +				"hpb": transcript.speaker_session_id,
@@ -66,13 +66,13 @@
 +				"lang": transcript.lang_id,
 +				"text": text,
 +			}, ensure_ascii=False)
-+			with open(self._plinth_caption_path, "a", encoding="utf-8") as f:
++			with open(self._commons_caption_path, "a", encoding="utf-8") as f:
 +				f.write(line + "\n")
 +		except Exception as e:  # noqa: BLE001
-+			LOGGER.warning("Plinth: could not save a caption line", extra={
++			LOGGER.warning("Commons: could not save a caption line", extra={
 +				"room_token": self.room_token,
 +				"error": str(e),
-+				"tag": "plinth_captions",
++				"tag": "commons_captions",
 +			})
 +
  	async def send_translated_text(self, segment: TranslateInputOutput):
@@ -82,8 +82,8 @@
  							# todo: get the userid for the session ids and maintain a map in "sid_translation_lang_map"
  							# todo: use the ownerId of the room for the OCP translations, using talk api, or something.
  							self.nc_sid_map[user_desc["nextcloudSessionId"]] = user_desc["sessionId"]
-+							# Plinth: remember who this is for the saved caption transcript
-+							self._plinth_speakers[user_desc["sessionId"]] = {
++							# Commons: remember who this is for the saved caption transcript
++							self._commons_speakers[user_desc["sessionId"]] = {
 +								"nc": user_desc["nextcloudSessionId"],
 +								"userid": str(user_desc.get("userid") or ""),
 +							}
@@ -94,7 +94,7 @@
  			RTCSessionDescription(type="offer", sdp=message["message"]["data"]["payload"]["sdp"])
  		)
  
-+		# Plinth: decline every non-audio stream. The signaling server also offers the speaker's
++		# Commons: decline every non-audio stream. The signaling server also offers the speaker's
 +		# camera; aiortc accepted it, and since on_track ignores video nobody ever read the decoded
 +		# frames, which queued without bound (~230 MB/s with three cameras; the kernel OOM-killed
 +		# this process in production). An "inactive" answer means video is never sent at all.

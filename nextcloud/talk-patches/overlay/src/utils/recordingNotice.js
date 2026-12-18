@@ -1,5 +1,5 @@
 /**
- * Plinth: decide whether a change of a room's recording status deserves a notice for the people
+ * Commons: decide whether a change of a room's recording status deserves a notice for the people
  * in the call. Pure and dependency free so it can be unit tested without a build.
  *
  * Status values mirror CALL.RECORDING in constants.ts:

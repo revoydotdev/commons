@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Commons contributors
+#
+# Alertmanager webhook receiver — the only thing that wakes the remediation agent.
+#
+# Install as /etc/systemd/system/commons-remediation-webhook.service:
+#   sudo systemctl enable --now commons-remediation-webhook.service
+#
+# Binds 127.0.0.1:5055 only. Alertmanager runs on the same host, so nothing
+# crosses the network and no external firewall rule is needed.
+#
+# Kept out of the portal backend on purpose: it must survive a portal outage,
+# and a listener that can start privileged units should not share a process
+# with the public API.
+
+[Unit]
+Description=Commons Alertmanager remediation webhook receiver
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=commons
+Group=commons
+WorkingDirectory=/opt/commons
+Environment=NODE_ENV=production
+EnvironmentFile=/etc/commons/remediation.env
+ExecStart=/usr/bin/node scripts/remediationWebhook.mjs
+Restart=on-failure
+RestartSec=5s
+
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+MemoryMax=256M
+CPUQuota=20%
+
+[Install]
+WantedBy=multi-user.target

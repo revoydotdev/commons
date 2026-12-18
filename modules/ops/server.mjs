@@ -1,5 +1,5 @@
 /**
- * Plinth Ops Module — honest health aggregation, drift reconciliation, and Prometheus metrics.
+ * Commons Ops Module — honest health aggregation, drift reconciliation, and Prometheus metrics.
  * @license AGPL-3.0-or-later
  */
 
@@ -101,22 +101,22 @@ export function createOpsModule({ jobs, commands, plugins = [], identity, sovere
     const statusValue = h.status === 'ok' ? 1 : 0;
 
     const lines = [
-      '# HELP plinth_health_status Overall Plinth health (1 = ok, 0 = degraded/down/unknown)',
-      '# TYPE plinth_health_status gauge',
-      `plinth_health_status{status="${h.status}"} ${statusValue}`,
-      '# HELP plinth_durable_jobs_dead_letter_total Number of dead-lettered durable jobs',
-      '# TYPE plinth_durable_jobs_dead_letter_total gauge',
-      `plinth_durable_jobs_dead_letter_total ${Number(jobStats.deadLetterCount || 0)}`,
-      '# HELP plinth_durable_jobs_pending Total pending durable jobs',
-      '# TYPE plinth_durable_jobs_pending gauge',
-      `plinth_durable_jobs_pending ${Number(jobStats.pendingCount || 0)}`,
-      '# HELP plinth_plugin_drift_total Total detected plugin drift items',
-      '# TYPE plinth_plugin_drift_total gauge',
-      `plinth_plugin_drift_total ${lastDriftTotal}`,
+      '# HELP commons_health_status Overall Commons health (1 = ok, 0 = degraded/down/unknown)',
+      '# TYPE commons_health_status gauge',
+      `commons_health_status{status="${h.status}"} ${statusValue}`,
+      '# HELP commons_durable_jobs_dead_letter_total Number of dead-lettered durable jobs',
+      '# TYPE commons_durable_jobs_dead_letter_total gauge',
+      `commons_durable_jobs_dead_letter_total ${Number(jobStats.deadLetterCount || 0)}`,
+      '# HELP commons_durable_jobs_pending Total pending durable jobs',
+      '# TYPE commons_durable_jobs_pending gauge',
+      `commons_durable_jobs_pending ${Number(jobStats.pendingCount || 0)}`,
+      '# HELP commons_plugin_drift_total Total detected plugin drift items',
+      '# TYPE commons_plugin_drift_total gauge',
+      `commons_plugin_drift_total ${lastDriftTotal}`,
     ];
 
     for (const [pid, count] of lastDriftByPlugin.entries()) {
-      lines.push(`plinth_plugin_drift_items{plugin="${pid}"} ${count}`);
+      lines.push(`commons_plugin_drift_items{plugin="${pid}"} ${count}`);
     }
 
     let text = `${lines.join('\n')}\n`;

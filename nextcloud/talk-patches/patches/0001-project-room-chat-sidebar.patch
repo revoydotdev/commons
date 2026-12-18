@@ -33,7 +33,7 @@ index 33a96fb..2436531 100644
  
  	setup() {
  		const activeTab = ref('participants')
-+		// Plinth: in a project room the chat tab is always present (desktop only)
++		// Commons: in a project room the chat tab is always present (desktop only)
 +		const projectRoom = useProjectRoom()
 +		const isMobile = useIsMobile()
 +		const chatInSidebar = computed(() => projectRoom.value && !isMobile.value)
@@ -53,7 +53,7 @@ index 33a96fb..2436531 100644
  
  		opened() {
 -			return this.isSidebarAvailable && this.show
-+			// Plinth: the chat lives here in a project room, so the sidebar cannot be collapsed
++			// Commons: the chat lives here in a project room, so the sidebar cannot be collapsed
 +			return this.isSidebarAvailable && (this.show || this.chatInSidebar)
  		},
  
@@ -96,7 +96,7 @@ index 33a96fb..2436531 100644
  			// discard notification if the call ends
  			this.notifyUnreadMessages(null)
  
-+			// Plinth: the chat stays here after the call in a project room
++			// Commons: the chat stays here after the call in a project room
 +			if (this.chatInSidebar) {
 +				return
 +			}
@@ -152,7 +152,7 @@ index a6f8540..4fa2de5 100644
 -			<CallButton v-if="!isInCall" shrinkOnMobile />
 +			<CallButton v-if="!isInCall" class="top-bar__call" shrinkOnMobile />
 +
-+			<!-- Plinth project room: full screen as its own icon, the menu as a labelled Settings button -->
++			<!-- Commons project room: full screen as its own icon, the menu as a labelled Settings button -->
 +			<div v-if="!isSidebar && projectChat" class="top-bar__menu">
 +				<NcButton
 +					v-if="!isInCall"
@@ -210,7 +210,7 @@ index a6f8540..4fa2de5 100644
  		},
  
 +		/**
-+		 * Plinth: project room. The conversation icon and title are dropped (the ProjectHub bar
++		 * Commons: project room. The conversation icon and title are dropped (the ProjectHub bar
 +		 * carries the project name) and the call controls are centred.
 +		 */
 +		projectChat: {
@@ -287,7 +287,7 @@ index 4366f42..7b5a6b0 100644
  		:title="t('spreed', 'Conversation actions')"
  		:aria-label="t('spreed', 'Conversation actions')"
  		variant="tertiary">
-+		<!-- Plinth project room: a labelled Settings button instead of the three dots -->
++		<!-- Commons project room: a labelled Settings button instead of the three dots -->
 +		<template v-if="projectChat" #icon>
 +			<IconCogOutline :size="20" />
 +		</template>
@@ -312,7 +312,7 @@ index 4366f42..7b5a6b0 100644
  		},
 +
 +		/**
-+		 * Plinth project room: full screen moves to its own button in the TopBar, and this menu
++		 * Commons project room: full screen moves to its own button in the TopBar, and this menu
 +		 * becomes a labelled Settings button.
 +		 */
 +		projectChat: {
@@ -329,7 +329,7 @@ index 0000000..85e5927
 +++ b/src/composables/useProjectRoom.js
 @@ -0,0 +1,48 @@
 +/**
-+ * Plinth patch: the initial page state decides the first render. The ProjectHub bar
++ * Commons patch: the initial page state decides the first render. The ProjectHub bar
 + * keeps the flag in sync on later client-side room navigation.
 + */
 +import { loadState } from '@nextcloud/initial-state'
@@ -407,7 +407,7 @@ index 70906bc..cd94383 100644
  const isInCall = useIsInCall()
 +const isProjectRoom = useProjectRoom()
 +const isMobile = useIsMobile()
-+// Plinth: in a project room the chat lives in the right sidebar (desktop only)
++// Commons: in a project room the chat lives in the right sidebar (desktop only)
 +const chatInSidebar = computed(() => isProjectRoom.value && !isMobile.value)
  const { joinCall } = useJoinCall()
  const router = useRouter()

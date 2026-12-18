@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
-# Versioned deployment for Plinth.
+# Versioned deployment for Commons.
 #
 # A deploy builds the frontend, syncs the frontend build and backend source into
 # a new immutable release directory on the target host, runs database
@@ -23,7 +23,7 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 FRONTEND_ONLY=false
-CONFIG_FILE="${PLINTH_DEPLOY_CONFIG:-}"
+CONFIG_FILE="${COMMONS_DEPLOY_CONFIG:-}"
 CLI_RELEASE_OVERRIDE=""
 CLI_RELEASE_OVERRIDE_REASON=""
 
@@ -46,7 +46,7 @@ usage() {
     cat <<'EOF'
 Usage: deploy/deploy.sh [options] [--config FILE]
 
-Deploys Plinth into a new versioned release directory on the configured host.
+Deploys Commons into a new versioned release directory on the configured host.
 
 Options:
   -f, --frontend-only            Rebuild and ship only the frontend. Backend
@@ -149,17 +149,17 @@ LOCAL_OWNERSHIP_SQL="${LOCAL_OWNERSHIP_SQL:-$LOCAL_BACKEND_DIR/scripts/sql/norma
 FRONTEND_ENV_FILE="${FRONTEND_ENV_FILE:-.env}"
 BACKEND_ENV_FILE="${BACKEND_ENV_FILE:-$LOCAL_BACKEND_DIR/.env.production}"
 
-BUILD_FRONTEND_CMD="${BUILD_FRONTEND_CMD:-npm --workspace @plinth/web run build}"
+BUILD_FRONTEND_CMD="${BUILD_FRONTEND_CMD:-npm --workspace @commons/web run build}"
 BUILD_BACKEND_CMD="${BUILD_BACKEND_CMD:-}"
 REMOTE_INSTALL_CMD="${REMOTE_INSTALL_CMD:-}"
 
-REMOTE_BASE_DIR="${REMOTE_BASE_DIR:-/opt/plinth}"
+REMOTE_BASE_DIR="${REMOTE_BASE_DIR:-/opt/commons}"
 REMOTE_RELEASES_DIR="${REMOTE_RELEASES_DIR:-$REMOTE_BASE_DIR/releases}"
 FRONTEND_LINK_NAME="${FRONTEND_LINK_NAME:-current}"
 BACKEND_LINK_NAME="${BACKEND_LINK_NAME:-server}"
 
-DB_NAME="${DB_NAME:-plinth}"
-DB_APP_ROLE="${DB_APP_ROLE:-plinth}"
+DB_NAME="${DB_NAME:-commons}"
+DB_APP_ROLE="${DB_APP_ROLE:-commons}"
 DB_MIGRATION_USER="${DB_MIGRATION_USER:-postgres}"
 
 WEB_USER="${WEB_USER:-www-data}"
@@ -167,13 +167,13 @@ WEB_GROUP="${WEB_GROUP:-$WEB_USER}"
 BACKEND_OWNER="${BACKEND_OWNER:-root:$WEB_GROUP}"
 BACKEND_WRITABLE_DIRS="${BACKEND_WRITABLE_DIRS:-logs uploads tmp}"
 
-APP_SERVICE="${APP_SERVICE:-plinth-api}"
-WORKER_SERVICE="${WORKER_SERVICE:-plinth-worker}"
+APP_SERVICE="${APP_SERVICE:-commons-api}"
+WORKER_SERVICE="${WORKER_SERVICE:-commons-worker}"
 WEB_SERVICE="${WEB_SERVICE:-nginx}"
 WEB_CONFIG_TEST_CMD="${WEB_CONFIG_TEST_CMD:-sudo $WEB_SERVICE -t}"
 ENABLE_WORKER_SERVICE="${ENABLE_WORKER_SERVICE:-true}"
 
-PLINTH_HOST="${PLINTH_HOST:-}"
+COMMONS_HOST="${COMMONS_HOST:-}"
 HEALTH_BACKEND_URL="${HEALTH_BACKEND_URL:-}"
 HEALTH_FRONTEND_URL="${HEALTH_FRONTEND_URL:-}"
 HEALTH_RETRIES="${HEALTH_RETRIES:-12}"
@@ -190,9 +190,9 @@ for required in DEPLOY_USER DEPLOY_HOST REMOTE_BASE_DIR; do
 done
 
 if [[ -z "$HEALTH_BACKEND_URL" || -z "$HEALTH_FRONTEND_URL" ]]; then
-    [[ -n "$PLINTH_HOST" ]] || die "Set PLINTH_HOST or explicit HEALTH_BACKEND_URL/HEALTH_FRONTEND_URL in deploy.config.sh"
-    HEALTH_BACKEND_URL="${HEALTH_BACKEND_URL:-https://${PLINTH_HOST}/api/health}"
-    HEALTH_FRONTEND_URL="${HEALTH_FRONTEND_URL:-https://${PLINTH_HOST}/}"
+    [[ -n "$COMMONS_HOST" ]] || die "Set COMMONS_HOST or explicit HEALTH_BACKEND_URL/HEALTH_FRONTEND_URL in deploy.config.sh"
+    HEALTH_BACKEND_URL="${HEALTH_BACKEND_URL:-https://${COMMONS_HOST}/api/health}"
+    HEALTH_FRONTEND_URL="${HEALTH_FRONTEND_URL:-https://${COMMONS_HOST}/}"
 fi
 
 LOG_FILE="${DEPLOY_LOG_FILE:-./deployment_$(date +%Y%m%d_%H%M%S).log}"

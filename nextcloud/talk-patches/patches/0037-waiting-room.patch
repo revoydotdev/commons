@@ -24,9 +24,9 @@ index 7a0607d..6702a1b 100644
 @@ -134,7 +134,7 @@
  
  	public function getPermissions(): int {
- 		if (($d = $this->plinthDecision()) !== null) {
+ 		if (($d = $this->commonsDecision()) !== null) {
 -			return $d['permissions'];
-+			return $this->plinthWaitingRoom($d['permissions']);
++			return $this->commonsWaitingRoom($d['permissions']);
  		}
  		$permissions = $this->getPermissionsFromFallbackChain();
  
@@ -34,14 +34,14 @@ index 7a0607d..6702a1b 100644
  			$permissions = Attendee::PERMISSIONS_MAX_DEFAULT;
  		}
  
-+		return $this->plinthWaitingRoom($permissions);
++		return $this->commonsWaitingRoom($permissions);
 +	}
 +
 +	/**
-+	 * Plinth 0037: the Waiting Room (lobby) is for guests. Anyone signed in to an account skips
++	 * Commons 0037: the Waiting Room (lobby) is for guests. Anyone signed in to an account skips
 +	 * it, so a group chat can hold its public link's guests back without holding back members.
 +	 */
-+	private function plinthWaitingRoom(int $permissions): int {
++	private function commonsWaitingRoom(int $permissions): int {
 +		if ($this->attendee->getActorType() === Attendee::ACTOR_USERS) {
 +			return $permissions | Attendee::PERMISSIONS_LOBBY_IGNORE;
 +		}
@@ -83,7 +83,7 @@ index cbd2396..8e16dc1 100644
  
  		showGuestWelcomeWindow() {
 -			return this.isGuestWithoutDisplayName
-+			// Plinth 0037: MainView asks for the name first, before the Waiting Room or a call
++			// Commons 0037: MainView asks for the name first, before the Waiting Room or a call
 +			return false
 +				&& this.isGuestWithoutDisplayName
  				&& !this.conversation.hasCall
@@ -206,7 +206,7 @@ index 85d4a3e..705d212 100644
  						<IconAccountMinusOutline :size="20" />
  					</template>
  				</NcButton>
-+				<!-- Plinth 0037: a labelled "Admit" button, as in Zoom, instead of a bare icon -->
++				<!-- Commons 0037: a labelled "Admit" button, as in Zoom, instead of a bare icon -->
  				<NcButton
  					v-else
 -					variant="tertiary"
@@ -254,7 +254,7 @@ index e0f81bf..62ce886 100644
  
  		participants() {
  			const list = this.$store.getters.participantsList(this.token).slice().sort(this.sortParticipants)
-+				// Plinth 0037: a guest is listed (and can be admitted) only once they have entered a name
++				// Commons 0037: a guest is listed (and can be admitted) only once they have entered a name
 +				.filter((participant) => !(participant.actorType === ATTENDEE.ACTOR_TYPE.GUESTS && !participant.displayName && !participant.inCall))
  			return filterSidebarParticipants(this.$store.getters.conversation(this.token), list)
  		},
@@ -288,7 +288,7 @@ index 0000000..ddb11ab
 +++ b/src/components/WaitingRoomNotices.vue
 @@ -0,0 +1,115 @@
 +<!--
-+  - Plinth 0037: Zoom-style Waiting Room notices for guests.
++  - Commons 0037: Zoom-style Waiting Room notices for guests.
 +  - 1. Once the guest has a name and is held in the Waiting Room: "You're in the Waiting Room".
 +  - 2. When a moderator admits them (or turns the Waiting Room off): "You've been admitted",
 +  -    and the call opens with camera and microphone on. If no call is running yet, it opens as
@@ -410,7 +410,7 @@ index 091214e..c5cd3dd 100644
  	 * @param options.recordingConsent - whether to join the call with recording consent
  	 * @param options.shouldStartRecording - whether to start the recording together with the call (requires recording backend)
  	 * @param options.directCall - whether to join call with video off
-+	 * @param options.withVideo - Plinth 0037: join with camera and microphone on (admitted from the Waiting Room)
++	 * @param options.withVideo - Commons 0037: join with camera and microphone on (admitted from the Waiting Room)
  	 */
  	async function joinCall(token: string, {
  		silent = false,
@@ -466,7 +466,7 @@ index c908df7..00010ba 100644
  }
  
  const isInLobby = computed(() => store.getters.isInLobby)
-+// Plinth 0037: a guest names themselves first, before the Waiting Room or a call (Zoom order)
++// Commons 0037: a guest names themselves first, before the Waiting Room or a call (Zoom order)
 +const needsGuestName = computed(() => actorStore.isActorGuest && !actorStore.displayName
 +	&& store.getters.conversation(props.token)?.objectType !== CONVERSATION.OBJECT_TYPE.VIDEO_VERIFICATION)
  const connectionFailed = computed(() => store.getters.connectionFailed(props.token))

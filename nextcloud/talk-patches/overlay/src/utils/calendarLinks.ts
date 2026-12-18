@@ -177,7 +177,7 @@ export function buildIcs(event: CalendarEvent, now: Date = new Date()): string {
 	const lines = [
 		'BEGIN:VCALENDAR',
 		'VERSION:2.0',
-		'PRODID:-//Plinth//Meeting invitation//EN',
+		'PRODID:-//Commons//Meeting invitation//EN',
 		'CALSCALE:GREGORIAN',
 		'METHOD:PUBLISH',
 		'BEGIN:VEVENT',

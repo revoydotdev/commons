@@ -107,7 +107,7 @@ export function PortalHome() {
 
   const data = state.data ?? {};
   const orgName =
-    data?.org?.name ?? data?.organization?.name ?? data?.orgName ?? data?.name ?? 'Plinth';
+    data?.org?.name ?? data?.organization?.name ?? data?.orgName ?? data?.name ?? 'Commons';
   const orgSummary =
     data?.org?.description ?? data?.organization?.description ?? data?.tagline ?? data?.description ?? '';
   const plugins = normalizePlugins(data);

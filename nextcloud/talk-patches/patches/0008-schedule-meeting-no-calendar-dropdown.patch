@@ -7,7 +7,7 @@ index e26298e..e60ae44 100644
  	 * Required capability: `schedule-meeting`
  	 *
 -	 * @param string $calendarUri Last part of the calendar URI as seen by the participant e.g. 'personal' or 'company_shared_by_other_user'
-+	 * @param ?string $calendarUri Plinth: optional, falls back to the first writable calendar. Last part of the calendar URI as seen by the participant e.g. 'personal' or 'company_shared_by_other_user'
++	 * @param ?string $calendarUri Commons: optional, falls back to the first writable calendar. Last part of the calendar URI as seen by the participant e.g. 'personal' or 'company_shared_by_other_user'
  	 * @param int $start Unix timestamp when the meeting starts
  	 * @param ?list<int> $attendeeIds List of attendee ids to invite, if null everyone will be invited, if empty array only the actor will receive the event
  	 * @param ?int $end Unix timestamp when the meeting ends, falls back to 60 minutes after start
@@ -17,7 +17,7 @@ index e26298e..e60ae44 100644
  	])]
 -	public function scheduleMeeting(string $calendarUri, int $start, ?array $attendeeIds = null, ?int $end = null, ?string $title = null, ?string $description = null, ?string $recurrence = null, ?int $recurrenceUntil = null, ?int $recurrenceInterval = null, ?string $recurrenceUnit = null): DataResponse {
 +	public function scheduleMeeting(int $start, ?string $calendarUri = null, ?array $attendeeIds = null, ?int $end = null, ?string $title = null, ?string $description = null, ?string $recurrence = null, ?int $recurrenceUntil = null, ?int $recurrenceInterval = null, ?string $recurrenceUnit = null): DataResponse {
- 		// Plinth: optional recurrence. Validated before anything is built (400 on anything unknown,
+ 		// Commons: optional recurrence. Validated before anything is built (400 on anything unknown,
  		// a custom interval outside 1-99, or a custom unit other than days/weeks).
  		try {
 @@ -3311,7 +3311,26 @@ class RoomController extends AEnvironmentAwareOCSController {
@@ -25,22 +25,22 @@ index e26298e..e60ae44 100644
  
  		$eventBuilder = $this->calendarManager->createEventBuilder();
 -		$calendars = $this->calendarManager->getCalendarsForPrincipal('principals/users/' . $this->userId, [$calendarUri]);
-+		// Plinth: the dialog has no calendar picker and may omit the uri. Then use the first
++		// Commons: the dialog has no calendar picker and may omit the uri. Then use the first
 +		// writable calendar, preferring Nextcloud's default 'personal'.
 +		if ($calendarUri === null || $calendarUri === '') {
-+			$plinthWritable = array_values(array_filter(
++			$commonsWritable = array_values(array_filter(
 +				$this->calendarManager->getCalendarsForPrincipal('principals/users/' . $this->userId),
 +				static fn ($candidate): bool => $candidate instanceof ICreateFromString,
 +			));
 +			$calendars = [];
-+			foreach ($plinthWritable as $candidate) {
++			foreach ($commonsWritable as $candidate) {
 +				if ($candidate->getUri() === 'personal') {
 +					$calendars = [$candidate];
 +					break;
 +				}
 +			}
-+			if ($calendars === [] && $plinthWritable !== []) {
-+				$calendars = [$plinthWritable[0]];
++			if ($calendars === [] && $commonsWritable !== []) {
++				$calendars = [$commonsWritable[0]];
 +			}
 +		} else {
 +			$calendars = $this->calendarManager->getCalendarsForPrincipal('principals/users/' . $this->userId, [$calendarUri]);
@@ -73,10 +73,10 @@ index 9ffbccb..9f1cce3 100644
  })
  
 -type CalendarOption = { value: string, label: string, color: string }
--// Plinth: no Personal calendar, and no calendar of an archived group (ProjectHub knows which
+-// Commons: no Personal calendar, and no calendar of an archived group (ProjectHub knows which
 -// those are, and which calendar belongs to this room's group, which is preselected).
 -const hiddenCalendarUris = ref<string[]>([])
-+// Plinth: there is no Calendar dropdown. A meeting goes to the room's own group calendar
++// Commons: there is no Calendar dropdown. A meeting goes to the room's own group calendar
 +// (ProjectHub `talk-calendars` -> `project`); without one, or if the lookup fails, to upstream's
 +// default (the user's default calendar, else the first writable one). See pickMeetingCalendar.
  const projectCalendarUri = ref<string | null>(null)
@@ -122,7 +122,7 @@ index 9ffbccb..9f1cce3 100644
  	searchText.value = ''
  	selectAll.value = true
  	invalid.value = null
--	// Plinth: preselect this group's calendar (ProjectHub), else the default, else the first.
+-	// Commons: preselect this group's calendar (ProjectHub), else the default, else the first.
 -	selectedCalendar.value = calendarOptions.value.find((o) => o.value === groupwareStore.defaultCalendarUri) ?? calendarOptions.value[0] ?? null
  	await loadProjectCalendars()
 -	const project = projectCalendarUri.value

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 /**
  * POST /graphql: the unified gateway.
  *
@@ -98,9 +98,9 @@ export function createTokenViewerResolver({ tokens = {}, identity }) {
 }
 
 const PLAYGROUND = `<!doctype html>
-<meta charset="utf-8"><title>Plinth GraphQL</title>
+<meta charset="utf-8"><title>Commons GraphQL</title>
 <style>body{font:14px system-ui;margin:2rem;max-width:60rem}textarea,input{width:100%;font:13px ui-monospace,monospace}textarea{height:12rem}pre{background:#f4f4f4;padding:1rem;overflow:auto}</style>
-<h1>Plinth GraphQL (development)</h1>
+<h1>Commons GraphQL (development)</h1>
 <input id="token" placeholder="Bearer token (optional)" autocomplete="off">
 <textarea id="q">{ capabilities { interface status } }</textarea>
 <p><button id="go">Run</button></p><pre id="out"></pre>

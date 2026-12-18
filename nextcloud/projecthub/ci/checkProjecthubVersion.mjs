@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 // ProjectHub version gate.
 //
 // Nextcloud appends the app version to every ProjectHub asset URL (`?v=`), and nginx

@@ -4,7 +4,7 @@ A systemd unit has been in the `failed` state for 15 minutes.
 
 ## Why this alert exists
 
-Previously nothing watched systemd. A scheduled `plinth-*` service failed on
+Previously nothing watched systemd. A scheduled `commons-*` service failed on
 every run for days while every Prometheus target stayed green and every rule
 stayed inactive, because a failing unit produced no metric anyone was alerting
 on. It surfaced only when someone ran `systemctl list-units --state=failed` by
@@ -17,15 +17,15 @@ would be a cardinality hazard. They go to the probe's journal instead.
 ## First look
 
 ```bash
-${PLINTH_HOST} "systemctl list-units --state=failed --no-pager"
-${PLINTH_HOST} "journalctl -u plinth-failed-units -n 20 --no-pager"   # names, most recent first
+${COMMONS_HOST} "systemctl list-units --state=failed --no-pager"
+${COMMONS_HOST} "journalctl -u commons-failed-units -n 20 --no-pager"   # names, most recent first
 ```
 
 Then, for the named unit:
 
 ```bash
-${PLINTH_HOST} "systemctl status <unit> --no-pager"
-${PLINTH_HOST} "journalctl -u <unit> -n 50 --no-pager"
+${COMMONS_HOST} "systemctl status <unit> --no-pager"
+${COMMONS_HOST} "journalctl -u <unit> -n 50 --no-pager"
 ```
 
 ## Likely causes
@@ -37,7 +37,7 @@ ${PLINTH_HOST} "journalctl -u <unit> -n 50 --no-pager"
   script before you suspect the unit.
 - **An upstream dependency was down when the timer fired.** Check whether the
   unit has `After=`/`Requires=` on something that was restarting.
-- **A credential expired** — several `plinth-*` units authenticate to NocoDB,
+- **A credential expired** — several `commons-*` units authenticate to NocoDB,
   Nextcloud, or Mailgun.
 
 ## Clearing it
@@ -45,8 +45,8 @@ ${PLINTH_HOST} "journalctl -u <unit> -n 50 --no-pager"
 Fix the cause, then:
 
 ```bash
-${PLINTH_HOST} "sudo systemctl reset-failed <unit>"
-${PLINTH_HOST} "sudo systemctl start <unit>"      # oneshots: confirm it now succeeds
+${COMMONS_HOST} "sudo systemctl reset-failed <unit>"
+${COMMONS_HOST} "sudo systemctl start <unit>"      # oneshots: confirm it now succeeds
 ```
 
 `reset-failed` alone clears the state without fixing anything — the alert will

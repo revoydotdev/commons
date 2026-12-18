@@ -5,9 +5,9 @@
 
 ## First look
 ```
-${PLINTH_HOST} "sudo certbot certificates 2>/dev/null"
-${PLINTH_HOST} "echo | openssl s_client -servername ${ORG_DOMAIN} -connect ${ORG_DOMAIN}:443 2>/dev/null | openssl x509 -noout -dates"
-${PLINTH_HOST} "systemctl list-timers certbot* --no-pager"
+${COMMONS_HOST} "sudo certbot certificates 2>/dev/null"
+${COMMONS_HOST} "echo | openssl s_client -servername ${ORG_DOMAIN} -connect ${ORG_DOMAIN}:443 2>/dev/null | openssl x509 -noout -dates"
+${COMMONS_HOST} "systemctl list-timers certbot* --no-pager"
 ```
 
 ## Common causes

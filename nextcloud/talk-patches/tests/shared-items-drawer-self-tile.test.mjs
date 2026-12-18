@@ -1,4 +1,4 @@
-// Plinth 0078: Shared items as a button beside the mic, collapsible Participants section, "Chat" title,
+// Commons 0078: Shared items as a button beside the mic, collapsible Participants section, "Chat" title,
 // no room name over the sidebar chat, and the viewer's own tile in the drag order.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -39,9 +39,9 @@ test('a saved own-tile place does not disturb the peers\' order', () => {
 test('VideosGrid gives the own tile an id, makes it draggable and orders every tile', () => {
 	assert.match(patch, /^\+\t+:data-peer-id="SELF_TILE_ID"$/m)
 	assert.match(patch, /^\+\t+draggable="true"$/m)
-	assert.match(patch, /^\+\t+:style="plinthTileStyle\(callParticipantModel\.attributes\.peerId\)"$/m)
-	assert.match(patch, /^\+\t+const ids = \[\.\.\.this\.plinthOrderedVideosNatural\.map\(\(model\) => model\.attributes\.peerId\), SELF_TILE_ID\]$/m)
-	assert.match(patch, /\.video\.plinth-self-moved:last-child \{\n\+\tgrid-column-end: auto;/)
+	assert.match(patch, /^\+\t+:style="commonsTileStyle\(callParticipantModel\.attributes\.peerId\)"$/m)
+	assert.match(patch, /^\+\t+const ids = \[\.\.\.this\.commonsOrderedVideosNatural\.map\(\(model\) => model\.attributes\.peerId\), SELF_TILE_ID\]$/m)
+	assert.match(patch, /\.video\.commons-self-moved:last-child \{\n\+\tgrid-column-end: auto;/)
 })
 
 // --- participants drawer --------------------------------------------------------------------
@@ -64,29 +64,29 @@ test('an open request carries its section', () => {
 })
 
 test('participants are a collapsible section, collapsed by default, under a Participants heading', () => {
-	// 0079: the open state is shared (usePlinthChatSections), collapsed by default
+	// 0079: the open state is shared (useCommonsChatSections), collapsed by default
 	assert.match(read('overlay/src/utils/chatSections.js'), /CHAT_SECTIONS_DEFAULT = Object\.freeze\(\{ peopleOpen: false, sharedOpen: false, chatOpen: true \}\)/)
 	assert.match(drawer, /:aria-expanded="peopleOpen \? 'true' : 'false'"/)
 	assert.match(drawer, /:aria-controls="peopleId"/)
 	assert.match(drawer, /v-if="peopleOpen"\n\t+:id="peopleId"/)
-	const heading = drawer.indexOf('plinth-chat-drawer__heading"')
+	const heading = drawer.indexOf('commons-chat-drawer__heading"')
 	const people = drawer.indexOf('<ParticipantsTab')
 	assert.ok(heading > 0 && people > heading, 'heading comes before the list and its search')
 	assert.match(drawer, /section === CHAT_DRAWER_SECTION_PARTICIPANTS\) \{\n\t+this\.sections\.peopleOpen = true/)
 })
 
 test('the Chat title sits between the sections and the chat search, in the sidebar chat', () => {
-	const title = drawer.indexOf('<h3 v-if="showChatTitle" class="plinth-chat-drawer__chat-title">')
+	const title = drawer.indexOf('<h3 v-if="showChatTitle" class="commons-chat-drawer__chat-title">')
 	assert.ok(title > 0)
 	const panelEnd = drawer.indexOf('<ParticipantsTab')
 	const search = drawer.indexOf('<SearchMessagesTab')
 	assert.ok(title > panelEnd && search > title)
 	assert.match(drawer, /showChatTitle: \{ from: 'chatView:isSidebar', default: false \}/)
 	// 2026-12-09: left-aligned and bold like the other drawer headings (was small and centred)
-	assert.match(drawer, /class="plinth-chat-drawer__heading plinth-chat-drawer__chat-toggle"/)
+	assert.match(drawer, /class="commons-chat-drawer__heading commons-chat-drawer__chat-toggle"/)
 	assert.doesNotMatch(drawer, /&__chat-title \{[^}]*justify-content: center;/s)
-	// 0080: the divide is drawn by PlinthSectionResizer under each section
-	assert.match(read('overlay/src/components/PlinthSectionResizer.vue'), /height: 1px;\n\tbackground: var\(--color-border\);/)
+	// 0080: the divide is drawn by CommonsSectionResizer under each section
+	assert.match(read('overlay/src/components/CommonsSectionResizer.vue'), /height: 1px;\n\tbackground: var\(--color-border\);/)
 })
 
 // --- sidebar and top bar --------------------------------------------------------------------
@@ -104,5 +104,5 @@ test('0081: the Shared items pop-up button is gone; Shared items is the sidebar 
 	assert.doesNotMatch(p81, /^\+.*TopBarSharedItems/m)
 	assert.ok(!existsSync(join(root, 'overlay/src/components/TopBar/TopBarSharedItems.vue')))
 	assert.match(drawer, /<SharedItemsTab :active="sharedOpen" @showThreadsTab="showThreads" \/>/)
-	assert.match(patch, /window\.addEventListener\(PLINTH_SHOW_THREADS_EVENT, this\.handleShowThreads\)/)
+	assert.match(patch, /window\.addEventListener\(COMMONS_SHOW_THREADS_EVENT, this\.handleShowThreads\)/)
 })

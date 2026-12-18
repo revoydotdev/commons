@@ -1,5 +1,5 @@
 /**
- * Plinth Shared-Mailbox Admin Webmail Module.
+ * Commons Shared-Mailbox Admin Webmail Module.
  *
  * Inbound LMTP/Mailgun messages are parsed, grouped into reply-relay threads
  * (`reply+<token>@<relayDomain>`), exposed through an inbox and thread view,
@@ -88,7 +88,7 @@ function resolveRelayDomain(mailPlugin, explicit) {
     if (fromProp) return fromProp;
     if (typeof mailPlugin.buildReplyAddress === 'function') {
       try {
-        const address = mailPlugin.buildReplyAddress('plinth-probe');
+        const address = mailPlugin.buildReplyAddress('commons-probe');
         if (typeof address === 'string' && address.includes('@')) {
           const domain = normalizeDomain(address.slice(address.lastIndexOf('@') + 1));
           if (domain) return domain;

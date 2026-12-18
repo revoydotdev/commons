@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Commons contributors
+#
+# Unattended remediation agent, one instance per monitored service.
+# %i is the service key (nocodb, nextcloud, commons_api, ...).
+#
+# Install as /etc/systemd/system/commons-remediation-agent@.service.
+# Started by commons-remediation-webhook.service, never by a timer and never
+# enabled — it exists only to be triggered by a firing alert.
+#
+# Ordering deliberately excludes commons-api.service: this has to run when the
+# API is the thing that is down.
+#
+# NOTE ON AUTHORITY. This process runs the configured agent CLI with
+# non-interactive permissions and no human in the loop, by explicit product
+# decision. The bounds are:
+#   - a hard wall-clock budget (below, plus `timeout` inside the wrapper)
+#   - flock in the wrapper + rate cap and cooldown in the webhook receiver
+#   - an append-only audit trail in status_agent_actions
+#   - a full stream-json transcript per run under /var/log/commons-remediation/
+#   - REMEDIATION_DRY_RUN=1 in the env file during burn-in
+# It cannot touch the status tables except through the audited prose helper,
+# so it can never mark its own incident resolved.
+#
+# User=commons, not root. It reaches production the same way a human on-call
+# would — through the sudoers allowlist in /etc/sudoers.d/commons-remediation,
+# which enumerates the commands the runbooks actually prescribe. Switching to
+# unrestricted root is a two-line change if that is ever wanted.
+
+[Unit]
+Description=Commons unattended remediation agent for service %i
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=commons
+Group=commons
+WorkingDirectory=/opt/commons
+Environment=NODE_ENV=production
+# The agent CLI keeps its own credential under this HOME, separate from the
+# portal service account. Establish it once with the wrapper's documented
+# login flow, for example:
+#   sudo -u commons env HOME=/var/lib/commons-remediation /usr/local/lib/commons-monitoring/remediation-agent.sh login
+Environment=HOME=/var/lib/commons-remediation
+EnvironmentFile=/etc/commons/remediation.env
+ExecStart=/usr/local/lib/commons-monitoring/remediation-agent.sh %i
+
+# 30 minutes. The wrapper's own `timeout` fires at 1700s so the agent can write
+# its run_timeout audit row before systemd takes the cgroup down.
+TimeoutStartSec=1800
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+# ProtectSystem is NOT set to strict/full here: the agent's whole purpose is to
+# repair production, which means writing outside its own tree. The sudoers
+# allowlist is the boundary, not the filesystem namespace.
+# /var/lib/commons-remediation must be writable: the CLI rewrites its credential
+# file when it refreshes the token, and the flock lives there too.
+# Every path listed here must already exist — systemd builds this namespace
+# before ExecStart, so a directory the script creates at runtime is too late
+# and the unit fails with 226/NAMESPACE.
+ReadWritePaths=/var/log/commons-remediation /var/lib/commons-remediation
+MemoryMax=2G
+CPUQuota=60%
+Nice=5

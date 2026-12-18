@@ -1,11 +1,11 @@
 <!--
-  - SPDX-FileCopyrightText: 2026 Plinth
+  - SPDX-FileCopyrightText: 2026 Commons
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
 <template>
 	<div
-		class="plinth-sidebar-resizer"
+		class="commons-sidebar-resizer"
 		role="separator"
 		aria-orientation="vertical"
 		:aria-label="t('spreed', 'Resize sidebar')"
@@ -120,7 +120,7 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-.plinth-sidebar-resizer {
+.commons-sidebar-resizer {
 	position: absolute;
 	top: 0;
 	bottom: 0;

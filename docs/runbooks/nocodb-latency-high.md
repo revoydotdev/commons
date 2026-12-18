@@ -5,10 +5,10 @@ p95 portal→NocoDB latency > 2s for ≥ 10m (`histogram_quantile(0.95, nocodb_r
 
 ## First look
 ```
-${PLINTH_HOST} "curl -s http://127.0.0.1:5000/metrics | grep nocodb_request_duration_seconds_count"
-${PLINTH_HOST} "sudo systemctl status nocodb --no-pager | head"
-${PLINTH_HOST} "top -bn1 | head -15"
-${PLINTH_HOST} "sudo -u postgres psql -d nocodb -c \"SELECT count(*) FROM pg_stat_activity WHERE datname='nocodb';\""
+${COMMONS_HOST} "curl -s http://127.0.0.1:5000/metrics | grep nocodb_request_duration_seconds_count"
+${COMMONS_HOST} "sudo systemctl status nocodb --no-pager | head"
+${COMMONS_HOST} "top -bn1 | head -15"
+${COMMONS_HOST} "sudo -u postgres psql -d nocodb -c \"SELECT count(*) FROM pg_stat_activity WHERE datname='nocodb';\""
 ```
 
 If `pg_stat_statements` is enabled, investigate the actual expensive statement
@@ -21,7 +21,7 @@ the start of a controlled measurement window) so historic mixed traffic is not
 mistaken for the current incident.
 
 ```
-cat docs/infra/postgres/top-pg-stat-statements.sql | ${PLINTH_HOST} "sudo -u postgres psql -X -d nocodb"
+cat docs/infra/postgres/top-pg-stat-statements.sql | ${COMMONS_HOST} "sudo -u postgres psql -X -d nocodb"
 ```
 
 Member Cards and NocoDB metadata are both in `nocodb`. If the extension is

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 
 /**
  * Composition test: native tables provider, compute plugin with one member node reached over the
@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createPlinthApp } from '../src/app.mjs';
+import { createCommonsApp } from '../src/app.mjs';
 import { createMemoryQuery } from '../../../plugins/tables/store.mjs';
 
 const config = {
@@ -26,7 +26,7 @@ const SERVICE_TOKEN = 'service-token-0123456789abcdef';
 const secrets = { adminToken: ADMIN_TOKEN, computeServiceToken: SERVICE_TOKEN, nodeTokens: { 'node-a': NODE_TOKEN } };
 
 async function start() {
-  const app = createPlinthApp({
+  const app = createCommonsApp({
     config, enabledPlugins: ['tables-native', 'compute'], query: createMemoryQuery(), secrets,
   });
   const server = await app.start(0, '127.0.0.1');
@@ -58,7 +58,7 @@ test('grant, member node, job, usage, sovereignty share, then node removal', asy
     assert.equal((await call(base, '/api/admin/ai-grants', { method: 'PUT', body: grantBody })).status, 401);
     assert.equal((await call(base, '/api/admin/ai-grants', { method: 'PUT', token: NODE_TOKEN, body: grantBody })).status, 401);
     const put = await call(base, '/api/admin/ai-grants', {
-      method: 'PUT', token: ADMIN_TOKEN, body: grantBody, headers: { 'x-plinth-actor': 'admin-1' },
+      method: 'PUT', token: ADMIN_TOKEN, body: grantBody, headers: { 'x-commons-actor': 'admin-1' },
     });
     assert.equal(put.status, 200);
     const audit = await (await call(base, '/api/admin/ai-grants/audit', { method: 'GET', token: ADMIN_TOKEN })).json();
@@ -153,7 +153,7 @@ test('service routes fail closed without a token and accept only the service tok
   } finally {
     await app.close();
   }
-  const bare = createPlinthApp({ config, enabledPlugins: ['tables-native', 'compute'], query: createMemoryQuery() });
+  const bare = createCommonsApp({ config, enabledPlugins: ['tables-native', 'compute'], query: createMemoryQuery() });
   const server = await bare.start(0, '127.0.0.1');
   try {
     const b = `http://127.0.0.1:${server.address().port}`;
@@ -167,11 +167,11 @@ test('service routes fail closed without a token and accept only the service tok
 
 test('a capabilityProviders entry naming an absent provider fails at startup', () => {
   assert.throws(
-    () => createPlinthApp({ config: { ...config, capabilityProviders: { 'tables/v1': 'nocodb' } }, enabledPlugins: ['tables-native'], query: createMemoryQuery() }),
+    () => createCommonsApp({ config: { ...config, capabilityProviders: { 'tables/v1': 'nocodb' } }, enabledPlugins: ['tables-native'], query: createMemoryQuery() }),
     /does not provide tables\/v1/,
   );
   assert.throws(
-    () => createPlinthApp({ config: { ...config, capabilityProviders: { 'bad key': 'x' } }, enabledPlugins: [] }),
+    () => createCommonsApp({ config: { ...config, capabilityProviders: { 'bad key': 'x' } }, enabledPlugins: [] }),
     /invalid capabilityProviders/,
   );
 });

@@ -1,5 +1,5 @@
 /**
- * Plinth forum plugin (Lemmy).
+ * Commons forum plugin (Lemmy).
  *
  * Models the members-only forum stack: Lemmy 0.19.x behind the SSO bridge and
  * nginx auth_request perimeter. Reconcile checks the database-backed
@@ -7,7 +7,7 @@
  * the loopback API with a bounded timeout and never exposes secrets.
  *
  * @license AGPL-3.0-or-later
- * Copyright SL Revoy / Plinth contributors
+ * Copyright SL Revoy / Commons contributors
  */
 
 import { createLemmyForum } from './forum-adapter.mjs';
@@ -119,7 +119,7 @@ function normalizeProbeOutcome(result, name) {
   return { name, status: 'unknown', message: 'probe returned an unrecognised result' };
 }
 
-// Same aggregation precedence as @plinth/core: down > degraded > unknown > ok.
+// Same aggregation precedence as @commons/core: down > degraded > unknown > ok.
 // An empty probe set is unknown, never ok.
 function aggregateHealth(probes) {
   const list = Array.isArray(probes) ? probes : [];
@@ -300,9 +300,9 @@ export function createForumPlugin(config = {}) {
     infra: {
       containers: ['lemmy', 'lemmy-ui', 'pictrs'],
       services: [
-        'plinth-lemmy.service',
-        'plinth-lemmy-admin-mods.service',
-        'plinth-lemmy-admin-mods.timer',
+        'commons-lemmy.service',
+        'commons-lemmy-admin-mods.service',
+        'commons-lemmy-admin-mods.timer',
       ],
       volumes: ['/var/lib/lemmy/pictrs', '/var/lib/lemmy/extra_themes'],
       requiredEnv: ['LEMMY_DATABASE_URL', 'LEMMY_ADMIN_USER', 'LEMMY_ADMIN_PASSWORD'],
@@ -315,7 +315,7 @@ export function createForumPlugin(config = {}) {
           'An anonymous request to the forum root, feeds or API must be redirected or refused by the SSO perimeter. Reapply site privacy settings and check nginx.',
         steps: [
           'Confirm nginx auth_request is enabled on every forum location.',
-          'Restart plinth-lemmy.service so apply-site-settings.sh reasserts private_instance.',
+          'Restart commons-lemmy.service so apply-site-settings.sh reasserts private_instance.',
           'Verify anonymous requests to /, /feeds/all.xml and /api/v3/post/list are refused.',
         ],
       },

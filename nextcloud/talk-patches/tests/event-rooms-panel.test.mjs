@@ -15,7 +15,7 @@ const rooms = [
 ]
 
 test('entries: main first then siblings in server order, current marked', () => {
-	const e = eventRoomEntries({ plinthEventRooms: rooms }, 'd6zwjtd2')
+	const e = eventRoomEntries({ commonsEventRooms: rooms }, 'd6zwjtd2')
 	assert.deepEqual(e.map((x) => x.token), ['kukhd5h7', 'd6zwjtd2', 't4e8h7he'])
 	assert.deepEqual(e.map((x) => x.current), [false, true, false])
 	assert.deepEqual(e.map((x) => x.main), [true, false, false])
@@ -23,23 +23,23 @@ test('entries: main first then siblings in server order, current marked', () => 
 
 test('entries: a main that arrives late is moved to the front, siblings keep their order', () => {
 	const shuffled = [rooms[1], rooms[2], rooms[0]]
-	assert.deepEqual(eventRoomEntries({ plinthEventRooms: shuffled }, 'kukhd5h7').map((x) => x.token),
+	assert.deepEqual(eventRoomEntries({ commonsEventRooms: shuffled }, 'kukhd5h7').map((x) => x.token),
 		['kukhd5h7', 'd6zwjtd2', 't4e8h7he'])
 })
 
 test('entries: [] when the field is absent, empty or malformed', () => {
-	for (const c of [undefined, null, {}, { plinthEventRooms: [] }, { plinthEventRooms: null }, { plinthEventRooms: 'x' }, { plinthEventRooms: {} }]) {
+	for (const c of [undefined, null, {}, { commonsEventRooms: [] }, { commonsEventRooms: null }, { commonsEventRooms: 'x' }, { commonsEventRooms: {} }]) {
 		assert.deepEqual(eventRoomEntries(c, 'kukhd5h7'), [])
 	}
 })
 
 test('entries: bad items are skipped, duplicates dropped, missing name falls back to the token', () => {
-	const e = eventRoomEntries({ plinthEventRooms: [null, 5, { name: 'x' }, { token: '' }, { token: 'aaaa1111', main: true }, { token: 'aaaa1111', name: 'dup' }] }, 'zzzz')
+	const e = eventRoomEntries({ commonsEventRooms: [null, 5, { name: 'x' }, { token: '' }, { token: 'aaaa1111', main: true }, { token: 'aaaa1111', name: 'dup' }] }, 'zzzz')
 	assert.deepEqual(e, [{ token: 'aaaa1111', name: 'aaaa1111', main: true, current: false }])
 })
 
 test('entries: no current marker when the current token is not in the list', () => {
-	assert.ok(eventRoomEntries({ plinthEventRooms: rooms }, 'other000').every((x) => !x.current))
+	assert.ok(eventRoomEntries({ commonsEventRooms: rooms }, 'other000').every((x) => !x.current))
 })
 
 test('eventRoomUrl uses the injected generator with /call/{token}', () => {
@@ -50,7 +50,7 @@ test('eventRoomUrl uses the injected generator with /call/{token}', () => {
 })
 
 test('callBackTargets: every sibling, never the main room', () => {
-	const e = eventRoomEntries({ plinthEventRooms: rooms }, 't4e8h7he')
+	const e = eventRoomEntries({ commonsEventRooms: rooms }, 't4e8h7he')
 	assert.deepEqual(callBackTargets(e), [{ token: 'd6zwjtd2', name: 'Room 2' }, { token: 't4e8h7he', name: 'Room 3' }])
 	assert.equal(mainRoomEntry(e).token, 'kukhd5h7')
 	assert.equal(mainRoomEntry([]), undefined)

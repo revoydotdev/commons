@@ -4,9 +4,9 @@ index cd94383..c908df7 100644
 +++ b/src/views/MainView.vue
 @@ -41,6 +41,8 @@ const isProjectRoom = useProjectRoom()
  const isMobile = useIsMobile()
- // Plinth: in a project room the chat lives in the right sidebar (desktop only)
+ // Commons: in a project room the chat lives in the right sidebar (desktop only)
  const chatInSidebar = computed(() => isProjectRoom.value && !isMobile.value)
-+// Plinth: the project stage must reflect the room's call state, not only whether this user has joined
++// Commons: the project stage must reflect the room's call state, not only whether this user has joined
 +const roomHasCall = computed(() => Boolean(store.getters.conversation(props.token)?.hasCall))
  const { joinCall } = useJoinCall()
  const router = useRouter()

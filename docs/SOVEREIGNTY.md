@@ -1,4 +1,4 @@
-# Sovereignty: what Plinth measures and what it does not
+# Sovereignty: what Commons measures and what it does not
 
 This page explains, for a member or an operator, what the sovereignty ledger
 reports. The ledger code and its data model are described in
@@ -64,7 +64,7 @@ applied to ownership instead of uptime.
   on community hardware are better than a hosted API for dependency, but their
   training data and licences are someone else's. The model name is recorded so
   that this can be judged.
-- It records what Plinth's providers do. Plinth cannot see what an upstream
+- It records what Commons's providers do. Commons cannot see what an upstream
   application does on its own.
 
 ## Governing it

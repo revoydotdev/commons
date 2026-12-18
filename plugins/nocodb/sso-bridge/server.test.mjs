@@ -45,7 +45,7 @@ test('parseConfig reads and normalises custom environment', () => {
     AUTHELIA_AUTHZ_URL: 'http://auth.example.org/authz',
     NOCODB_AUTHZ_ORIGINAL_URL: 'https://portal.example.org/sso',
     ADMIN_GROUP: 'operators',
-    CAPABILITY_PREFIX: 'CAP-PLINTH-',
+    CAPABILITY_PREFIX: 'CAP-COMMONS-',
   });
   assert.equal(cfg.port, 6060);
   assert.equal(cfg.host, '0.0.0.0');
@@ -64,7 +64,7 @@ test('parseConfig reads and normalises custom environment', () => {
   assert.equal(cfg.autheliaAuthzUrl, 'http://auth.example.org/authz');
   assert.equal(cfg.authzOriginalUrl, 'https://portal.example.org/sso');
   assert.equal(cfg.adminGroup, 'operators');
-  assert.equal(cfg.capabilityPrefix, 'cap-plinth-');
+  assert.equal(cfg.capabilityPrefix, 'cap-commons-');
 });
 
 test('parseConfig derives home path from workspace and base ids', () => {

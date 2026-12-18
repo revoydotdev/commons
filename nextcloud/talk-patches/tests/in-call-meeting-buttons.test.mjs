@@ -1,4 +1,4 @@
-// Plinth 0066: when the Set Up a Meeting / Next Meeting buttons collapse into the menu during a call.
+// Commons 0066: when the Set Up a Meeting / Next Meeting buttons collapse into the menu during a call.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { dirname, join } from 'node:path'
@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const { collapseMeetingButtons, MEETING_BUTTONS_COLLAPSE_WIDTH, MEETING_ACTION_EVENT } = await import(
-	pathToFileURL(join(root, 'overlay/src/utils/plinthMeetingButtons.js')).href,
+	pathToFileURL(join(root, 'overlay/src/utils/commonsMeetingButtons.js')).href,
 )
 
 test('outside a call the buttons never collapse', () => {
@@ -26,5 +26,5 @@ test('before the first measurement the bar width is 0 and nothing collapses', ()
 
 test('the threshold and event name are stable', () => {
 	assert.equal(MEETING_BUTTONS_COLLAPSE_WIDTH, 720)
-	assert.equal(MEETING_ACTION_EVENT, 'talk:plinth-meeting-action')
+	assert.equal(MEETING_ACTION_EVENT, 'talk:commons-meeting-action')
 })

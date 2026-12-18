@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 //
 // Every schema and link module shipped in plugins/ must compose into one gateway. Each module has
 // its own tests, but the gateway's cross-module rules (a Node.<Type> rule for every node type, no

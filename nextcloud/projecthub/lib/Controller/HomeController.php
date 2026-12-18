@@ -298,7 +298,7 @@ class HomeController extends Controller {
     /**
      * Per-collective tool links for the Basecamp-style card grid injected on
      * collective landing pages. Resources are resolved by the naming
-     * conventions plinth-project-create.sh establishes: Deck board titled like
+     * conventions commons-project-create.sh establishes: Deck board titled like
      * the collective (preferring the group-ACL'd board over Basecamp-import
      * duplicates), Talk room "{name} – Chat", groupfolder mounted at the
      * collective name. Membership is enforced by resolving the collective

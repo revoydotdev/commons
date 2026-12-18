@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
-"""plinth-setup --gui: one page, one token, loopback only. Python stdlib only."""
+# Copyright SL Revoy / Commons contributors
+"""commons-setup --gui: one page, one token, loopback only. Python stdlib only."""
 from __future__ import annotations
 
 import hmac
@@ -14,9 +14,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Callable, Optional
 from urllib.parse import parse_qs, urlparse
 
-from plinth_setup import resolve as R
-from plinth_setup.apply import ApplyError, apply_plan
-from plinth_setup.executor import DryRunExecutor, SystemExecutor
+from commons_setup import resolve as R
+from commons_setup.apply import ApplyError, apply_plan
+from commons_setup.executor import DryRunExecutor, SystemExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -146,7 +146,7 @@ def make_server(catalog: dict, opts: dict, *, source: str, dry_run: bool = False
     lock = threading.Lock()
 
     class Handler(BaseHTTPRequestHandler):
-        server_version = "plinth-setup"
+        server_version = "commons-setup"
         sys_version = ""
 
         def log_message(self, fmt, *args):  # no request logging: URLs carry the token
@@ -167,8 +167,8 @@ def make_server(catalog: dict, opts: dict, *, source: str, dry_run: bool = False
             auth = self.headers.get("Authorization", "")
             if auth.startswith("Bearer "):
                 return auth[7:]
-            if self.headers.get("X-Plinth-Token"):
-                return self.headers["X-Plinth-Token"]
+            if self.headers.get("X-Commons-Token"):
+                return self.headers["X-Commons-Token"]
             q = parse_qs(urlparse(self.path).query)
             if q.get("token"):
                 return q["token"][0]
@@ -247,7 +247,7 @@ def make_server(catalog: dict, opts: dict, *, source: str, dry_run: bool = False
             path = urlparse(self.path).path
             if path == "/":
                 nonce = secrets.token_urlsafe(12)
-                return self._page(200, "plinth-setup", "Choose what to install", select_page(catalog, opts, token), SCRIPT, nonce)
+                return self._page(200, "commons-setup", "Choose what to install", select_page(catalog, opts, token), SCRIPT, nonce)
             if path == "/api/catalog":
                 return self._json(200, catalog)
             return self._deny(404)
@@ -274,18 +274,18 @@ def make_server(catalog: dict, opts: dict, *, source: str, dry_run: bool = False
                 try:
                     plan = self._plan(o)
                 except R.ResolveError as exc:
-                    return self._page(400, "plinth-setup", "That selection cannot be installed",
+                    return self._page(400, "commons-setup", "That selection cannot be installed",
                                       f"<p>{esc(exc)}</p><p><a href=\"/?token={esc(token)}\">Back</a></p>")
                 if kind == "json":
                     return self._json(200, plan.to_dict())
-                return self._page(200, "plinth-setup", "Review the plan", plan_page(plan, catalog, o, token))
+                return self._page(200, "commons-setup", "Review the plan", plan_page(plan, catalog, o, token))
             if path == "/apply":
                 if o is None or (form.get("confirm") or [""])[0] != "yes" and kind != "json":
                     return self._deny(400)
                 try:
                     plan = self._plan(o)
                 except R.ResolveError as exc:
-                    return self._page(400, "plinth-setup", "That selection cannot be installed", f"<p>{esc(exc)}</p>")
+                    return self._page(400, "commons-setup", "That selection cannot be installed", f"<p>{esc(exc)}</p>")
                 with lock:
                     if state["applying"]:
                         return self._deny(409)
@@ -301,7 +301,7 @@ def make_server(catalog: dict, opts: dict, *, source: str, dry_run: bool = False
                 w.write((esc(line) + "\n").encode("utf-8"))
                 w.flush()
 
-            w.write(b"<!doctype html><meta charset=utf-8><title>plinth-setup</title><h1>Installing</h1><pre>")
+            w.write(b"<!doctype html><meta charset=utf-8><title>commons-setup</title><h1>Installing</h1><pre>")
             w.flush()
             if executor_factory:
                 ex = executor_factory(log=emit)
@@ -314,7 +314,7 @@ def make_server(catalog: dict, opts: dict, *, source: str, dry_run: bool = False
                 apply_plan(plan, ex, source=source, selection=rec)
             except ApplyError as exc:
                 ok = False
-                emit(f"\nFailed: {exc}\nRun plinth-setup again to resume; finished steps are skipped.")
+                emit(f"\nFailed: {exc}\nRun commons-setup again to resume; finished steps are skipped.")
             except Exception as exc:  # keep the stream well-formed whatever happens
                 ok = False
                 emit(f"\nUnexpected error: {type(exc).__name__}: {exc}")
@@ -332,7 +332,7 @@ def serve(catalog: dict, opts: dict, *, source: str, dry_run: bool = False, out:
           executor_factory: Optional[Callable] = None) -> int:
     httpd, token = make_server(catalog, opts, source=source, dry_run=dry_run, executor_factory=executor_factory)
     port = httpd.server_address[1]
-    out(f"plinth-setup GUI listening on 127.0.0.1:{port}")
+    out(f"commons-setup GUI listening on 127.0.0.1:{port}")
     out(f"Open:  http://127.0.0.1:{port}/?token={token}")
     out(f"Token: {token}")
     out("Remote host: ssh -L %d:127.0.0.1:%d <host>, then open the URL above. Ctrl-C to stop." % (port, port))

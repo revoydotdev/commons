@@ -9,22 +9,22 @@ index 10e9915..67f0c77 100644
 -import { isAndroid, isFirefox } from '../../utils/browserCheck.ts'
 -import { firefoxSendProfile } from '../../utils/webrtc/firefoxSendProfile.js'
 +import { isFirefox } from '../../utils/browserCheck.ts'
- import { initialLevel as plinthInitialReceiveLevel, spatialFor as plinthSpatialFor, startGovernor as plinthStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
+ import { initialLevel as commonsInitialReceiveLevel, spatialFor as commonsSpatialFor, startGovernor as commonsStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
  import RemoteVideoBlocker from '../../utils/webrtc/RemoteVideoBlocker.js'
  import { cameraLayersDuringScreening, isScreeningConversation, micDuplicationRisk, setScreeningRoom } from '../../utils/screeningProfile.js'
 @@ -641,17 +640,15 @@
  		subscribe('switch-screen-to-id', this._switchScreenToId)
  
- 		// Plinth 0031: adapt received layers to this viewer's connection and device.
--		// Plinth 0045: the governor is keyed by the call, so a remount resumes its level and backoff;
+ 		// Commons 0031: adapt received layers to this viewer's connection and device.
+-		// Commons 0045: the governor is keyed by the call, so a remount resumes its level and backoff;
 -		// our own publishing connection is sampled too (its outbound stats show CPU saturation).
--		// Plinth 0047: Firefox gets the stricter freeze/jitter thresholds and a frame-rate target for its CPU proxy.
-+		// Plinth 0045: the governor is keyed by the call, so a remount resumes its level and backoff.
-+		// Plinth 0047: Firefox gets the stricter freeze/jitter thresholds.
-+		// Plinth 0065: only remote cameras are sampled; our own encoder's CPU limit is not a signal.
- 		this.plinthReceiveGovernor = plinthStartReceiveGovernor({
+-		// Commons 0047: Firefox gets the stricter freeze/jitter thresholds and a frame-rate target for its CPU proxy.
++		// Commons 0045: the governor is keyed by the call, so a remount resumes its level and backoff.
++		// Commons 0047: Firefox gets the stricter freeze/jitter thresholds.
++		// Commons 0065: only remote cameras are sampled; our own encoder's CPU limit is not a signal.
+ 		this.commonsReceiveGovernor = commonsStartReceiveGovernor({
  			key: this.token,
- 			level: plinthInitialReceiveLevel(this.callParticipantModels.length, navigator.connection),
+ 			level: commonsInitialReceiveLevel(this.callParticipantModels.length, navigator.connection),
  			gecko: isFirefox,
 -			sendTargetFps: firefoxSendProfile(isAndroid).maxFramerate,
  			getPeerConnections: () => this.callParticipantModels
@@ -32,13 +32,13 @@ index 10e9915..67f0c77 100644
 -				.concat([localCallParticipantModel.get('peer')?.pc])
  				.filter(Boolean),
  			onLevelChange: (level, reason, sample) => {
- 				console.info('[Plinth] received video level ' + this.plinthReceiveLevel + ' -> ' + level + ' (' + reason + ')', sample)
+ 				console.info('[Commons] received video level ' + this.commonsReceiveLevel + ' -> ' + level + ' (' + reason + ')', sample)
 diff --git a/src/utils/webrtc/ReceivedVideoQualityGovernor.js b/src/utils/webrtc/ReceivedVideoQualityGovernor.js
 index 5df6c9f..5a90956 100644
 --- a/src/utils/webrtc/ReceivedVideoQualityGovernor.js
 +++ b/src/utils/webrtc/ReceivedVideoQualityGovernor.js
 @@ -17,8 +17,11 @@
-  * Plinth 0045: the state lives in a module-level registry keyed by the call (room token), so a
+  * Commons 0045: the state lives in a module-level registry keyed by the call (room token), so a
   * CallView remount (signaling reconnect, MainView <-> floating overlay) resumes the level and the
   * oscillation backoff instead of jumping back to the top layer. The sample also reads the
 - * viewer-side stutter signals (freezes, jitter-buffer delay, frames received but never decoded) and
@@ -65,7 +65,7 @@ index 5df6c9f..5a90956 100644
 +	good: { loss: 0.01, dropped: 0.03, decodeMs: 14, rttMs: 350, freeze: 0.02, jitterMs: 300, shortfall: 0.08 },
  	// A session paused (CallView unmounted) for longer than this starts fresh.
  	resumeTtlMs: 10 * 60 * 1000,
--	// Plinth 0047: frame rate the Firefox send profile asks for on desktop (Android sets 15 itself).
+-	// Commons 0047: frame rate the Firefox send profile asks for on desktop (Android sets 15 itself).
 -	sendTargetFps: 24,
  })
  
@@ -99,7 +99,7 @@ index 5df6c9f..5a90956 100644
   * Folds getStats() reports of all receiving peer connections into one interval sample, using the
   * previous cumulative counters (kept in `memory`, keyed by report id) to compute deltas.
   *
-- * Plinth 0047: a Firefox outbound stream has no qualityLimitationDurations or reason. Its CPU share
+- * Commons 0047: a Firefox outbound stream has no qualityLimitationDurations or reason. Its CPU share
 - * is then the encoder's busy fraction (sum of totalEncodeTime deltas over wall time across its layers),
 - * and a frame rate below options.sendTargetFps counts only while the encoder is busy. Chromium always
 - * reports qualityLimitationDurations, so this never runs for it.
@@ -221,8 +221,8 @@ index 5df6c9f..5a90956 100644
 + * @param {() => RTCPeerConnection[]} args.getPeerConnections receiving connections of remote cameras
   * @param {(level:number, reason:string, sample:object) => void} args.onLevelChange
   * @param {number} args.level starting level for a fresh session
-  * @param {boolean} [args.gecko] Plinth 0047: Firefox thresholds (GECKO_BAD)
-- * @param {number} [args.sendTargetFps] Plinth 0047: frame rate this browser's own camera is sent at
+  * @param {boolean} [args.gecko] Commons 0047: Firefox thresholds (GECKO_BAD)
+- * @param {number} [args.sendTargetFps] Commons 0047: frame rate this browser's own camera is sent at
   * @return {{level:number, resumed:boolean, stop:() => void}}
   */
 -export function startGovernor({ key = 'default', getPeerConnections, onLevelChange, level, gecko = false, sendTargetFps }) {

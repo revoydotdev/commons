@@ -1,7 +1,7 @@
 /**
  * Minimal zero-dependency HS256 JWT signer/verifier built on node:crypto.
  * @license AGPL-3.0-or-later
- * @copyright SL Revoy / Plinth contributors
+ * @copyright SL Revoy / Commons contributors
  */
 
 import { createHmac, timingSafeEqual } from 'node:crypto';

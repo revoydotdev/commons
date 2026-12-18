@@ -11,7 +11,7 @@ index a440fb6..5f97f7a 100644
 -			}
 -
 -			event.preventDefault()
-+			// Plinth 0040: never ask "Leave site?". On reload, Chromium blocks the page until the
++			// Commons 0040: never ask "Leave site?". On reload, Chromium blocks the page until the
 +			// prompt is answered, and Vivaldi 8.3 never showed it: the whole browser froze for good
 +			// (2026-12-01). Leaving a call by reloading or closing the tab is not worth that risk.
  		},
@@ -30,7 +30,7 @@ index 9a36ec4..1e3d87f 100644
 -			}
 -
 -			event.preventDefault()
-+			// Plinth 0040: never ask "Leave site?". Vivaldi 8.3 froze for good on that prompt (2026-12-01).
++			// Commons 0040: never ask "Leave site?". Vivaldi 8.3 froze for good on that prompt (2026-12-01).
  		},
  
  		/**
@@ -47,7 +47,7 @@ index 8638512..382d9d6 100644
 -	}
 -
 -	event.preventDefault()
-+	// Plinth 0040: never ask "Leave site?". Vivaldi 8.3 froze for good on that prompt (2026-12-01).
++	// Commons 0040: never ask "Leave site?". Vivaldi 8.3 froze for good on that prompt (2026-12-01).
  }
  
  /**
@@ -64,7 +64,7 @@ index ba157a4..9c4bcec 100644
 -			}
 -
 -			event.preventDefault()
-+			// Plinth 0040: never ask "Leave site?". Vivaldi 8.3 froze for good on that prompt (2026-12-01).
++			// Commons 0040: never ask "Leave site?". Vivaldi 8.3 froze for good on that prompt (2026-12-01).
  		},
  
  		async joinConversation() {
@@ -81,7 +81,7 @@ index a150b4f..3349cd0 100644
 -	}
 -
 -	event.preventDefault()
-+	// Plinth 0040: never ask "Leave site?". Vivaldi 8.3 froze for good on that prompt (2026-12-01).
++	// Commons 0040: never ask "Leave site?". Vivaldi 8.3 froze for good on that prompt (2026-12-01).
  }
  
  /**

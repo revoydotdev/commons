@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 """Structure test for installer/iso (the ISO itself is never built here)."""
 import os
 import re
@@ -60,12 +60,12 @@ class ProfileDef(unittest.TestCase):
         self.assertIn("archisobasedir=%INSTALL_DIR%", entry)
 
     def test_installer_wrapper_is_executable_by_profile(self):
-        self.assertIn("/usr/local/bin/plinth-install", profiledef())
-        w = ISO / "airootfs/usr/local/bin/plinth-install"
+        self.assertIn("/usr/local/bin/commons-install", profiledef())
+        w = ISO / "airootfs/usr/local/bin/commons-install"
         self.assertTrue(os.access(w, os.X_OK))
         target = re.search(r"exec \S+ (\S+\.py)", w.read_text()).group(1)
-        self.assertTrue(target.startswith("/opt/plinth-installer/"))
-        self.assertTrue((REPO / target.removeprefix("/opt/plinth-installer/")).is_file(), target)
+        self.assertTrue(target.startswith("/opt/commons-installer/"))
+        self.assertTrue((REPO / target.removeprefix("/opt/commons-installer/")).is_file(), target)
 
 
 class Packages(unittest.TestCase):
@@ -89,7 +89,7 @@ class Packages(unittest.TestCase):
 
 class Airootfs(unittest.TestCase):
     def test_motd_tells_operator_what_to_run(self):
-        self.assertIn("plinth-install", (ISO / "airootfs/etc/motd").read_text())
+        self.assertIn("commons-install", (ISO / "airootfs/etc/motd").read_text())
 
     def test_enabled_service_links_point_at_system_units(self):
         wants = ISO / "airootfs/etc/systemd/system/multi-user.target.wants"
@@ -122,8 +122,8 @@ class BuildScript(unittest.TestCase):
         self.assertIn("archiso", self.text)
 
     def test_stages_installer_tree_into_the_image(self):
-        self.assertIn("airootfs/opt/plinth-installer", self.text)
-        for needed in ("installer/archinstall/plinth_install.py", "installer/catalog.json", "installer/plinth_setup"):
+        self.assertIn("airootfs/opt/commons-installer", self.text)
+        for needed in ("installer/archinstall/commons_install.py", "installer/catalog.json", "installer/commons_setup"):
             self.assertIn(needed, self.text)
         # whole tree is staged, with only VCS/dependency/build dirs excluded
         for excl in (".git", "node_modules"):

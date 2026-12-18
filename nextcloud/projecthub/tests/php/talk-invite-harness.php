@@ -82,7 +82,7 @@ namespace {
         $t = new TalkInviteEMailTemplate($theme, $urls, null, $emailId, $data);
         $t->addHeading('Invitation');
         $t->addBodyText('Title: ' . ($data['meeting_title'] ?? ''), 'Title');
-        $t->addFooter('Sent by Plinth');
+        $t->addFooter('Sent by Commons');
         return ['html' => $t->htmlBody, 'plain' => $t->plainBody];
     };
     $out = [];

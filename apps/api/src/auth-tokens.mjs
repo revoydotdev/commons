@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 /**
  * Bearer-token helpers. Tokens are compared as SHA-256 digests with
  * timingSafeEqual so comparison time does not depend on where they differ.

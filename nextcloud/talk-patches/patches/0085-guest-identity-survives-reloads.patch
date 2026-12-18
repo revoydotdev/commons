@@ -6,19 +6,19 @@ index ca19417..e1e197d 100644
  			}
  		}
  
-+		// Plinth 0085: a guest whose PHP session was lost (phone tab evicted, reload in a new session)
++		// Commons 0085: a guest whose PHP session was lost (phone tab evicted, reload in a new session)
 +		// reclaims their guest attendee from the signed per-room cookie instead of becoming a new guest.
 +		// The cookie's signature covers the room password hash, so a password change invalidates it.
 +		if ($this->userId === null && $authenticatedEmailGuest === null && !($previousParticipant instanceof Participant)) {
-+			[$plinthReclaim, $plinthReclaimed] = \OCA\Talk\Plinth\GuestIdentity::reclaim($room, $this->request, $this->participantService, $this->banService);
-+			if ($plinthReclaim === \OCA\Talk\Plinth\GuestIdentity::RECLAIM_BANNED) {
++			[$commonsReclaim, $commonsReclaimed] = \OCA\Talk\Commons\GuestIdentity::reclaim($room, $this->request, $this->participantService, $this->banService);
++			if ($commonsReclaim === \OCA\Talk\Commons\GuestIdentity::RECLAIM_BANNED) {
 +				$this->logger->info('Guest reclaiming a banned identity was refused in room ' . $token);
 +				return new DataResponse([
 +					'error' => 'ban',
 +				], Http::STATUS_FORBIDDEN);
 +			}
-+			if ($plinthReclaimed instanceof Participant) {
-+				$previousParticipant = $plinthReclaimed;
++			if ($commonsReclaimed instanceof Participant) {
++				$previousParticipant = $commonsReclaimed;
 +			}
 +		}
 +
@@ -32,8 +32,8 @@ index ca19417..e1e197d 100644
 -		return new DataResponse($this->formatRoom($room, $participant, $userStatuses), Http::STATUS_OK, $headers);
 +		$response = new DataResponse($this->formatRoom($room, $participant, $userStatuses), Http::STATUS_OK, $headers);
 +		if ($this->userId === null && $authenticatedEmailGuest === null) {
-+			// Plinth 0085: issue or refresh the guest's signed identity cookie for this room
-+			\OCA\Talk\Plinth\GuestIdentity::attachCookie($response, $room, $participant);
++			// Commons 0085: issue or refresh the guest's signed identity cookie for this room
++			\OCA\Talk\Commons\GuestIdentity::attachCookie($response, $room, $participant);
 +		}
 +		return $response;
  	}

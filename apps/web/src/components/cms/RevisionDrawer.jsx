@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 
 import { useEffect, useMemo, useState } from 'react';
 import { sanitizeHtml } from './sanitizeHtml.mjs';

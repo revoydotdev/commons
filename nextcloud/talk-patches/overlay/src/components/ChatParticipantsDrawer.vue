@@ -1,45 +1,45 @@
 <!--
-  - SPDX-FileCopyrightText: 2026 Plinth
+  - SPDX-FileCopyrightText: 2026 Commons
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
 <template>
-	<!-- Plinth 0075: always shown; participants, then a clear divide, then the chat search as a raised card above
-		the messages. Plinth 0078: participants is a Zoom-style collapsible section, collapsed by default, under a
+	<!-- Commons 0075: always shown; participants, then a clear divide, then the chat search as a raised card above
+		the messages. Commons 0078: participants is a Zoom-style collapsible section, collapsed by default, under a
 		"Participants" heading (with the in-call count); a small centred "Chat" title sits above the chat search. -->
-	<!-- Plinth 0079/0080: in the sidebar chat there are three collapsible sections: Participants, Shared items and
+	<!-- Commons 0079/0080: in the sidebar chat there are three collapsible sections: Participants, Shared items and
 		Chat (utils/chatSections.js). They slide open and shut. The lowest open one fills the sidebar; the ones above it
-		take a height set by dragging the divide under them. Plinth 0083: collapsing the last one leaves the three
+		take a height set by dragging the divide under them. Commons 0083: collapsing the last one leaves the three
 		headings at the top of a sidebar that keeps its place and is otherwise empty. -->
-	<div class="plinth-chat-drawer" :class="{ 'plinth-chat-drawer--fill': drawerFills }">
-		<!-- Plinth 0087: raised-hand queue (in a call, while any hand is up), above the three sections -->
-		<PlinthHandQueue :token="token" />
+	<div class="commons-chat-drawer" :class="{ 'commons-chat-drawer--fill': drawerFills }">
+		<!-- Commons 0087: raised-hand queue (in a call, while any hand is up), above the three sections -->
+		<CommonsHandQueue :token="token" />
 		<div
-			class="plinth-chat-drawer__panel"
-			:class="{ 'plinth-chat-drawer__panel--fill': fillsSidebar('people') }"
+			class="commons-chat-drawer__panel"
+			:class="{ 'commons-chat-drawer__panel--fill': fillsSidebar('people') }"
 			role="region"
 			:aria-label="t('spreed', 'Participants')">
 			<button
 				type="button"
-				class="plinth-chat-drawer__heading"
+				class="commons-chat-drawer__heading"
 				:aria-expanded="peopleOpen ? 'true' : 'false'"
 				:aria-controls="peopleId"
 				@click="togglePeople">
 				<IconChevronDown v-if="peopleOpen" :size="20" />
 				<IconChevronRight v-else :size="20" />
-				<span class="plinth-chat-drawer__heading-text">{{ participantsHeading }}</span>
+				<span class="commons-chat-drawer__heading-text">{{ participantsHeading }}</span>
 			</button>
-			<Transition name="plinth-slide">
+			<Transition name="commons-slide">
 				<div
 					v-if="peopleOpen"
 					:id="peopleId"
-					class="plinth-chat-drawer__people"
+					class="commons-chat-drawer__people"
 					:style="bodyStyle('people')">
 					<ParticipantsTab :canSearch="canSearch" :canAdd="canAdd" />
 				</div>
 			</Transition>
 		</div>
-		<PlinthSectionResizer
+		<CommonsSectionResizer
 			:enabled="isSized('people')"
 			:height="heightOf('people')"
 			:max="maxFor('people')"
@@ -48,31 +48,31 @@
 
 		<template v-if="showChatTitle">
 			<div
-				class="plinth-chat-drawer__panel"
-				:class="{ 'plinth-chat-drawer__panel--fill': fillsSidebar('shared') }"
+				class="commons-chat-drawer__panel"
+				:class="{ 'commons-chat-drawer__panel--fill': fillsSidebar('shared') }"
 				role="region"
 				:aria-label="t('spreed', 'Shared Items')">
 				<button
 					type="button"
-					class="plinth-chat-drawer__heading"
+					class="commons-chat-drawer__heading"
 					:aria-expanded="sharedOpen ? 'true' : 'false'"
 					:aria-controls="sharedId"
 					@click="toggleShared">
 					<IconChevronDown v-if="sharedOpen" :size="20" />
 					<IconChevronRight v-else :size="20" />
-					<span class="plinth-chat-drawer__heading-text">{{ t('spreed', 'Shared Items') }}</span>
+					<span class="commons-chat-drawer__heading-text">{{ t('spreed', 'Shared Items') }}</span>
 				</button>
-				<Transition name="plinth-slide">
+				<Transition name="commons-slide">
 					<div
 						v-if="sharedOpen"
 						:id="sharedId"
-						class="plinth-chat-drawer__shared"
+						class="commons-chat-drawer__shared"
 						:style="bodyStyle('shared')">
 						<SharedItemsTab :active="sharedOpen" @showThreadsTab="showThreads" />
 					</div>
 				</Transition>
 			</div>
-			<PlinthSectionResizer
+			<CommonsSectionResizer
 				:enabled="isSized('shared')"
 				:height="heightOf('shared')"
 				:max="maxFor('shared')"
@@ -80,20 +80,20 @@
 				@resize="resize('shared', $event)" />
 		</template>
 
-		<h3 v-if="showChatTitle" class="plinth-chat-drawer__chat-title">
+		<h3 v-if="showChatTitle" class="commons-chat-drawer__chat-title">
 			<button
 				type="button"
-				class="plinth-chat-drawer__heading plinth-chat-drawer__chat-toggle"
+				class="commons-chat-drawer__heading commons-chat-drawer__chat-toggle"
 				:aria-expanded="chatOpen ? 'true' : 'false'"
 				@click="toggleChat">
 				<IconChevronDown v-if="chatOpen" :size="20" />
 				<IconChevronRight v-else :size="20" />
-				<span class="plinth-chat-drawer__heading-text">{{ t('spreed', 'Chat') }}</span>
+				<span class="commons-chat-drawer__heading-text">{{ t('spreed', 'Chat') }}</span>
 			</button>
 		</h3>
 		<div
 			v-show="chatOpen || !showChatTitle"
-			class="plinth-chat-drawer__search"
+			class="commons-chat-drawer__search"
 			role="search"
 			:aria-label="t('spreed', 'Search chat')">
 			<SearchMessagesTab :isActive="searchActive" @close="searchActive = false" />
@@ -105,17 +105,17 @@
 import { t } from '@nextcloud/l10n'
 import IconChevronDown from 'vue-material-design-icons/ChevronDown.vue'
 import IconChevronRight from 'vue-material-design-icons/ChevronRight.vue'
-import PlinthHandQueue from './PlinthHandQueue.vue'
-import PlinthSectionResizer from './PlinthSectionResizer.vue'
+import CommonsHandQueue from './CommonsHandQueue.vue'
+import CommonsSectionResizer from './CommonsSectionResizer.vue'
 import ParticipantsTab from '../components/RightSidebar/Participants/ParticipantsTab.vue'
 import SearchMessagesTab from '../components/RightSidebar/SearchMessages/SearchMessagesTab.vue'
 import SharedItemsTab from '../components/RightSidebar/SharedItems/SharedItemsTab.vue'
-import { setPlinthSectionHeight, togglePlinthChatSection, usePlinthChatSections } from '../composables/usePlinthChatSections.js'
+import { setCommonsSectionHeight, toggleCommonsChatSection, useCommonsChatSections } from '../composables/useCommonsChatSections.js'
 import { PARTICIPANT } from '../constants.ts'
 import { hasTalkFeature } from '../services/CapabilitiesManager.ts'
 import { useChatExtrasStore } from '../stores/chatExtras.ts'
 import { useSharedItemsStore } from '../stores/sharedItems.ts'
-import { CHAT_DRAWER_OPEN_EVENT, CHAT_DRAWER_SECTION_PARTICIPANTS, PLINTH_SHOW_THREADS_EVENT, participantsHeadingCount } from '../utils/chatDrawer.js'
+import { CHAT_DRAWER_OPEN_EVENT, CHAT_DRAWER_SECTION_PARTICIPANTS, COMMONS_SHOW_THREADS_EVENT, participantsHeadingCount } from '../utils/chatDrawer.js'
 import { clampSectionHeight, fillSection, sectionMaxHeight, sizedSections } from '../utils/chatSections.js'
 
 let drawerSeq = 0
@@ -126,14 +126,14 @@ export default {
 	components: {
 		IconChevronDown,
 		IconChevronRight,
-		PlinthHandQueue,
-		PlinthSectionResizer,
+		CommonsHandQueue,
+		CommonsSectionResizer,
 		ParticipantsTab,
 		SearchMessagesTab,
 		SharedItemsTab,
 	},
 
-	// Plinth 0078: the sidebar chat shows a small "Chat" title above the search (it has no Chat tab button).
+	// Commons 0078: the sidebar chat shows a small "Chat" title above the search (it has no Chat tab button).
 	inject: {
 		showChatTitle: { from: 'chatView:isSidebar', default: false },
 	},
@@ -168,11 +168,11 @@ export default {
 		return {
 			// Flipped to true to focus the search field (deep links and the header search ask for it).
 			searchActive: false,
-			// Plinth 0078/0079: participants start collapsed, like Zoom's participants panel; the open state is
-			// shared with ChatView (usePlinthChatSections) so a collapsed Chat hides the messages and composer.
-			sections: usePlinthChatSections(),
-			peopleId: `plinth-chat-drawer-people-${seq}`,
-			sharedId: `plinth-chat-drawer-shared-${seq}`,
+			// Commons 0078/0079: participants start collapsed, like Zoom's participants panel; the open state is
+			// shared with ChatView (useCommonsChatSections) so a collapsed Chat hides the messages and composer.
+			sections: useCommonsChatSections(),
+			peopleId: `commons-chat-drawer-people-${seq}`,
+			sharedId: `commons-chat-drawer-shared-${seq}`,
 			// Height of the area the sections share (the chat's column), followed with a ResizeObserver
 			available: 0,
 		}
@@ -236,7 +236,7 @@ export default {
 	},
 
 	mounted() {
-		// Plinth 0074: deep links and calls ask for the drawer through this event; it is always open now,
+		// Commons 0074: deep links and calls ask for the drawer through this event; it is always open now,
 		// so the request focuses the chat search.
 		window.addEventListener(CHAT_DRAWER_OPEN_EVENT, this.handleOpenRequest)
 		const area = this.$el?.parentElement
@@ -281,7 +281,7 @@ export default {
 		},
 
 		resize(section, height) {
-			setPlinthSectionHeight(section, height)
+			setCommonsSectionHeight(section, height)
 		},
 
 		togglePeople() {
@@ -290,19 +290,19 @@ export default {
 				this.sections.peopleOpen = !this.sections.peopleOpen
 				return
 			}
-			togglePlinthChatSection('people')
+			toggleCommonsChatSection('people')
 		},
 
 		toggleShared() {
-			togglePlinthChatSection('shared')
+			toggleCommonsChatSection('shared')
 		},
 
 		toggleChat() {
-			togglePlinthChatSection('chat')
+			toggleCommonsChatSection('chat')
 		},
 
 		showThreads() {
-			window.dispatchEvent(new Event(PLINTH_SHOW_THREADS_EVENT))
+			window.dispatchEvent(new Event(COMMONS_SHOW_THREADS_EVENT))
 		},
 
 		handleOpenRequest(event) {
@@ -322,14 +322,14 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-.plinth-chat-drawer {
+.commons-chat-drawer {
 	position: relative;
 	flex: 0 0 auto;
 	// The search results drop over the messages, so the drawer sits above them in the stacking order.
 	z-index: 2;
 
-	// Plinth 0080: each section is its heading plus a body. A sized body has the height the user dragged its
-	// divide to (PlinthSectionResizer, which also draws the 6 px accent divide); the filling one stretches.
+	// Commons 0080: each section is its heading plus a body. A sized body has the height the user dragged its
+	// divide to (CommonsSectionResizer, which also draws the 6 px accent divide); the filling one stretches.
 	&__panel {
 		display: flex;
 		flex-direction: column;
@@ -342,7 +342,7 @@ export default {
 		}
 	}
 
-	// Plinth 0078: the "Participants" heading is the collapse toggle (full width, chevron first).
+	// Commons 0078: the "Participants" heading is the collapse toggle (full width, chevron first).
 	&__heading {
 		display: flex;
 		align-items: center;
@@ -375,7 +375,7 @@ export default {
 		white-space: nowrap;
 	}
 
-	// Plinth 0078: replaces the sidebar's Chat tab button. Plinth 0079: the Chat section's collapse toggle.
+	// Commons 0078: replaces the sidebar's Chat tab button. Commons 0079: the Chat section's collapse toggle.
 	// 2026-12-09: a full-width, left-aligned, bold heading like Participants and Shared Items (was small and centred).
 	&__chat-title {
 		margin: 0;
@@ -383,7 +383,7 @@ export default {
 		line-height: inherit;
 	}
 
-	// Plinth 0079/0080: the chat is collapsed, so the drawer fills the sidebar and its lowest open section
+	// Commons 0079/0080: the chat is collapsed, so the drawer fills the sidebar and its lowest open section
 	// stretches; collapsed headings below it sit at the bottom.
 	&--fill {
 		flex: 1 1 auto;
@@ -399,7 +399,7 @@ export default {
 		overflow: auto;
 		padding: 4px 8px 8px;
 
-		.plinth-chat-drawer__panel--fill > & {
+		.commons-chat-drawer__panel--fill > & {
 			flex: 1 1 auto;
 		}
 	}
@@ -448,23 +448,23 @@ export default {
 	}
 }
 
-// Plinth 0080: sections slide open and shut
-.plinth-slide-enter-active,
-.plinth-slide-leave-active {
+// Commons 0080: sections slide open and shut
+.commons-slide-enter-active,
+.commons-slide-leave-active {
 	overflow: hidden;
 	transition: height 180ms ease, opacity 180ms ease, padding 180ms ease;
 }
 
-.plinth-slide-enter-from,
-.plinth-slide-leave-to {
+.commons-slide-enter-from,
+.commons-slide-leave-to {
 	height: 0 !important;
 	padding-block: 0 !important;
 	opacity: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.plinth-slide-enter-active,
-	.plinth-slide-leave-active {
+	.commons-slide-enter-active,
+	.commons-slide-leave-active {
 		transition: none;
 	}
 }

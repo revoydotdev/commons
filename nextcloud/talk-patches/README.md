@@ -27,13 +27,13 @@ stock unless a section says otherwise.
 
 Builds the series, then on prod: refuses unless the installed spreed version equals the tag and the built
 js/css file set equals prod's; backs up `js/`, `css/`, the PHP files it will replace and any previous marker to
-`/var/backups/plinth-spreed/spreed-assets-before-<stamp>.tgz`; lints each PHP file with `php-legacy -l`; installs
+`/var/backups/commons-spreed/spreed-assets-before-<stamp>.tgz`; lints each PHP file with `php-legacy -l`; installs
 js/css/PHP; reloads `php-fpm-legacy` when PHP changed; bumps the Nextcloud cache buster; probes `/cloud/login`
 and `talk-main.js`. Any failed gate restores the backup (and removes or restores the marker).
 
-**Marker.** The deploy installs `dist/series.json` as `<spreed app dir>/plinth-patch-series.json` and copies it to
-`/var/backups/plinth-spreed/series-<stamp>.json`. Read what is live with
-`cat /var/lib/nextcloud/apps/spreed/plinth-patch-series.json`. It sits inside the app directory on purpose: a Talk
+**Marker.** The deploy installs `dist/series.json` as `<spreed app dir>/commons-patch-series.json` and copies it to
+`/var/backups/commons-spreed/series-<stamp>.json`. Read what is live with
+`cat /var/lib/nextcloud/apps/spreed/commons-patch-series.json`. It sits inside the app directory on purpose: a Talk
 upgrade wipes it together with the patched bundles, so a missing marker means stock. `patches.lock.json` belongs
 to upstream and is never written.
 
@@ -237,21 +237,21 @@ Each section: what it does, files, PHP, overlaps, backing ProjectHub endpoint, t
   and dropped at once when group attendees are added or removed or a room is deleted
   (`ProjectRoomMapListener`); admin, `tier-active-<slug>` and `chair-<slug>` member sets are cached 60 s. The
   current user's own groups are read live. So a group change reaches other users' permissions within a minute.
-- Payload: `RoomFormatter` adds `plinthProjectRoom` (true when the room is enforced) to every room;
-  `RoomController` adds `plinthTier` (`admin|chair|active|observer`, null outside enforced rooms) to the
+- Payload: `RoomFormatter` adds `commonsProjectRoom` (true when the room is enforced) to every room;
+  `RoomController` adds `commonsTier` (`admin|chair|active|observer`, null outside enforced rooms) to the
   participant entries it builds. Both are read by 0017.
 - Files: `lib/Participant.php` (`hasModeratorPermissions()`, `getPermissions()`), `lib/Service/RoomFormatter.php`,
   `lib/Controller/RoomController.php`, `lib/AppInfo/Application.php` (registers the listener on
   `AttendeesAddedEvent`, `AttendeesRemovedEvent`, `AttendeeRemovedEvent`, `RoomDeletedEvent`). Overlay:
-  `lib/Plinth/ProjectTierPolicy.php` (pure decisions), `lib/Plinth/ProjectTierResolver.php` (Nextcloud glue),
-  `lib/Plinth/ProjectRoomMapListener.php`.
+  `lib/Commons/ProjectTierPolicy.php` (pure decisions), `lib/Commons/ProjectTierResolver.php` (Nextcloud glue),
+  `lib/Commons/ProjectRoomMapListener.php`.
 - PHP: yes. Overlaps: `RoomController.php` with 0003/0007/0008, `Application.php` with 0015. Endpoint: none (reads
   app config and groups directly). Tests: `tests/project-tier-permissions.test.mjs` (+ `tests/php/project-tier-policy.php`).
 
 ### 0017-project-tier-participants-list.patch
-- What: the right-sidebar participant list in a project room (`plinthProjectRoom` true) shows only participants
-  whose `plinthTier` is admin, chair or active, **plus anyone currently in the call** (`inCall` non-zero), so an
-  observer who joins a call is still visible. A participant with no `plinthTier` is hidden unless in the call.
+- What: the right-sidebar participant list in a project room (`commonsProjectRoom` true) shows only participants
+  whose `commonsTier` is admin, chair or active, **plus anyone currently in the call** (`inCall` non-zero), so an
+  observer who joins a call is still visible. A participant with no `commonsTier` is hidden unless in the call.
   Non-project rooms and rooms with the switch off show the stock list; while the conversation is not loaded the
   list is empty.
 - Files: `ParticipantsTab.vue` (the `participants` computed). Overlay: `src/utils/projectTierVisibility.js`
@@ -333,21 +333,21 @@ Each section: what it does, files, PHP, overlaps, backing ProjectHub endpoint, t
   breakouts, usable by guests without accounts. Talk's own breakout rooms cannot do this (group rooms, logged-in
   users only) and are not touched. Unlike the project-room patches this applies to **any** conversation whose token
   is in the config, project room or not.
-- Config: app config `spreed` key `plinth_event_rooms`, a JSON object mapping a main room token to an ordered list of
+- Config: app config `spreed` key `commons_event_rooms`, a JSON object mapping a main room token to an ordered list of
   sibling tokens. Missing or invalid JSON (or anything that is not an object) means the feature is off and
   upstream behaviour applies everywhere.
 
-      occ config:app:set spreed plinth_event_rooms --value='{"kukhd5h7":["d6zwjtd2","t4e8h7he","g5z96bbj"]}'
-      occ config:app:delete spreed plinth_event_rooms        # feature off
+      occ config:app:set spreed commons_event_rooms --value='{"kukhd5h7":["d6zwjtd2","t4e8h7he","g5z96bbj"]}'
+      occ config:app:delete spreed commons_event_rooms        # feature off
 
   Run it as the `nextcloud` user (`sudo -u nextcloud php-legacy /usr/share/webapps/nextcloud/occ ...`). Rules
   (`EventRooms::parse`): keys and entries must look like tokens (`[a-z0-9]{4,30}`); the main token listed as its own
   sibling and duplicates are dropped; a token already claimed by an earlier set is dropped from a later one and a
   later set whose main is already claimed is dropped whole (first set wins); a set left with no sibling is dropped.
   A room belongs to a set when it is the main token or one of its siblings. Parsed once per request.
-- Payload: `RoomFormatter` adds `plinthEventRooms` to the room payload: `[]` by default, and for a room in a set
+- Payload: `RoomFormatter` adds `commonsEventRooms` to the room payload: `[]` by default, and for a room in a set
   `[{token, name, main}]` for the main room first and then every sibling (names from the room manager; tokens whose
-  room no longer exists are skipped). It is set in the participant-level path only, right after `plinthProjectRoom`:
+  room no longer exists are skipped). It is set in the participant-level path only, right after `commonsProjectRoom`:
   the SIP / listable / breakout-listing early return, the `!$currentParticipant` return and the lobby early return
   for non-moderators all come first and keep `[]`. So a guest who has not passed the password (no attendee row) and a
   guest still in the lobby never receive sibling tokens. Read by 0022.
@@ -368,17 +368,17 @@ Each section: what it does, files, PHP, overlaps, backing ProjectHub endpoint, t
   not dead-end after the page gate let it through. A fresh browser has its own PHP session, so it has no actor id to
   present and is asked for the password. A removed guest (attendee deleted) is asked again.
 - Files: `lib/Service/RoomFormatter.php`, `lib/Controller/RoomController.php`, `lib/Controller/PageController.php`,
-  `lib/TalkSession.php`. Overlay: `lib/Plinth/EventRooms.php` (parsing and decisions are pure static functions; only
+  `lib/TalkSession.php`. Overlay: `lib/Commons/EventRooms.php` (parsing and decisions are pure static functions; only
   `setFor`/`payloadFor`/`guestReentry` use Nextcloud). PHP: yes. Overlaps: `RoomFormatter.php`, `RoomController.php`
   with 0016 and earlier. Endpoint: none. Tests: `tests/event-rooms-server.test.mjs` (+ `tests/php/event-rooms.php`,
-  runs the real class; skips without php/docker unless `CI` or `PLINTH_REQUIRE_PHP`).
+  runs the real class; skips without php/docker unless `CI` or `COMMONS_REQUIRE_PHP`).
 - Known limit: the bypass trusts a guest attendee that is still in the table. Guests removed from a room (kick, ban
   that removes the attendee, cleanup job) are asked for the password again; one who merely left keeps the right
   for as long as the PHP session and the attendee live.
 
 ### 0022-event-rooms-panel.patch
 - What: the client half. A "Rooms" control (door icon + label, `NcActions` menu) in the top bar, shown to guests and
-  logged-in users whenever the current conversation's `plinthEventRooms` is non-empty, in the conversation top bar and
+  logged-in users whenever the current conversation's `commonsEventRooms` is non-empty, in the conversation top bar and
   during a call (`TopBar.vue` is mounted in both). The menu lists "Main room" first, then the siblings by name; the
   current room is the selected, disabled entry; choosing another does `window.location.assign('/call/<token>')` (a
   full page load, so the password gate and guest session run). In a call a confirm dialog says "You will leave this
@@ -445,12 +445,12 @@ Each section: what it does, files, PHP, overlaps, backing ProjectHub endpoint, t
 Whole files copied over the Talk tree by `build.sh` after the patches (testable without Talk):
 `src/utils/calendarLinks.ts` (byte-identical to the portal's `src/utils/calendarLinks.ts`, enforced by a test),
 `src/utils/pickMeetingCalendar.ts`, `src/utils/inviteTimezone.ts`, `src/components/MeetingScheduled.vue`,
-`lib/Plinth/MeetingRecurrence.php`, and for 0016/0017 `lib/Plinth/ProjectTierPolicy.php`,
-`lib/Plinth/ProjectTierResolver.php`, `lib/Plinth/ProjectRoomMapListener.php`, `src/utils/projectTierVisibility.js`, and for 0019 `src/utils/recordingNotice.js`, and for 0020 `src/utils/participantsPip.js`, and for 0021/0022 `lib/Plinth/EventRooms.php` and `src/utils/eventRooms.js`. For 0075 `src/components/RightSidebar/PlinthAppSidebar.js` (and 0075 rewrites the 0071 overlay `src/components/ChatParticipantsDrawer.vue`), and for 0076 `src/utils/noiseGate.js` and `src/utils/media/pipeline/NoiseGate.js`. New `lib` files are listed in `dist/php-files.txt` and installed by
+`lib/Commons/MeetingRecurrence.php`, and for 0016/0017 `lib/Commons/ProjectTierPolicy.php`,
+`lib/Commons/ProjectTierResolver.php`, `lib/Commons/ProjectRoomMapListener.php`, `src/utils/projectTierVisibility.js`, and for 0019 `src/utils/recordingNotice.js`, and for 0020 `src/utils/participantsPip.js`, and for 0021/0022 `lib/Commons/EventRooms.php` and `src/utils/eventRooms.js`. For 0075 `src/components/RightSidebar/CommonsAppSidebar.js` (and 0075 rewrites the 0071 overlay `src/components/ChatParticipantsDrawer.vue`), and for 0076 `src/utils/noiseGate.js` and `src/utils/media/pipeline/NoiseGate.js`. New `lib` files are listed in `dist/php-files.txt` and installed by
 `deploy.sh --spreed-patch-only` even though they did not exist before.
 
 ### 0026-recording-default-on-admin-stop.patch
-- What: recording is **on by default** in every group, project and event room (`RecordingService::plinthRecordingOn()`):
+- What: recording is **on by default** in every group, project and event room (`RecordingService::commonsRecordingOn()`):
   a room records unless ProjectHub's `recording.room.<token>` explicitly says `"record": false`, which only global
   admins can set (ProjectHub 1.25.0). One-to-one, former one-to-one and note-to-self rooms never record.
   `AutoRecordingListener` and `RecordingController::start` both use it. `RecordingController::stop` now answers
@@ -506,7 +506,7 @@ Whole files copied over the Talk tree by `build.sh` after the patches (testable 
   1 = other tiles medium, 2 = other tiles low, 3 = main tile medium too. Eight clean samples (about 32 s) step back up.
   A step-up that fails within about 20 s doubles the next wait (up to 4 min), so it cannot flap. Save-Data starts at
   level 2. It affects only what this browser requests; nobody else in the call changes. Level changes are logged
-  to the console as `[Plinth] received video level a -> b`.
+  to the console as `[Commons] received video level a -> b`.
 - Files: new `src/utils/webrtc/ReceivedVideoQualityGovernor.js`, `src/components/CallView/CallView.vue`. PHP: no.
   Overlaps: 0028 (supersedes its cap), 0024 (`CallView.vue`). Endpoint: none.
   Tests: `tests/adaptive-receive-quality.test.mjs` (runs the real decision logic extracted from the patch).
@@ -520,12 +520,12 @@ Whole files copied over the Talk tree by `build.sh` after the patches (testable 
     no longer say what anyone chose. Everyone starts again from Talk's default (grid in group rooms).
   - **Grey name-only tile in the stripe.** In speaker view, the person in the main view also had a grey placeholder
     tile (outline avatar and name, speaking ring) in the stripe. `CallView` now passes that peer
-    (`plinthMainPeerId`, mirroring the promoted view's `v-if` chain; null for a screen or the local camera) and
+    (`commonsMainPeerId`, mirroring the promoted view's `v-if` chain; null for a screen or the local camera) and
     `VideosGrid` leaves them out of the stripe. "Fewer than two videos" still counts everyone.
   - **Screen share errors.** A failure other than a cancelled picker now names the cause (`NotReadableError` /
     `NotFoundError` / `AbortError`: OS screen-recording permission or, on Linux, the PipeWire portal;
     `InvalidStateError`: the tab lost focus; `NotSupportedError`), the generic message appends the error name, and
-    every failure is logged as `[Plinth] screen share failed:` in the console.
+    every failure is logged as `[Commons] screen share failed:` in the console.
 - Files: `stores/callView.ts`, `CallView/CallView.vue`, `CallView/Grid/VideosGrid.vue`,
   `TopBar/TopBarMediaControls.vue`. PHP: no. Overlaps: `CallView.vue` with 0020/0031, `TopBarMediaControls.vue`
   with 0024. Tests: `tests/call-view-stripe-and-share-errors.test.mjs`.
@@ -574,7 +574,7 @@ Whole files copied over the Talk tree by `build.sh` after the patches (testable 
   **Admit** button next to them in Participants (or turns the Waiting Room off), they see "You have been
   admitted" and the call opens with camera and microphone on, as soon as a call is running. If the call needs
   recording consent, the device check opens instead. Guests without a name are not listed for moderators.
-  Every signed-in participant skips the Waiting Room (`Participant::plinthWaitingRoom()` adds
+  Every signed-in participant skips the Waiting Room (`Participant::commonsWaitingRoom()` adds
   `PERMISSIONS_LOBBY_IGNORE` for `users` actors), so turning it on in a group chat never holds back members;
   only guests wait. User-facing "lobby" strings read "Waiting Room" (English source strings, so other
   locales fall back to English for these). From the 2026-12-01 request after a guest landed unnamed in a lobby.
@@ -677,8 +677,8 @@ now announces chair-started recordings to `proj-admin` members.
     local CPU saturation: the share of the interval our own camera encoder was CPU-limited
     (`qualityLimitationDurations.cpu`, else `qualityLimitationReason === 'cpu'`; bad > 50%). The publishing
     connection is sampled for this (HPB). A metric the browser does not report is neutral.
-  - **Readout for testing.** `window.__plinthVideoLevel` holds `{ key, level, resumed, reason, verdict, sample,
-    ticks, skippedHidden, at }`, updated every 4 s, and the start level is logged (`[Plinth] received video
+  - **Readout for testing.** `window.__commonsVideoLevel` holds `{ key, level, resumed, reason, verdict, sample,
+    ticks, skippedHidden, at }`, updated every 4 s, and the start level is logged (`[Commons] received video
     level N (start|resumed)`). `skippedHidden` counts ticks skipped because the tab was hidden: a browser on an
     invisible workspace may never sample, which is the likely reason the 0031 log line was never seen in an E2E.
   - The layer mapping moves into the governor (`spatialFor`), unchanged. It sets camera layers only, through
@@ -687,7 +687,7 @@ now announces chair-started recordings to `proj-admin` members.
 - Files: `src/utils/webrtc/ReceivedVideoQualityGovernor.js`, `src/components/CallView/CallView.vue`. PHP: no.
   Overlaps: 0031 (same files), `CallView.vue` with 0024/0032. Endpoint: none.
   Tests: `tests/adaptive-quality-hardening.test.mjs` (applies 0045 to 0031's governor with `git apply` and runs it).
-- Verify by hand: in a call, `window.__plinthVideoLevel` ticks every 4 s. Throttle the network in DevTools
+- Verify by hand: in a call, `window.__commonsVideoLevel` ticks every 4 s. Throttle the network in DevTools
   (e.g. 1 Mbit/s): within about 8 s the level steps down and the console logs it. Open another conversation
   (floating overlay) and come back: the console says `(resumed)` with the same level.
 
@@ -715,16 +715,16 @@ now announces chair-started recordings to `proj-admin` members.
   - **Sharer warnings** (screening rooms only): a share without sound ("play it in a Chrome or Edge tab, share that tab
     and keep 'Also share tab audio' on"), and a share with sound while the microphone is on (mute or use headphones,
     or the audience hears the film twice).
-  - Console: `[Plinth] screening: screen sender set to N bit/s (video, audio)` on the sharer,
-    `[Plinth] screening: cameras yield to the screen share` / `back to normal` on everyone.
-- Config: app config `spreed` key `plinth_screening_rooms`, a JSON list of room tokens. Missing, invalid, or not a list:
+  - Console: `[Commons] screening: screen sender set to N bit/s (video, audio)` on the sharer,
+    `[Commons] screening: cameras yield to the screen share` / `back to normal` on everyone.
+- Config: app config `spreed` key `commons_screening_rooms`, a JSON list of room tokens. Missing, invalid, or not a list:
   off everywhere. Entries that are not tokens are dropped (`ScreeningRooms::parse`). Payload: `RoomFormatter` adds
-  `plinthScreening` (`false` by default; set after the lobby return, next to `plinthEventRooms`). The client reads it at
+  `commonsScreening` (`false` by default; set after the lobby return, next to `commonsEventRooms`). The client reads it at
   call join (`webrtc/index.js`) and keeps it current from `CallView`.
 - Files: `lib/Service/RoomFormatter.php`, `CallView/CallView.vue`, `utils/signaling.js`,
   `utils/webrtc/SentVideoQualityThrottler.js`, `utils/webrtc/index.js`, `simplewebrtc/getscreenmedia.js`,
   `simplewebrtc/peer.js`. Overlay: `src/utils/screeningProfile.js` (all the logic, no imports),
-  `lib/Plinth/ScreeningRooms.php`. PHP: yes. Overlaps: `RoomFormatter.php` with 0016/0021, `CallView.vue` with
+  `lib/Commons/ScreeningRooms.php`. PHP: yes. Overlaps: `RoomFormatter.php` with 0016/0021, `CallView.vue` with
   0020/0024/0031/0032/0045, `getscreenmedia.js` with 0020. Endpoint: none.
   Tests: `tests/screening-profile.test.mjs` (+ `tests/php/screening-rooms.php`).
 - Merge order (talk-window-1203): 0046 sits directly after 0045 and before 0047, so 0047 is the patch that was
@@ -740,14 +740,14 @@ now announces chair-started recordings to `proj-admin` members.
 
 Turn on, per room, as the `nextcloud` user (`sudo -u nextcloud php-legacy /usr/share/webapps/nextcloud/occ ...`):
 
-    occ config:app:set spreed plinth_screening_rooms --value='["bvgchhmf","79xre285"]'   # All Members, Speaker Series WG
-    occ config:app:get spreed plinth_screening_rooms
-    occ config:app:delete spreed plinth_screening_rooms                                    # off everywhere
+    occ config:app:set spreed commons_screening_rooms --value='["bvgchhmf","79xre285"]'   # All Members, Speaker Series WG
+    occ config:app:get spreed commons_screening_rooms
+    occ config:app:delete spreed commons_screening_rooms                                    # off everywhere
 
 The value is the whole list: to add or remove one room, set the full list again. Participants pick it up on their
 next call join or room refresh (a page reload is enough). Check: the room API
-(`/ocs/v2.php/apps/spreed/api/v4/room/<token>`, as a member) returns `plinthScreening: true`, and in a call the
-console logs `[Plinth] screening: cameras yield to the screen share` when a share starts.
+(`/ocs/v2.php/apps/spreed/api/v4/room/<token>`, as a member) returns `commonsScreening: true`, and in a call the
+console logs `[Commons] screening: cameras yield to the screen share` when a share starts.
 
 Pre-flight for the filmmaker (do a full test run in the same room, days before):
 1. Chrome or Edge on a laptop or desktop, current version, on a **wired** connection (or strong Wi-Fi close to the
@@ -773,7 +773,7 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
     capped: **desktop 540p at 24 fps, Android 360p at 15 fps**, and the other two layers follow it (ladder 540/270/135
     and 360/180/90). A camera already below the cap is not upscaled. Afterwards `setParameters` only sets `maxBitrate`
     on the existing encodings, with a `.catch`. If the count is not 3, the browser logs
-    `[Plinth] simulcast unavailable` instead of silently sending one layer.
+    `[Commons] simulcast unavailable` instead of silently sending one layer.
   - **Why three rids and a cap, not two rids.** Dropping `m` saves about 19% of source encode work at 720p, and it
     removes the step the governor takes for every Firefox viewer (`spatialFor` level 1, and main-tile level 3). A
     two-rid ladder would also need a Janus-side selection change. The cap saves about 33% at 720p and keeps the layers
@@ -784,17 +784,17 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
     the sum over that connection's layers of `totalEncodeTime` delta over wall time. A `framesPerSecond` shortfall
     against the target counts only while the encoder is busy above 0.3, so a dark camera does not look like
     saturation. Gecko also gets stricter thresholds (`GECKO_BAD`: freeze 5% and jitter 400 ms, instead of 8% and
-    500 ms), not tuned from field data. `window.__plinthVideoLevel.missing` (and `sample.missing`) lists the outbound and
+    500 ms), not tuned from field data. `window.__commonsVideoLevel.missing` (and `sample.missing`) lists the outbound and
     inbound fields the browser did not report, so a blind session is visible.
   - **Screen share.** Share Screen no longer counts as supported through a Firefox user-agent match. Firefox for Android
     has no `getDisplayMedia`, so the button stays hidden there. Desktop Firefox has had `getDisplayMedia` since 66, so
     it is unaffected. Feature detection for `contentHint` and `degradationPreference` lives in 0046's
     `screeningProfile.js` (`'contentHint' in track`; `degradationPreference` only when `getParameters()` reports it),
     so neither is written on Firefox.
-  - **In-call notice.** On Firefox only, once per browser (localStorage `plinth.firefoxNotice.shown`), a dismissible toast
+  - **In-call notice.** On Firefox only, once per browser (localStorage `commons.firefoxNotice.shown`), a dismissible toast
     for 15 s: "Video works best in Chrome, Edge or Safari. Switch browser if video freezes." It never blocks the call.
-    Switched off with spreed app config `plinth_firefox_notice` (default on; PageController serves it as initial state):
-    `occ config:app:set spreed plinth_firefox_notice --value 0`, no deploy needed.
+    Switched off with spreed app config `commons_firefox_notice` (default on; PageController serves it as initial state):
+    `occ config:app:set spreed commons_firefox_notice --value 0`, no deploy needed.
 - Files: new `src/utils/webrtc/firefoxSendProfile.js` and `src/utils/firefoxNotice.js`;
   `src/utils/webrtc/simplewebrtc/peer.js` (constructor and `_replaceTrack` use `_addSentTrack`; the Firefox block in
   `offer`); `src/utils/webrtc/ReceivedVideoQualityGovernor.js`; `src/utils/webrtc/simplewebrtc/simplewebrtc.js`;
@@ -815,15 +815,15 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
 - Manual real-call test plan (**not yet done: nothing in this patch has been tested in a real call**):
   1. Firefox (desktop, Windows) sender, Chrome receiver. In `about:webrtc`, the outbound video should show three rids
      (`h`, `m`, `l`) and the software VP8 encoder, with frame rate near 24 fps and the top layer at 540p. In the
-     console, `window.__plinthVideoLevel.missing` should list `outbound-rtp.qualityLimitationDurations`, and nothing
+     console, `window.__commonsVideoLevel.missing` should list `outbound-rtp.qualityLimitationDurations`, and nothing
      about `totalEncodeTime` or `framesEncoded`.
   2. Firefox (Android) receiver, 4-tile call. The notice appears once and stays gone after a reload. Check
-     `window.__plinthVideoLevel.sample` for `freeze` and `jitterMs`. Share Screen must be hidden.
+     `window.__commonsVideoLevel.sample` for `freeze` and `jitterMs`. Share Screen must be hidden.
   3. Firefox (Android) sender: `about:webrtc` should show 360p at 15 fps and three rids. Throttle the CPU (DevTools CPU
      x4 on desktop, or a low-end phone) and watch whether `cpu` rises above 0.5 and the receive level steps down.
   4. Chrome control, same call and viewer: the Chromium outbound stats still include `qualityLimitationDurations`, no
      notice appears, and layers are 720p/360p/180p as before.
-  5. `plinth_firefox_notice` = 0: reload Firefox and confirm no notice.
+  5. `commons_firefox_notice` = 0: reload Firefox and confirm no notice.
 
 ### 0048-participants-drop-off-when-they-leave.patch
 - What: the Participants list stops showing people once they leave, and catches up within seconds.
@@ -969,17 +969,17 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
   `docs/plans/talk-screening-backend.md`) prepares it once and then publishes it into the call as a screen share from
   a service account. Every viewer receives the same stream, and nobody's laptop or upload is in the path.
   - **Config** (spreed app config; the feature is off while either of the first two is empty):
-    `occ config:app:set spreed plinth_screening_backend_url --value=http://127.0.0.1:<port>`,
-    `occ config:app:set spreed plinth_screening_backend_secret --value=<shared secret> --sensitive`, and optionally
-    `plinth_screening_service_uid` (default `plinth-screening`, display name "Screening"; it must exist as a Nextcloud
-    user). This is separate from 0046's `plinth_screening_rooms`: the backend works in **any** group or public room.
-  - **Talk → service.** Every request carries `X-Plinth-Screening-Random` (64 hex chars) and
-    `X-Plinth-Screening-Checksum` = hex HMAC-SHA256(secret, random + raw body). The empty string is the body for GET requests.
+    `occ config:app:set spreed commons_screening_backend_url --value=http://127.0.0.1:<port>`,
+    `occ config:app:set spreed commons_screening_backend_secret --value=<shared secret> --sensitive`, and optionally
+    `commons_screening_service_uid` (default `commons-screening`, display name "Screening"; it must exist as a Nextcloud
+    user). This is separate from 0046's `commons_screening_rooms`: the backend works in **any** group or public room.
+  - **Talk → service.** Every request carries `X-Commons-Screening-Random` (64 hex chars) and
+    `X-Commons-Screening-Checksum` = hex HMAC-SHA256(secret, random + raw body). The empty string is the body for GET requests.
     The film itself is not uploaded. The service fetches it from a signed, Range-capable URL,
-    `/ocs/v2.php/apps/spreed/api/v1/plinth-screening/source?fileId&uid&exp&sig`, with `exp` = now + 6 h and
+    `/ocs/v2.php/apps/spreed/api/v1/commons-screening/source?fileId&uid&exp&sig`, with `exp` = now + 6 h and
     `sig` = hex HMAC-SHA256(secret, "fileId|uid|exp"). That endpoint is public; a bad or expired signature gets 403
     and counts toward brute-force throttling.
-  - **Endpoints** (`lib/Controller/PlinthScreeningController.php`, OCS v1 under `/apps/spreed/api/v1/plinth-screening/`).
+  - **Endpoints** (`lib/Controller/CommonsScreeningController.php`, OCS v1 under `/apps/spreed/api/v1/commons-screening/`).
     All except `source` require a logged-in room moderator/owner **or** a global admin (`admin`, `proj-admin`,
     `proj-superadmin`), even one who is not in the room. They work only in group and public rooms.
     - `POST {token}/media`: `fileId`
@@ -1000,7 +1000,7 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
     **Caveat:** with `projecthub tier_enforcement` on (0016, off today), it would resolve as an observer. Starting
     then fails with `service_account_not_allowed` instead of a silent black screen. Add the account to the group's
     active tier before switching enforcement on.
-  - **Admin dialog** (`src/components/PlinthScreening/ScreeningDialog.vue`, `LevelMeter.vue`,
+  - **Admin dialog** (`src/components/CommonsScreening/ScreeningDialog.vue`, `LevelMeter.vue`,
     `src/services/screeningBackendService.js`). The flow:
     1. The Files picker opens, filtered to video.
     2. Preparation shows a progress bar with a plain ETA, polled every 2 s. The admin can close the dialog and it
@@ -1031,12 +1031,12 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
     watches only the *local* screen share, and the service account is never local.
   - After deploying: the controller is new, so Talk's route cache must be rebuilt. The app upgrade done by the deploy
     does this; otherwise run `occ maintenance:repair`.
-  - Console: `[Plinth] screening film layer -> N (loss|freeze|dropped-frames|clean)` on viewers.
-- Files: `lib/Service/RoomFormatter.php` (`plinthScreeningBackend` = `{enabled, serviceUid, canStart}`),
+  - Console: `[Commons] screening film layer -> N (loss|freeze|dropped-frames|clean)` on viewers.
+- Files: `lib/Service/RoomFormatter.php` (`commonsScreeningBackend` = `{enabled, serviceUid, canStart}`),
   `src/utils/webrtc/webrtc.js`, `src/utils/webrtc/simplewebrtc/peer.js`, `src/components/CallView/CallView.vue`,
   `src/components/CallView/shared/ScreenShare.vue`, `src/components/TopBar/TopBar.vue`,
-  `src/components/TopBar/TopBarMenu.vue`. Overlay: `lib/Controller/PlinthScreeningController.php`,
-  `lib/Plinth/ScreeningBackend.php`, `lib/Plinth/ScreeningStreamResponse.php`, `src/utils/screeningBackend.js`, plus the
+  `src/components/TopBar/TopBarMenu.vue`. Overlay: `lib/Controller/CommonsScreeningController.php`,
+  `lib/Commons/ScreeningBackend.php`, `lib/Commons/ScreeningStreamResponse.php`, `src/utils/screeningBackend.js`, plus the
   dialog files above. PHP: yes. Overlaps: 0046 (same viewer hooks; 0064 applies after), 0031/0045 (CallView).
 
 ### 0065-receive-governor-no-local-cpu.patch
@@ -1051,9 +1051,9 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
 ### 0066-call-meeting-buttons.patch
 - What: Set Up a Meeting / Next Meeting are available during a call, styled for the dark in-call bar. Below
   `MEETING_BUTTONS_COLLAPSE_WIDTH` (720 CSS px) they move into the conversation "..." menu. The decision is
-  `collapseMeetingButtons` in `overlay/src/utils/plinthMeetingButtons.js`.
+  `collapseMeetingButtons` in `overlay/src/utils/commonsMeetingButtons.js`.
 - Files: `src/components/CalendarEventsDialog.vue`, `src/components/TopBar/TopBar.vue`,
-  `src/components/TopBar/TopBarMenu.vue`. Overlay: `src/utils/plinthMeetingButtons.js`.
+  `src/components/TopBar/TopBarMenu.vue`. Overlay: `src/utils/commonsMeetingButtons.js`.
 - Tests: `tests/in-call-meeting-buttons.test.mjs`.
 - Overlaps: 0063 (same buttons), 0055/0061 (top bar order).
 
@@ -1069,11 +1069,11 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
   area is a 2 x 2 of tiles (1 x 2 on a narrow call), with the rest in a scrolling strip: right edge at width >= 600,
   bottom strip otherwise. Main tiles follow recent speakers (`touchRecency`, `pickMainTiles`). Clicking a strip tile
   promotes it. Only on-screen strip tiles mount video (`stripVisibleRange`), so the others get no video.
-  - Governor roles: main = top layer (`plinthSpatialFor`), strip = `SIMULCAST.LOW`, for the large meeting only.
+  - Governor roles: main = top layer (`commonsSpatialFor`), strip = `SIMULCAST.LOW`, for the large meeting only.
   - `LargeMeetingGrid.vue` is an overlay component. Styles sit on wrappers; the child gets width/height only through
     `.video` selectors within the scoped style.
   - Not used when `devMode` is on or in the sidebar.
-- Files: `src/components/CallView/CallView.vue` (ResizeObserver size, `plinthLayout`, `plinthLargeMeetingActive`, role
+- Files: `src/components/CallView/CallView.vue` (ResizeObserver size, `commonsLayout`, `commonsLargeMeetingActive`, role
   in `adjustSimulcastQualityForParticipant`). Overlay: `src/components/CallView/Grid/LargeMeetingGrid.vue`,
   `src/utils/callTiling.js`.
 - Tests: `tests/call-tiling.test.mjs` (phone to 2560x1440; counts 1, 2, 4, 5, 9, 16, 17, 40).
@@ -1090,7 +1090,7 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
 
 ### 0070-tile-drag-swap.patch
 - What: in the paginated grid and the large-meeting strip, a viewer can drag one tile onto another to swap them.
-  The order is per viewer and per room, kept in localStorage `plinth.callTileOrder` and pruned after 7 days. Pure
+  The order is per viewer and per room, kept in localStorage `commons.callTileOrder` and pruned after 7 days. Pure
   logic in `overlay/src/utils/tileOrder.js` (`applyTileOrder`, `swapTiles`, `moveTile`, `loadTileOrder`,
   `saveTileOrder`, `pruneTileOrders`). It also folds in the CallView and VideosGrid import-order lint fixes.
 - Files: `src/components/CallView/Grid/VideosGrid.vue`, `src/components/CallView/CallView.vue`. Overlay:
@@ -1104,7 +1104,7 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
 - What: the Participants and Search chat tabs are removed where the Chat tab is present. Participants becomes a
   drawer inside the Chat tab: a toggle in the chat header with the participant count (`aria-expanded`,
   `aria-controls`), a persistent "Search chat" field, and the reused participants list. The drawer does not block the
-  composer. Open state is stored in localStorage `plinth.chatParticipantsDrawer`. Esc closes it, focus moves into it on
+  composer. Open state is stored in localStorage `commons.chatParticipantsDrawer`. Esc closes it, focus moves into it on
   open and back to the toggle on close. It is rendered only for the sidebar chat (not the thread view).
 - Files: `src/components/ChatView.vue`, `src/components/RightSidebar/RightSidebar.vue`. Overlay:
   `src/components/ChatParticipantsDrawer.vue`, `src/utils/chatDrawer.js`.
@@ -1115,7 +1115,7 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
 
 ### 0072-sidebar-resize.patch
 - What: the right sidebar can be resized from its inner edge. Width is stored per browser in localStorage
-  `plinth.sidebarWidth`, clamped to a minimum of 280 px and a maximum of 50% of the viewport. Double-click resets to
+  `commons.sidebarWidth`, clamped to a minimum of 280 px and a maximum of 50% of the viewport. Double-click resets to
   360 px. Arrow keys move it by 16 px (64 with Shift), Home and End go to the limits. The handle is
   `role="separator"` with `aria-valuenow/min/max`. The sidebar has no inline width on mobile, and the call tiling
   observes its size with a ResizeObserver. `NcAppSidebar` (`@nextcloud/vue` 9.9.0) has no resize or width prop, so
@@ -1135,8 +1135,8 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
   and returns null when no shape of at most 4 x 4 keeps that minimum. `chooseLayout` then uses a large meeting.
   Results: 9 on 1280 x 800 (680 px grid) is 3 x 3; 9 on a 920 px stage is 3 x 3; 16 on 1920 x 1080 is 4 x 4; 17 or
   more is a large meeting, and so is any window too small for the minimum.
-- Files: `src/components/CallView/Grid/VideosGrid.vue` (`plinthFlow` prop; flow shape in `makeGrid`; `.plinth-flow`
-  flex rules), `src/components/CallView/CallView.vue` (`plinthFlow` computed, passed to the grid). Overlay:
+- Files: `src/components/CallView/Grid/VideosGrid.vue` (`commonsFlow` prop; flow shape in `makeGrid`; `.commons-flow`
+  flex rules), `src/components/CallView/CallView.vue` (`commonsFlow` computed, passed to the grid). Overlay:
   `src/utils/callTiling.js` (`flowLayout`, `chooseLayout`).
 - Tests: `tests/flow-layout.test.mjs` (5 and 7 tiles: full rows, centred last row, one tile size, self last; 9 at
   1280 x 800 and 920 px is 3 x 3; 16 at 1920 x 1080 is 4 x 4; 17+ is large; a tiny window is large).
@@ -1167,7 +1167,7 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
 - What: in-call sidebar polish asked for during the 2026-12-09 Showcase. (1) The sidebar's close **X** is a
   right-facing **collapse arrow** (`ArrowCollapseRight`), labelled "Collapse sidebar". `NcAppSidebar` has no slot or
   prop for that button and resolves its icon by the local component name `IconClose`, so the overlay subclass
-  `PlinthAppSidebar.js` (`extends: NcAppSidebar`, same `__scopeId` so its scoped styles still apply) registers the arrow
+  `CommonsAppSidebar.js` (`extends: NcAppSidebar`, same `__scopeId` so its scoped styles still apply) registers the arrow
   under that name; no CSS hides anything. (2) The room name in the sidebar header is **centred** (start padding
   mirrors the end padding that keeps clear of the arrow). (3) The participants drawer (0071/0074) loses its people
   toggle, whose count was every attendee the room ever had (67 in the Showcase room while 3 were in the call), so the
@@ -1175,9 +1175,9 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
   shadow onto the messages), then **chat search** as a raised card above the messages; search results drop down over
   the chat and the card never covers a message or the pinned message. A deep link or the header search
   (`requestChatDrawerOpen`) now focuses the chat search instead of opening the drawer. The stored open state
-  (`plinth.chatParticipantsDrawer`) is no longer read.
+  (`commons.chatParticipantsDrawer`) is no longer read.
 - Files: `src/components/RightSidebar/RightSidebar.vue`, `src/components/RightSidebar/RightSidebarContent.vue`.
-  Overlay: new `src/components/RightSidebar/PlinthAppSidebar.js`; `src/components/ChatParticipantsDrawer.vue`.
+  Overlay: new `src/components/RightSidebar/CommonsAppSidebar.js`; `src/components/ChatParticipantsDrawer.vue`.
 - PHP: no. Endpoint: none. Overlaps: 0071, 0072, 0074 (`RightSidebar.vue`), 0053 (`RightSidebarContent.vue`).
 - Tests: `tests/sidebar-collapse-drawer.test.mjs` (static checks: the subclass keeps NcAppSidebar's scope id and maps
   `IconClose` to the arrow; the drawer has no toggle and orders people, divide, search).
@@ -1212,7 +1212,7 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
     (`noiseSuppression === 'false'` and model `none`). Re-evaluated whenever a new mic track arrives, which is what
     changing that setting causes. While the worklet loads, or if it fails to load, the raw track is the output.
 - Files: `src/utils/webrtc/simplewebrtc/localmedia.js` (patch); overlay `src/utils/noiseGate.js` (pure DSP and the
-  `plinth-noise-gate` AudioWorklet processor in one self-contained file, because rspack emits a `new URL(...)` target
+  `commons-noise-gate` AudioWorklet processor in one self-contained file, because rspack emits a `new URL(...)` target
   as a raw asset and does not bundle its imports, same as the RNNoise worklet), overlay
   `src/utils/media/pipeline/NoiseGate.js` (the pipeline node; one shared AudioContext, 3 s teardown like
   `NoiseSuppressor`). The build emits `js/noiseGate.js`.
@@ -1228,7 +1228,7 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
   suppression: type and click near the mic while silent (should be clearly quieter), then speak with the keyboard
   going (speech unchanged, no clipped first syllable, plosives "p/t/k" intact); soft trailing words at the end of a
   sentence; switch noise suppression to Off and confirm the sent track is the raw mic (`chrome://webrtc-internals`
-  audio level, no `plinth-noise-gate` node). Screen-share a tab with audio and confirm it is not gated.
+  audio level, no `commons-noise-gate` node). Screen-share a tab with audio and confirm it is not gated.
   To retune, edit `DEFAULTS` in `src/utils/noiseGate.js` (thresholds are dB re full scale).
 
 ### 0077-no-personal-copy-in-group-rooms.patch
@@ -1258,7 +1258,7 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
      pop-up with the sidebar's own `SharedItemsTab` (threads, media, files, links, polls, "Show all"), loaded each
      time it opens. The pop-up closes on an outside click, but not on clicks inside a dialog or viewer it opened
      ("Show all", a file preview), which closing would unmount. "Show threads" opens the sidebar on Threads
-     (`plinth-show-threads` window event).
+     (`commons-show-threads` window event).
   2. **No room name over the sidebar chat** (`RightSidebarContent` `hideName`; the top bar already names the room).
   3. **No Chat tab button**: with Shared items gone the Chat tab is usually the only tab, so `NcAppSidebar` shows
      no tab bar; a small centred **"Chat"** title sits above the chat search instead (sidebar chat only, via the
@@ -1287,14 +1287,14 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
 ### 0079-chat-section-collapse-private-messages.patch
 - What: collapsible Chat section and Zoom-style private messages (asked for on 2026-12-09).
   1. **Chat collapses like Participants.** The small "Chat" title is now a toggle with a chevron. The two sections
-     share one state (`usePlinthChatSections`, `chatSections.js`):
+     share one state (`useCommonsChatSections`, `chatSections.js`):
      - Participants open with Chat collapsed: participants fill the sidebar.
      - Collapsing the last open section folds the sidebar to the side. It reopens on the chat, with participants
        collapsed again.
      - A collapsed Chat hides the messages, the scroll-to-bottom button and the composer.
   2. **The folded sidebar's reopen button reads "Expand Chat"** beside its arrow. `NcAppSidebar`'s toggle uses
-     our `plinth-expand-chat-toggle` class, and `--app-sidebar-offset` is widened to fit it. Project rooms can be
-     folded too, where before the sidebar was always open there (`plinthFolded`). The fold resets on a room change
+     our `commons-expand-chat-toggle` class, and `--app-sidebar-offset` is widened to fit it. Project rooms can be
+     folded too, where before the sidebar was always open there (`commonsFolded`). The fold resets on a room change
      or when a call starts or ends.
   3. **Private messages.** Available in members' group and public rooms, for signed-in members; not for guests,
      remote rooms or read-only rooms. A "To:" row above the composer has an **Everyone** toggle (pressed by
@@ -1315,8 +1315,8 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
   `src/components/RightSidebar/Participants/ParticipantItem.vue`,
   `src/components/MessagesList/MessagesGroup/MessagesGroup.vue`,
   `src/components/MessagesList/MessagesGroup/Message/MessageButtonsBar/MessageButtonsBar.vue`. Overlay: new
-  `src/components/PlinthPrivateChat.vue`, `src/composables/usePlinthChatSections.js`,
-  `src/composables/usePlinthPrivateChat.js`, `src/utils/chatSections.js`, `src/utils/privateChat.js`;
+  `src/components/CommonsPrivateChat.vue`, `src/composables/useCommonsChatSections.js`,
+  `src/composables/useCommonsPrivateChat.js`, `src/utils/chatSections.js`, `src/utils/privateChat.js`;
   `src/components/ChatParticipantsDrawer.vue`.
 - PHP: no. Overlaps: 0071/0074/0075/0078 (drawer, sidebar).
 - Tests: `tests/chat-sections-private-chat.test.mjs`; `tests/shared-items-drawer-self-tile.test.mjs` updated.
@@ -1325,23 +1325,23 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
 - What: chat drawer and private-message polish, asked for on 2026-12-09.
   1. **Folded drawers become a black strip in the top bar** (removed by 0083 on 2026-12-09). On desktop, when every drawer is collapsed (or the
      sidebar is folded with its arrow), the sidebar does not leave a reopen button at the side. A black strip
-     (`PlinthDrawerStrip`) takes the end of the top bar, beside Set up a meeting / next meeting:
+     (`CommonsDrawerStrip`) takes the end of the top bar, beside Set up a meeting / next meeting:
      - It is flush with the bar's height and the page edge, as wide as the sidebar (`strip.width`), in a
        slightly smaller font.
      - It has a drop-down for each drawer: **Participants (n)**, **Shared items** and **Chat**, with an unread dot
        on Chat. Picking one opens the sidebar on that drawer alone (`onlySection`,
-       `plinth-chat-sections-unfold`).
+       `commons-chat-sections-unfold`).
      - `NcAppSidebar` gets `noToggle`, so its toggle and `--app-sidebar-offset` go away. Phones keep 0079's
        "Expand Chat" button.
   2. **Shared items is a drawer too**, between Participants and Chat, collapsed by default. It holds the
      sidebar's `SharedItemsTab` and loads the overview each time it opens. The pop-up button beside the
      microphone (0078) stays.
   3. **Drawers slide and resize.**
-     - Sections slide open and shut (`plinth-slide`, off with reduced motion).
+     - Sections slide open and shut (`commons-slide`, off with reduced motion).
      - Every open section above the lowest open one has its own height. Drag the divide under it
-       (`PlinthSectionResizer`; arrow keys, Home/End; double-click resets). Since 2026-12-09 the divide is a plain 1 px
+       (`CommonsSectionResizer`; arrow keys, Home/End; double-click resets). Since 2026-12-09 the divide is a plain 1 px
        neutral line (no purple rule); a grip shows on hover or focus and the height is saved per browser
-       (`plinth.chatSection.height.<section>`).
+       (`commons.chatSection.height.<section>`).
      - Heights are clamped so the filling section and every heading keep room (`sectionMaxHeight`, followed with
        a `ResizeObserver`). The lowest open section fills the rest.
   4. **The "Everyone" picker is a pop-up over the sidebar**, anchored to the right edge of the To: row and
@@ -1354,9 +1354,9 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
        colour under a "Privately with {name}" pill.
      - The recipient chip and the private composer take the same colour.
 - Files: `src/components/TopBar/TopBar.vue`, `src/components/RightSidebar/RightSidebar.vue`. Overlay: new
-  `src/components/TopBar/PlinthDrawerStrip.vue`, `src/components/PlinthSectionResizer.vue`;
-  `src/components/ChatParticipantsDrawer.vue`, `src/components/PlinthPrivateChat.vue`,
-  `src/composables/usePlinthChatSections.js`, `src/composables/usePlinthPrivateChat.js`, `src/utils/chatSections.js`,
+  `src/components/TopBar/CommonsDrawerStrip.vue`, `src/components/CommonsSectionResizer.vue`;
+  `src/components/ChatParticipantsDrawer.vue`, `src/components/CommonsPrivateChat.vue`,
+  `src/composables/useCommonsChatSections.js`, `src/composables/useCommonsPrivateChat.js`, `src/utils/chatSections.js`,
   `src/utils/privateChat.js`.
 - PHP: no. Overlaps: 0075/0078/0079 (drawer, sidebar folding, private messages).
 - Tests: `tests/chat-sections-private-chat.test.mjs`; `tests/shared-items-drawer-self-tile.test.mjs` and
@@ -1383,7 +1383,7 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
   - The divide between drawers is a plain 1 px neutral line (the 6 px purple rule is gone). It still resizes, and a
     grip shows on hover or focus.
 - Files: `src/components/CallView/shared/EmptyCallView.vue`. Overlay: `src/components/ChatParticipantsDrawer.vue`,
-  `src/components/TopBar/PlinthDrawerStrip.vue`, `src/components/PlinthSectionResizer.vue`.
+  `src/components/TopBar/CommonsDrawerStrip.vue`, `src/components/CommonsSectionResizer.vue`.
 - PHP: no. Overlaps: 0078, 0080.
 - Tests: `tests/chat-sections-private-chat.test.mjs`, `tests/shared-items-drawer-self-tile.test.mjs`,
   `tests/sidebar-collapse-drawer.test.mjs`.
@@ -1393,7 +1393,7 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
   1. **The drawers stay in the sidebar.** 0080's black top-bar strip is gone. Collapsing the last open drawer leaves
      the three headings (Participants, Shared Items, Chat) collapsed at the top of the sidebar, which keeps its
      place and width and is otherwise empty. `toggleChatSection` allows any combination, including none open; the
-     fold/unfold events and `onlySection` are removed, and the overlay `PlinthDrawerStrip.vue` is deleted.
+     fold/unfold events and `onlySection` are removed, and the overlay `CommonsDrawerStrip.vue` is deleted.
   2. **The collapse arrow is back.** 0075's right-facing arrow ("Collapse sidebar") shows in the sidebar's top-right
      corner, under the user menu. It was never visible in project rooms, because ProjectHub's `bar.css` hid
      `.app-sidebar__close` there; ProjectHub 1.48.2 stops hiding it, and drops the 42 px sidebar-header row
@@ -1405,11 +1405,11 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
      the offset on `.content` too: at 1440 px the button is 137 px wide and clears Settings by 21 px.
   3. **"Everyone" lines up with the message box.** The To: row uses the composer's columns: "To:" in a column as wide
      as the "+" menu (`--default-clickable-area`), the same grid-baseline gap, the same inset (one grid baseline in
-     the sidebar, `plinth-private-chat--sidebar`), and the composer's `$messages-input-max-width`, centred. The left
+     the sidebar, `commons-private-chat--sidebar`), and the composer's `$messages-input-max-width`, centred. The left
      edge of Everyone (or the recipient chip) is the left edge of the message box.
 - Files: `src/components/RightSidebar/RightSidebar.vue`, `src/components/TopBar/TopBar.vue`. Overlay:
-  `src/utils/chatSections.js`, `src/composables/usePlinthChatSections.js`, `src/components/ChatParticipantsDrawer.vue`
-  (comment), `src/components/PlinthPrivateChat.vue`; deletes `src/components/TopBar/PlinthDrawerStrip.vue`. ProjectHub:
+  `src/utils/chatSections.js`, `src/composables/useCommonsChatSections.js`, `src/components/ChatParticipantsDrawer.vue`
+  (comment), `src/components/CommonsPrivateChat.vue`; deletes `src/components/TopBar/CommonsDrawerStrip.vue`. ProjectHub:
   `css/bar.css`, `css/talk.css` (1.48.2).
 - PHP: no. Overlaps: 0075, 0079, 0080, 0081 (sidebar, top bar, private messages).
 - Tests: `tests/chat-sections-private-chat.test.mjs`.
@@ -1434,15 +1434,15 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
 - What: a guest keeps the same identity in a public room when they come back from the same browser, instead of
   becoming a new guest. Upstream ties a guest only to the PHP session; iOS Safari loses the session cookie when it
   evicts a backgrounded tab, so on 2026-12-10 returning guests showed up twice (Cagle, Tao). Every successful guest
-  join now sets `plinth_guest_<token>` (30 days, refreshed on each join, HttpOnly, Secure, path = webroot). Its value
+  join now sets `commons_guest_<token>` (30 days, refreshed on each join, HttpOnly, Secure, path = webroot). Its value
   is `<actorId>.<issuedAt>.<HMAC-SHA256>` keyed with the instance `secret` and covering the room token, the actor
   id, the issue time and a hash of the room's password hash. A later join with no session guest reclaims that
   attendee (same name, lobby admission, chat history); a banned actor is refused with upstream's `ban` error.
   Changing the room password invalidates every outstanding cookie, so a reclaimed guest never skips a new password.
   The actor id other participants can see is useless without the signature.
-  Fails open: any exception in the reclaim or cookie step is logged (`Plinth 0085 GuestIdentity::…`) and the
+  Fails open: any exception in the reclaim or cookie step is logged (`Commons 0085 GuestIdentity::…`) and the
   join continues exactly as upstream.
-- Files: `lib/Controller/RoomController.php` (`joinRoom`). Overlay: `lib/Plinth/GuestIdentity.php` (new).
+- Files: `lib/Controller/RoomController.php` (`joinRoom`). Overlay: `lib/Commons/GuestIdentity.php` (new).
   PHP: yes. Overlaps: 0021 (`joinRoom`; the reclaim runs above the password block, 0021's re-entry below it).
 - Known gap (upstream): `BotService` and the system-message listener derive a guest's actor id as
   `sha1(current session id)`, which is already wrong for any guest reusing an attendee (upstream's own
@@ -1474,13 +1474,13 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
   sidebar (above Participants, Shared items and Chat, so it shows whichever is open) lists "N raised hands",
   numbered first raised first, with the minutes each has waited. A participant in the call from two sessions is one
   entry. Everyone can lower their own hand there; moderators get "Lower" on each entry and "Lower all", like
-  Zoom's host controls. Lowering someone else's hand sends a signaling `control` message (`plinthLowerHand`, all or
+  Zoom's host controls. Lowering someone else's hand sends a signaling `control` message (`commonsLowerHand`, all or
   the listed Nextcloud session ids); the HPB relays `control` only from sessions allowed to control the call, and
   the receiver also checks the sender is a moderator. The receiver lowers its own hand through the normal path, so
   everyone's queue updates from its broadcast. Talk's mobile apps do not know the request, so a hand raised from
   the app stays up until that person lowers it. Upstream's auto-lower after speaking is unchanged.
 - Files: `src/utils/webrtc/simplewebrtc/simplewebrtc.js`, `src/utils/webrtc/models/LocalCallParticipantModel.js`,
-  `src/components/CallView/CallView.vue`. Overlay: `src/components/PlinthHandQueue.vue` and `src/utils/handQueue.js`
+  `src/components/CallView/CallView.vue`. Overlay: `src/components/CommonsHandQueue.vue` and `src/utils/handQueue.js`
   (new), `src/components/ChatParticipantsDrawer.vue`. PHP: no. Overlaps: 0041 (LocalCallParticipantModel
   listeners), 0071-0083 (sidebar drawer).
 - Tests: `tests/hand-queue.test.mjs`.
@@ -1492,7 +1492,7 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
 - What: a returning guest is not asked for their name again. The name prompt (0037) opens whenever the browser
   has no name for the guest, and the browser only knew it from its own storage, which phones lose; after 0085
   brought the same guest back, they were still asked their name (seen in the 2026-12-10 post-deploy check). The join
-  response now carries `plinthGuestDisplayName`, the guest attendee's saved name (anonymous guests only), and right
+  response now carries `commonsGuestDisplayName`, the guest attendee's saved name (anonymous guests only), and right
   after either join path sets the current participant, a guest with no name in this browser takes that name. With
   no saved name, the name this browser remembers is used and sent to the server. With neither, the prompt opens as
   before. Any error leaves upstream behaviour (the prompt).
@@ -1500,7 +1500,7 @@ Pre-flight for the filmmaker (do a full test run in the same room, days before):
   `src/utils/signaling.js`. Overlay: `src/utils/guestNameRestore.js` (new). PHP: yes. Overlaps: 0085 (same
   `joinRoom` return), 0037 (name prompt).
 - Tests: `tests/returning-guest-name.test.mjs`.
-- Verify by hand: join a public room as a guest with a name, clear site data except the `plinth_guest_<token>`
+- Verify by hand: join a public room as a guest with a name, clear site data except the `commons_guest_<token>`
   cookie, reload: no name prompt, same entry, same name.
 
 ### 0089-captions-saved-notice.patch

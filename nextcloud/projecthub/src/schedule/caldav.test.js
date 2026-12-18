@@ -167,7 +167,7 @@ describe('parseEvents', () => {
     const text = buildIcs(original)
     expect(text).toContain('\r\n')
     expect(text).toContain('DTSTART:20261105T140000Z')
-    expect(text).toContain('PRODID:-//Plinth ProjectHub//EN')
+    expect(text).toContain('PRODID:-//Commons ProjectHub//EN')
     const [ev] = parseEvents(multistatus(response(`${CAL}rt-1.ics`, '"x"', text)))
     expect(ev.uid).toBe('rt-1')
     expect(ev.title).toBe(original.title)

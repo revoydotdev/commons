@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
 # Compile the forum theme to CSS.
 #
@@ -14,7 +14,7 @@
 #                                          (empty = this machine, using sudo)
 #
 # Brand values (all optional, neutral defaults):
-#   THEME_NAME     file and theme name, [a-z0-9-]+          default: plinth
+#   THEME_NAME     file and theme name, [a-z0-9-]+          default: commons
 #   THEME_ACCENT   links, buttons, focus                     default: #1f5fbf
 #   THEME_TEXT     body text and headings                    default: #1a1a1a
 #   THEME_BG       page background                           default: #ffffff
@@ -37,7 +37,7 @@ BOOTSTRAP_VERSION="5.3.3"
 SASS_VERSION="1.77.8"
 LEMMY_UI_TAG="0.19.20"
 
-THEME_NAME="${THEME_NAME:-plinth}"
+THEME_NAME="${THEME_NAME:-commons}"
 THEME_ACCENT="${THEME_ACCENT:-#1f5fbf}"
 THEME_TEXT="${THEME_TEXT:-#1a1a1a}"
 THEME_BG="${THEME_BG:-#ffffff}"
@@ -75,7 +75,7 @@ printf '@import "variables.theme";\n@import "bootstrap/scss/bootstrap";\n@import
 
 # An isolated manifest is required, not cosmetic: without it npm walks up to the
 # repo's own package.json and tries to install these into the project itself.
-[ -f package.json ] || printf '{ "name": "plinth-lemmy-theme", "private": true }\n' > package.json
+[ -f package.json ] || printf '{ "name": "commons-lemmy-theme", "private": true }\n' > package.json
 
 if [ ! -d node_modules/bootstrap ]; then
   npm install --silent --no-audit --no-fund --no-package-lock \
@@ -105,6 +105,6 @@ if [ "${1:-}" = "--install" ]; then
   RUN="${LEMMY_REMOTE_SHELL:-}"
   $RUN sudo install -d -o root -g root -m 755 "$DEST"
   $RUN sudo tee "${DEST}/${THEME_NAME}.css" < "$OUT" > /dev/null
-  $RUN sudo systemctl restart plinth-lemmy.service
+  $RUN sudo systemctl restart commons-lemmy.service
   echo "installed ${DEST}/${THEME_NAME}.css and restarted the stack"
 fi

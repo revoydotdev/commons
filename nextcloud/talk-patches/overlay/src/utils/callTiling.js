@@ -1,5 +1,5 @@
 /**
- * Plinth 0067/0068: layout math for larger calls. Pure functions only, so the decisions (how many
+ * Commons 0067/0068: layout math for larger calls. Pure functions only, so the decisions (how many
  * tiles fit, grid or large meeting, which tiles are main, which strip tiles are on screen) are unit-tested
  * in plain Node (tests/call-tiling.test.mjs). The Vue components read these; they do not decide anything.
  *

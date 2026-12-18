@@ -1,6 +1,6 @@
 # Provenance
 
-Plinth is a scrubbed extraction of a platform that has run the infrastructure
+Commons is a scrubbed extraction of a platform that has run the infrastructure
 of a real transnational research network in production
 (<!-- FILL: years in production -->). It was not written as a demo. The five
 large commits at the start of this repository's history are the result of
@@ -30,7 +30,7 @@ five extraction commits are ordinary, small, reviewable changes.
    monitoring, runbooks), deployment-specific, or data.
 2. **Copy and generalise.** Generic code was copied into the monorepo layout
    and its hard-coded hostnames, paths, group names and addresses replaced
-   with `PLINTH_*` settings and `example.org` placeholders.
+   with `COMMONS_*` settings and `example.org` placeholders.
 3. **Scrub-gate.** `tools/scrub-gate` scans file names and contents for
    private identifiers, member data, credentials, internal hosts and
    unprovenanced assets. The list of forbidden identifiers is kept outside
@@ -46,7 +46,7 @@ five extraction commits are ordinary, small, reviewable changes.
 
 - **Member data**: rosters, profiles, applications, email, logs, backups.
 - **Trademarks and branding**: the organisation's name, marks and logos.
-  Plinth has its own name; see [`TRADEMARKS.md`](TRADEMARKS.md).
+  Commons has its own name; see [`TRADEMARKS.md`](TRADEMARKS.md).
 - **Site content**: the public website's copy, images and archives. The CMS
   module ships empty.
 - **Production topology**: real hostnames, addresses, firewall rules,
@@ -54,8 +54,8 @@ five extraction commits are ordinary, small, reviewable changes.
   production host.
 - **An enterprise-feature unlock script**: production carried a local script
   that enabled paid features of an upstream open-core application. It is not
-  published and Plinth does not ship or endorse such tooling. Where an
-  upstream has a paid tier, Plinth works with the free one.
+  published and Commons does not ship or endorse such tooling. Where an
+  upstream has a paid tier, Commons works with the free one.
 
 ## What this means for you
 
@@ -65,5 +65,5 @@ five extraction commits are ordinary, small, reviewable changes.
 - Nothing here can identify members of the source network. If you find
   something that does, report it under [`SECURITY.md`](SECURITY.md); it is
   treated as a defect in the scrub, and the report is handled privately.
-- The source network does not own Plinth's code; its marks and data stay with
+- The source network does not own Commons's code; its marks and data stay with
   it.

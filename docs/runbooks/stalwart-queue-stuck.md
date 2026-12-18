@@ -1,9 +1,9 @@
 # Runbook — StalwartQueueStuck / StalwartDeliveryFailures / StalwartQueueProbeFailing
 
 **Alerts:** `StalwartQueueStuck`, `StalwartDeliveryFailures`, `StalwartQueueProbeFailing` (all warning)
-**Metric source:** `/usr/local/lib/plinth-monitoring/check-stalwart-queue.sh` via
-`plinth-stalwart-queue.timer` (5 min) → node_exporter textfile collector
-**Mail server:** `stalwart-mail.service` on ${PLINTH_HOST}; admin API `127.0.0.1:8443`
+**Metric source:** `/usr/local/lib/commons-monitoring/check-stalwart-queue.sh` via
+`commons-stalwart-queue.timer` (5 min) → node_exporter textfile collector
+**Mail server:** `stalwart-mail.service` on ${COMMONS_HOST}; admin API `127.0.0.1:8443`
 
 ## Why this exists
 
@@ -16,12 +16,12 @@ nothing about the queue behind it, so the probe reads the queue itself.
 
 | Metric | Meaning |
 |---|---|
-| `plinth_stalwart_probe_success` | `1` only when the queue API was read and parsed. `0` means the probe is blind, not that the queue is empty. |
-| `plinth_stalwart_queue_messages` | Messages in the queue (the API's `total` when present). |
-| `plinth_stalwart_queue_oldest_message_age_seconds` | Age of the oldest queued message. `0` when empty. |
-| `plinth_stalwart_queue_recipients{status}` | Queued **recipients** (one message can have several) by class: `scheduled` (waiting for its next attempt), `temp_failure` (relay said try later), `perm_failure` (relay refused for good), `other`. |
-| `plinth_stalwart_queue_max_retry_num` | Highest `retry_num` across queued recipients. A climbing value means retries are running and not succeeding. |
-| `plinth_stalwart_queue_check_timestamp_seconds` | Last successful queue read. Stale = probe not running. |
+| `commons_stalwart_probe_success` | `1` only when the queue API was read and parsed. `0` means the probe is blind, not that the queue is empty. |
+| `commons_stalwart_queue_messages` | Messages in the queue (the API's `total` when present). |
+| `commons_stalwart_queue_oldest_message_age_seconds` | Age of the oldest queued message. `0` when empty. |
+| `commons_stalwart_queue_recipients{status}` | Queued **recipients** (one message can have several) by class: `scheduled` (waiting for its next attempt), `temp_failure` (relay said try later), `perm_failure` (relay refused for good), `other`. |
+| `commons_stalwart_queue_max_retry_num` | Highest `retry_num` across queued recipients. A climbing value means retries are running and not succeeding. |
+| `commons_stalwart_queue_check_timestamp_seconds` | Last successful queue read. Stale = probe not running. |
 
 On a failed read the probe writes only `probe_success 0` and the timestamp. The
 other metrics are absent on purpose, so an outage never looks like an empty queue.
@@ -31,18 +31,18 @@ other metrics are absent on purpose, so an outage never looks like an empty queu
 1. Read the probe's own verdict (runs the probe into a scratch directory):
 
    ```bash
-   ${PLINTH_HOST} "sudo mkdir -p /tmp/stalwart-probe && sudo /usr/local/lib/plinth-monitoring/check-stalwart-queue.sh --out /tmp/stalwart-probe; cat /tmp/stalwart-probe/plinth_stalwart_queue.prom"
+   ${COMMONS_HOST} "sudo mkdir -p /tmp/stalwart-probe && sudo /usr/local/lib/commons-monitoring/check-stalwart-queue.sh --out /tmp/stalwart-probe; cat /tmp/stalwart-probe/commons_stalwart_queue.prom"
    ```
 
    If `probe_success 0`, read the reason from the unit's journal:
-   `${PLINTH_HOST} "journalctl -u plinth-stalwart-queue -n 20"`. Common causes are
+   `${COMMONS_HOST} "journalctl -u commons-stalwart-queue -n 20"`. Common causes are
    `stalwart-mail.service` down, the admin secret moved in `config.toml`, or the
    API listener not on 8443.
 
 2. Read Stalwart's own account of delivery:
 
    ```bash
-   ${PLINTH_HOST} "sudo journalctl -u stalwart-mail --since '-2h' | grep -i -E 'queue|delivery' | tail -n 80"
+   ${COMMONS_HOST} "sudo journalctl -u stalwart-mail --since '-2h' | grep -i -E 'queue|delivery' | tail -n 80"
    ```
 
 3. Check routing. In Stalwart 0.15 routing lives in **DB settings**, not in
@@ -83,13 +83,13 @@ climb their retry count.
   body shape is **not verified on this box**. Check it against the webadmin's
   network traffic or the Stalwart version's API docs before sending anything.
 
-All access to ${PLINTH_HOST} goes through the `${PLINTH_HOST}` wrapper. Never use bare
+All access to ${COMMONS_HOST} goes through the `${COMMONS_HOST}` wrapper. Never use bare
 `ssh` or `scp`.
 
 ## Verify recovery
 
 ```bash
-${PLINTH_HOST} "sudo mkdir -p /tmp/stalwart-probe && sudo /usr/local/lib/plinth-monitoring/check-stalwart-queue.sh --out /tmp/stalwart-probe; cat /tmp/stalwart-probe/plinth_stalwart_queue.prom"
+${COMMONS_HOST} "sudo mkdir -p /tmp/stalwart-probe && sudo /usr/local/lib/commons-monitoring/check-stalwart-queue.sh --out /tmp/stalwart-probe; cat /tmp/stalwart-probe/commons_stalwart_queue.prom"
 ```
 
 Expect `probe_success 1`, the age falling toward `0`, and no `temp_failure` or

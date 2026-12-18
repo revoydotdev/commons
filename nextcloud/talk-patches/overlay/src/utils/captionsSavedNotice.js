@@ -1,5 +1,5 @@
 /**
- * Plinth 0089: when to tell people in a call that live captions are being saved as a transcript.
+ * Commons 0089: when to tell people in a call that live captions are being saved as a transcript.
  * The captions service saves every sentence it shows to anyone (docs/infra/live-whisper/caption-transcripts),
  * so the notice is shown to a viewer who has captions on, and to everyone while the captions service is in the
  * call. The service joins as an internal signaling client; so does the recording server, which is why a call

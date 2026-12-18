@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Scope:** `packages/gateway`, `plugins/*/graphql.mjs`, `plugins/*/graphql-links.mjs`, `apps/api/src/routes-graphql.mjs`
-- **License:** AGPL-3.0-or-later, copyright SL Revoy / Plinth contributors
+- **License:** AGPL-3.0-or-later, copyright SL Revoy / Commons contributors
 
 ## Context
 

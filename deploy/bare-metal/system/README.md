@@ -1,10 +1,10 @@
 # System hardening profiles
 
-Scrubbed host hardening profiles for the Plinth stack. These are templates and
+Scrubbed host hardening profiles for the Commons stack. These are templates and
 verification contracts, not live secrets; render values from the deployment
 environment and install with root ownership.
 
-License: AGPL-3.0-or-later, copyright SL Revoy / Plinth contributors.
+License: AGPL-3.0-or-later, copyright SL Revoy / Commons contributors.
 
 ## Profiles
 
@@ -12,10 +12,10 @@ License: AGPL-3.0-or-later, copyright SL Revoy / Plinth contributors.
 |---|---|---|
 | php-fpm pool | `php-fpm/nextcloud.pool.conf.tmpl` | `/etc/php-fpm.d/nextcloud.conf` |
 | php-fpm modules | `php-fpm/30-nextcloud.ini` | `/etc/php-legacy/conf.d/30-nextcloud.ini` |
-| Redis hardening | `redis/plinth-redis.conf.tmpl` | `/etc/redis/plinth.conf` |
-| Kernel sysctl | `sysctl/99-plinth-hardening.conf` | `/etc/sysctl.d/99-plinth-hardening.conf` |
-| Coredump policy | `systemd/coredump.conf.d/99-plinth-hardening.conf` | `/etc/systemd/coredump.conf.d/99-plinth-hardening.conf` |
-| UFW verification contract | `ufw/plinth-expected-rules.txt` | read by deploy verification |
+| Redis hardening | `redis/commons-redis.conf.tmpl` | `/etc/redis/commons.conf` |
+| Kernel sysctl | `sysctl/99-commons-hardening.conf` | `/etc/sysctl.d/99-commons-hardening.conf` |
+| Coredump policy | `systemd/coredump.conf.d/99-commons-hardening.conf` | `/etc/systemd/coredump.conf.d/99-commons-hardening.conf` |
+| UFW verification contract | `ufw/commons-expected-rules.txt` | read by deploy verification |
 | fail2ban | `fail2ban/jail.local.tmpl` | `/etc/fail2ban/jail.local` |
 
 ## Notes

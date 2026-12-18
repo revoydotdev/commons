@@ -1,4 +1,4 @@
-// Plinth 0067/0068: layout math for larger calls (overlay/src/utils/callTiling.js).
+// Commons 0067/0068: layout math for larger calls (overlay/src/utils/callTiling.js).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { dirname, join } from 'node:path'

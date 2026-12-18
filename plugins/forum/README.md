@@ -4,7 +4,7 @@ A members-only forum: Lemmy 0.19.x behind the SSO bridge and an nginx
 `auth_request` perimeter, with a patched lemmy-ui, a themed stylesheet, a
 `forum/v1` interface and a Lemmy adapter.
 
-License: AGPL-3.0-or-later, copyright SL Revoy / Plinth contributors.
+License: AGPL-3.0-or-later, copyright SL Revoy / Commons contributors.
 
 | Path | What |
 |---|---|
@@ -26,7 +26,7 @@ Design note on whether to keep Lemmy: [`docs/BESPOKE-FORUM.md`](../../docs/BESPO
    `LEMMY_VERSION`, `FORUM_HOST`, and the admin variables.
 2. Build the UI and theme (below), load the image on the host, and set
    `LEMMY_UI_IMAGE` to the tag `ui/build.sh` prints.
-3. Start `plinth-lemmy.service`. `apply-site-settings.sh` runs as
+3. Start `commons-lemmy.service`. `apply-site-settings.sh` runs as
    `ExecStartPost` and fails the unit unless the forum is private.
 4. Put the nginx perimeter in front (`deploy/bare-metal/nginx/forum.conf.tmpl`)
    and start the SSO bridge.
@@ -37,7 +37,7 @@ Design note on whether to keep Lemmy: [`docs/BESPOKE-FORUM.md`](../../docs/BESPO
 cd plugins/forum/ui
 cp forum-ui.example.json forum-ui.json   # edit; supportEmail is required
 ./build.sh --check                       # clone, apply patches, resolve wording; no image
-./build.sh                               # builds plinth-lemmy-ui:0.19.20-pf1
+./build.sh                               # builds commons-lemmy-ui:0.19.20-pf1
 LEMMY_REMOTE_SHELL='ssh admin@forum-host' ./build.sh --install
 ```
 

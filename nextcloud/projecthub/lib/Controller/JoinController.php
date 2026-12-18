@@ -25,7 +25,7 @@ use OCP\IUserSession;
  * /call/<token>; the token is format-checked and nothing about the room is revealed.
  */
 class JoinController extends Controller {
-    public const INTENT_COOKIE = 'plinth_login_intent';
+    public const INTENT_COOKIE = 'commons_login_intent';
 
     public function __construct(
         string $appName,

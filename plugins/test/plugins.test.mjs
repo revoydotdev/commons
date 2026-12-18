@@ -292,7 +292,7 @@ test('mail plugin exposes v1 contract and reply-address round-trip', () => {
   assert.equal(plugin.parseReplyAddress(address), token);
   assert.equal(plugin.parseReplyAddress('Reply+tok_ABC-123@RELAY.example.org'), token);
   assert.equal(
-    plugin.parseReplyAddress('Plinth <reply+tok_ABC-123@relay.example.org>'),
+    plugin.parseReplyAddress('Commons <reply+tok_ABC-123@relay.example.org>'),
     token,
   );
   assert.equal(plugin.parseReplyAddress('reply+tok@other.example.org'), null);

@@ -60,13 +60,13 @@ login() {
 }
 
 # ---------------------------------------------------------------- credentials
-if [ -z "${PLINTH_TEST_MEMBER_USER:-}" ] && [ "$READONLY" != "1" ]; then
+if [ -z "${COMMONS_TEST_MEMBER_USER:-}" ] && [ "$READONLY" != "1" ]; then
   fail "credentials" "${ENV_FILE} missing; run up.sh (seed.sh writes it)"
   echo; echo "smoke: ${FAILS} FAIL"; exit 1
 fi
 
 MEMBER_JWT=""; MOD_JWT=""; ADMIN_JWT=""
-SANDBOX_ID="${PLINTH_TEST_SANDBOX_COMMUNITY_ID:-}"
+SANDBOX_ID="${COMMONS_TEST_SANDBOX_COMMUNITY_ID:-}"
 
 # --------------------------------------------------------- anonymous / GET-only
 # Community page HTML, logged out: the composer must not render at all.
@@ -160,9 +160,9 @@ if [ "$READONLY" = "1" ]; then
     skip "$name" "READONLY"
   done
 else
-  MEMBER_JWT="$(login "${PLINTH_TEST_MEMBER_USER:-}" "${PLINTH_TEST_MEMBER_PASSWORD:-}")"
-  MOD_JWT="$(login "${PLINTH_TEST_MOD_USER:-}" "${PLINTH_TEST_MOD_PASSWORD:-}")"
-  ADMIN_JWT="$(login "${PLINTH_TEST_ADMIN_USER:-}" "${PLINTH_TEST_ADMIN_PASSWORD:-}")"
+  MEMBER_JWT="$(login "${COMMONS_TEST_MEMBER_USER:-}" "${COMMONS_TEST_MEMBER_PASSWORD:-}")"
+  MOD_JWT="$(login "${COMMONS_TEST_MOD_USER:-}" "${COMMONS_TEST_MOD_PASSWORD:-}")"
+  ADMIN_JWT="$(login "${COMMONS_TEST_ADMIN_USER:-}" "${COMMONS_TEST_ADMIN_PASSWORD:-}")"
   if [ -n "$MEMBER_JWT" ]; then pass "member login returns jwt"; else fail "member login returns jwt" "HTTP ${HTTP_CODE}"; fi
   if [ -n "$MOD_JWT" ];    then pass "mod login returns jwt";    else fail "mod login returns jwt"; fi
   if [ -n "$ADMIN_JWT" ];  then pass "admin login returns jwt";  else fail "admin login returns jwt"; fi

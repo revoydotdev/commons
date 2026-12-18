@@ -1,18 +1,18 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
-# Nginx forward-auth vhost for the Plinth portal.
+# Nginx forward-auth vhost for the Commons portal.
 # Render with:
 #   ORG_DOMAIN=example.org envsubst '${ORG_DOMAIN}' \
 #     < deploy/bare-metal/nginx-vhost.conf.tmpl \
-#     > /etc/nginx/conf.d/plinth.conf
+#     > /etc/nginx/conf.d/commons.conf
 #
 # Only ${ORG_DOMAIN} is substituted. The TLS certificate is expected at
 # /etc/ssl/${ORG_DOMAIN}/fullchain.pem and its key at
 # /etc/ssl/${ORG_DOMAIN}/privkey.pem. Authelia is expected at
-# https://auth.${ORG_DOMAIN} and the Plinth API on loopback port 5000.
+# https://auth.${ORG_DOMAIN} and the Commons API on loopback port 5000.
 
-map $http_upgrade $plinth_connection_upgrade {
+map $http_upgrade $commons_connection_upgrade {
     default upgrade;
     ''      close;
 }
@@ -35,7 +35,7 @@ server {
     ssl_certificate_key /etc/ssl/${ORG_DOMAIN}/privkey.pem;
     ssl_protocols       TLSv1.2 TLSv1.3;
     ssl_prefer_server_ciphers off;
-    ssl_session_cache   shared:PlinthTLS:10m;
+    ssl_session_cache   shared:CommonsTLS:10m;
     ssl_session_timeout 1d;
     ssl_session_tickets off;
 
@@ -49,7 +49,7 @@ server {
     }
 
     # Internal forward-auth subrequest to Authelia.
-    location = /_plinth_authz {
+    location = /_commons_authz {
         internal;
         proxy_pass https://auth.${ORG_DOMAIN}/api/authz/auth-request;
         proxy_http_version 1.1;
@@ -66,23 +66,23 @@ server {
     }
 
     location / {
-        auth_request /_plinth_authz;
+        auth_request /_commons_authz;
 
-        auth_request_set $plinth_user   $upstream_http_remote_user;
-        auth_request_set $plinth_email  $upstream_http_remote_email;
-        auth_request_set $plinth_name   $upstream_http_remote_name;
-        auth_request_set $plinth_groups $upstream_http_remote_groups;
-        auth_request_set $plinth_cookie $upstream_http_set_cookie;
+        auth_request_set $commons_user   $upstream_http_remote_user;
+        auth_request_set $commons_email  $upstream_http_remote_email;
+        auth_request_set $commons_name   $upstream_http_remote_name;
+        auth_request_set $commons_groups $upstream_http_remote_groups;
+        auth_request_set $commons_cookie $upstream_http_set_cookie;
 
-        add_header Set-Cookie $plinth_cookie always;
+        add_header Set-Cookie $commons_cookie always;
 
-        error_page 401 = @plinth_login;
+        error_page 401 = @commons_login;
 
         proxy_pass http://127.0.0.1:5000;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection $plinth_connection_upgrade;
+        proxy_set_header Connection $commons_connection_upgrade;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header X-Forwarded-Host $http_host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -90,21 +90,21 @@ server {
 
         # Identity headers are always overwritten from the verified Authelia
         # response; client-supplied values are never trusted.
-        proxy_set_header Remote-User    $plinth_user;
-        proxy_set_header Remote-Email   $plinth_email;
-        proxy_set_header Remote-Name    $plinth_name;
-        proxy_set_header Remote-Groups  $plinth_groups;
-        proxy_set_header X-Forwarded-User    $plinth_user;
-        proxy_set_header X-Forwarded-Email   $plinth_email;
-        proxy_set_header X-Forwarded-Name    $plinth_name;
-        proxy_set_header X-Forwarded-Groups  $plinth_groups;
+        proxy_set_header Remote-User    $commons_user;
+        proxy_set_header Remote-Email   $commons_email;
+        proxy_set_header Remote-Name    $commons_name;
+        proxy_set_header Remote-Groups  $commons_groups;
+        proxy_set_header X-Forwarded-User    $commons_user;
+        proxy_set_header X-Forwarded-Email   $commons_email;
+        proxy_set_header X-Forwarded-Name    $commons_name;
+        proxy_set_header X-Forwarded-Groups  $commons_groups;
 
         proxy_connect_timeout 5s;
         proxy_read_timeout 60s;
         proxy_send_timeout 60s;
     }
 
-    location @plinth_login {
+    location @commons_login {
         return 302 https://auth.${ORG_DOMAIN}/?rd=$scheme://$http_host$request_uri;
     }
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Plinth durable job worker runner.
+ * Commons durable job worker runner.
  * Polls jobs.leaseNext() and acknowledges or fails each job with graceful
  * SIGTERM shutdown.
  * @license AGPL-3.0-or-later
@@ -36,7 +36,7 @@ function resolveHandler(handlers, type) {
 }
 
 /**
- * Create a poll-driven job worker over any queue matching the @plinth/core
+ * Create a poll-driven job worker over any queue matching the @commons/core
  * job queue contract.
  */
 export function createJobWorker({
@@ -87,7 +87,7 @@ export function createJobWorker({
     } catch (error) {
       logger?.error?.(
         JSON.stringify({
-          event: 'plinth.worker.lease_failed',
+          event: 'commons.worker.lease_failed',
           message: String(error?.message ?? error),
         }),
       );
@@ -117,7 +117,7 @@ export function createJobWorker({
         } catch (error) {
           logger?.error?.(
             JSON.stringify({
-              event: 'plinth.worker.loop_error',
+              event: 'commons.worker.loop_error',
               message: String(error?.message ?? error),
             }),
           );
@@ -163,8 +163,8 @@ export function createJobWorker({
 }
 
 export async function main(env = process.env) {
-  const pollIntervalMs = Number.parseInt(env.PLINTH_JOB_POLL_MS ?? '250', 10);
-  const workerId = env.PLINTH_WORKER_ID ?? `worker-${process.pid}`;
+  const pollIntervalMs = Number.parseInt(env.COMMONS_JOB_POLL_MS ?? '250', 10);
+  const workerId = env.COMMONS_WORKER_ID ?? `worker-${process.pid}`;
   const jobs = createJobQueue();
   const worker = createJobWorker({
     jobs,
@@ -173,21 +173,21 @@ export async function main(env = process.env) {
     pollIntervalMs: Number.isFinite(pollIntervalMs) ? pollIntervalMs : 250,
   });
 
-  console.log(JSON.stringify({ event: 'plinth.worker.started', workerId }));
+  console.log(JSON.stringify({ event: 'commons.worker.started', workerId }));
   worker.start();
 
   let closing = false;
   const shutdown = async (signal) => {
     if (closing) return;
     closing = true;
-    console.log(JSON.stringify({ event: 'plinth.worker.shutting_down', signal, workerId }));
+    console.log(JSON.stringify({ event: 'commons.worker.shutting_down', signal, workerId }));
     try {
       await worker.stop();
       process.exitCode = 0;
     } catch (error) {
       console.error(
         JSON.stringify({
-          event: 'plinth.worker.stop_failed',
+          event: 'commons.worker.stop_failed',
           message: String(error?.message ?? error),
         }),
       );
@@ -212,7 +212,7 @@ if (isMain) {
   main().catch((error) => {
     console.error(
       JSON.stringify({
-        event: 'plinth.worker.start_failed',
+        event: 'commons.worker.start_failed',
         message: String(error?.message ?? error),
       }),
     );

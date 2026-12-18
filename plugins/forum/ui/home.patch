@@ -82,7 +82,7 @@ index c247075..3412e38 100644
 -      },
 -    } = this.state;
 -
-+    // Plinth: no site box; the subscribed list moves up into its place.
++    // Commons: no site box; the subscribed list moves up into its place.
      return (
        <div id="sidebarContainer">
 -        <SiteSidebar

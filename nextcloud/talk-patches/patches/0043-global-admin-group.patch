@@ -29,7 +29,7 @@ index 91294a8..c7bbb83 100644
  		$initiator = $participant->getAttendee()->getActorId();
  		$groupManager = \OCP\Server::get(\OCP\IGroupManager::class);
 -		if ($groupManager->isAdmin($initiator) || $groupManager->isInGroup($initiator, 'proj-superadmin')) {
-+		if ($groupManager->isAdmin($initiator) || \OCA\Talk\Plinth\ProjectTierResolver::isGlobalAdmin($initiator)) {
++		if ($groupManager->isAdmin($initiator) || \OCA\Talk\Commons\ProjectTierResolver::isGlobalAdmin($initiator)) {
  			return [$initiator];
  		}
 -		$group = $groupManager->get('proj-superadmin');

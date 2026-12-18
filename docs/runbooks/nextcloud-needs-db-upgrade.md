@@ -2,7 +2,7 @@
 
 **These alerts mean the automation failed.** A pending Nextcloud DB migration
 is normally finished within seconds by the pacman hook, or within 5 minutes by
-`plinth-nextcloud-upgrade-guard.timer` (see `docs/infra/nextcloud/README.md`).
+`commons-nextcloud-upgrade-guard.timer` (see `docs/infra/nextcloud/README.md`).
 If you are being paged, that did not happen.
 
 ## Symptom
@@ -16,9 +16,9 @@ path that crashes.
 ## First look
 
 ```bash
-${PLINTH_HOST} "sudo -u nextcloud php-legacy /usr/share/webapps/nextcloud/occ status"
-${PLINTH_HOST} "sudo journalctl -u plinth-nextcloud-upgrade-guard --since '-1h' --no-pager | tail -40"
-${PLINTH_HOST} "systemctl list-timers plinth-nextcloud-upgrade-guard --no-pager"
+${COMMONS_HOST} "sudo -u nextcloud php-legacy /usr/share/webapps/nextcloud/occ status"
+${COMMONS_HOST} "sudo journalctl -u commons-nextcloud-upgrade-guard --since '-1h' --no-pager | tail -40"
+${COMMONS_HOST} "systemctl list-timers commons-nextcloud-upgrade-guard --no-pager"
 ```
 
 `needsDbUpgrade: true` confirms the half-upgraded state.
@@ -28,7 +28,7 @@ ${PLINTH_HOST} "systemctl list-timers plinth-nextcloud-upgrade-guard --no-pager"
 Run the same script the automation runs — it backs up before migrating:
 
 ```bash
-${PLINTH_HOST} "sudo /usr/local/lib/plinth/nextcloud-finish-upgrade.sh manual"
+${COMMONS_HOST} "sudo /usr/local/lib/commons/nextcloud-finish-upgrade.sh manual"
 ```
 
 If it aborts, the log line says why. The two blocking cases are:
@@ -42,21 +42,21 @@ If it aborts, the log line says why. The two blocking cases are:
 Manual equivalent, if you need to drive the steps yourself:
 
 ```bash
-${PLINTH_HOST} "sudo -u postgres pg_dump -Fc nextcloud > /tmp/nc.dump"   # then move it to /home/operator/backups/
-${PLINTH_HOST} "sudo -u nextcloud php-legacy /usr/share/webapps/nextcloud/occ upgrade"
-${PLINTH_HOST} "sudo systemctl restart php-fpm-legacy"
+${COMMONS_HOST} "sudo -u postgres pg_dump -Fc nextcloud > /tmp/nc.dump"   # then move it to /home/operator/backups/
+${COMMONS_HOST} "sudo -u nextcloud php-legacy /usr/share/webapps/nextcloud/occ upgrade"
+${COMMONS_HOST} "sudo systemctl restart php-fpm-legacy"
 ```
 
 ## Verify
 
 ```bash
-${PLINTH_HOST} "sudo -u nextcloud php-legacy /usr/share/webapps/nextcloud/occ status | grep -E 'needsDbUpgrade|maintenance'"
-${PLINTH_HOST} "curl -s -o /dev/null -w '%{http_code}\n' https://${ORG_DOMAIN}/cloud/status.php"   # 200
-${PLINTH_HOST} "sudo journalctl -u php-fpm-legacy --since '-5min' --no-pager | grep -c 'signal 11'"               # 0 after the restart
+${COMMONS_HOST} "sudo -u nextcloud php-legacy /usr/share/webapps/nextcloud/occ status | grep -E 'needsDbUpgrade|maintenance'"
+${COMMONS_HOST} "curl -s -o /dev/null -w '%{http_code}\n' https://${ORG_DOMAIN}/cloud/status.php"   # 200
+${COMMONS_HOST} "sudo journalctl -u php-fpm-legacy --since '-5min' --no-pager | grep -c 'signal 11'"               # 0 after the restart
 ```
 
 `NextcloudUpgradeGuardStale` on its own means the metric is stale, not that
-Nextcloud is broken: `systemctl status plinth-nextcloud-upgrade-guard.timer` and
+Nextcloud is broken: `systemctl status commons-nextcloud-upgrade-guard.timer` and
 check that node_exporter still has
 `--collector.textfile.directory=/var/lib/node_exporter/textfile_collector`.
 

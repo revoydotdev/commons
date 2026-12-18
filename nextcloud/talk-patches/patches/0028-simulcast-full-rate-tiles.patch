@@ -7,7 +7,7 @@ index 261b475..49c2f4d 100644
  import { useParticipantsPip } from '../../composables/useParticipantsPip.ts'
  import { SIMULCAST } from '../../constants.ts'
 +
-+// Plinth 0028: above this many other participants, thumbnails drop below the top layer to
++// Commons 0028: above this many other participants, thumbnails drop below the top layer to
 +// spare viewers' downlink and decoders.
 +const FULL_RATE_MAX_REMOTE = 8
  import { fetchPeers } from '../../services/callsService.ts'
@@ -17,7 +17,7 @@ index 261b475..49c2f4d 100644
  
  		callParticipantModels(models) {
  			this.updateDataFromCallParticipantModels(models)
-+			// Plinth 0028: crossing the full-rate ceiling changes every tile's layer.
++			// Commons 0028: crossing the full-rate ceiling changes every tile's layer.
 +			this.adjustSimulcastQuality()
  		},
  
@@ -26,7 +26,7 @@ index 261b475..49c2f4d 100644
  		},
  
  		adjustSimulcastQualityForParticipant(callParticipantModel) {
-+			// Plinth 0028: with up to FULL_RATE_MAX_REMOTE other participants every tile receives the
++			// Commons 0028: with up to FULL_RATE_MAX_REMOTE other participants every tile receives the
 +			// top layer, so promoting a tile to the main view never waits for a layer switch (the SFU
 +			// switches only on the next keyframe, which showed a stretched low layer for 5-10 s).
 +			if (this.callParticipantModels.length <= FULL_RATE_MAX_REMOTE) {
@@ -41,7 +41,7 @@ index 261b475..49c2f4d 100644
  				callParticipantModel.setSimulcastVideoQuality(SIMULCAST.HIGH, SIMULCAST.HIGH)
  			} else {
 -				callParticipantModel.setSimulcastVideoQuality(SIMULCAST.LOW, SIMULCAST.HIGH)
-+				// Plinth 0028: medium, not low, so a promotion starts from a usable picture.
++				// Commons 0028: medium, not low, so a promotion starts from a usable picture.
 +				callParticipantModel.setSimulcastVideoQuality(SIMULCAST.MEDIUM, SIMULCAST.HIGH)
  			}
  		},

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 """Agent tests: schedule, pause, and the rule that a paused agent never accepts work. No network."""
 
 import os
@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from calendar import timegm
 
-from plinth_node_agent import Agent, Config, Model, Schedule
+from commons_node_agent import Agent, Config, Model, Schedule
 
 
 def ts(y, mo, d, h, mi=0):

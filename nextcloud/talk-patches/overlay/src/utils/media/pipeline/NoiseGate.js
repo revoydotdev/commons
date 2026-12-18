@@ -10,7 +10,7 @@ import BrowserStorage from '../../../services/BrowserStorage.js'
 import { isScreeningRoom, onScreeningChange } from '../../screeningProfile.js'
 import TrackSinkSource from './TrackSinkSource.js'
 
-const PROCESSOR_NAME = 'plinth-noise-gate'
+const PROCESSOR_NAME = 'commons-noise-gate'
 
 /**
  * Whether the user's own noise-suppression setting is anything other than "Off".

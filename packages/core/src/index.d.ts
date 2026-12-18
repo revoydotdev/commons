@@ -1,9 +1,9 @@
 /**
- * Type declarations for @plinth/core runtime helpers.
+ * Type declarations for @commons/core runtime helpers.
  * @license AGPL-3.0-or-later
  */
 
-import type { HealthReport, HealthStatus } from '@plinth/contracts';
+import type { HealthReport, HealthStatus } from '@commons/contracts';
 
 import type { Plugin, ProviderKind, Sovereignty } from './plugin.js';
 

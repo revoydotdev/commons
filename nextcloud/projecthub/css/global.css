@@ -1,5 +1,5 @@
 /**
- * Plinth global brand type, injected on every Nextcloud page by ProjectHub's
+ * Commons global brand type, injected on every Nextcloud page by ProjectHub's
  * LoadAssetsListener. Bundles Nunito (variable, OFL-licensed) SAME-ORIGIN so it
  * loads under Nextcloud's strict CSP (external Google Fonts are blocked). The
  * portal uses the same face. The font stack and NC's --font-face mapping live

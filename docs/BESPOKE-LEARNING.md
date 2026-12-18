@@ -1,7 +1,7 @@
 # Should learning be native? Moodle, and what replacing it would take
 
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- Copyright SL Revoy / Plinth contributors -->
+<!-- Copyright SL Revoy / Commons contributors -->
 
 Status: design note, not an implementation. It answers "can we stop running Moodle?" per
 feature, the way `docs/BESPOKE-NEXTCLOUD.md` does for Nextcloud. The interface it refers to,
@@ -28,7 +28,7 @@ activity types (page, forum, quiz, assignment, H5P, certificate) have any use --
 
 | Cost | Detail |
 | --- | --- |
-| A second application stack | PHP 8.3, Apache, PostgreSQL 17 and a cron container, separate from the Node and Postgres the rest of Plinth runs on. Its own backups (`backup-moodle.sh`), its own patching. |
+| A second application stack | PHP 8.3, Apache, PostgreSQL 17 and a cron container, separate from the Node and Postgres the rest of Commons runs on. Its own backups (`backup-moodle.sh`), its own patching. |
 | A theme fork | Four forked Boost files (layout, front page, navbar, footer) re-diffed against Boost on every Moodle move. The alternative (CSS hiding) was rejected; the fork is the cheaper honest option. |
 | Plugin pins | Three third-party plugins pinned by commit. Each must declare support for the next Moodle before an upgrade can happen, and a plugin that lags blocks the upgrade. |
 | Upgrade cadence | Moodle ships security releases on a fixed schedule and LTS lines roughly every two years; the pin and the theme re-diff move together. Estimated: <!-- FILL: operator hours per release, from the first two upgrades --> |
@@ -44,7 +44,7 @@ a mobile app, and a decade of security review.
 ## What a native `learning/v1` provider could be
 
 Not a Moodle clone. A provider that satisfies the interface as it stands (courses, guest preview
-flag, enrolment, completion state, export) and composes pieces Plinth already has or plans:
+flag, enrolment, completion state, export) and composes pieces Commons already has or plans:
 
 | Piece | Built from |
 | --- | --- |

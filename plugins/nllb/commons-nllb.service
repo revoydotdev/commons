@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Commons contributors
+#
+# Install as /etc/systemd/system/commons-nllb.service.
+# Expects code in /opt/commons-nllb (app.py + .venv + requirements.txt).
+# Optional overrides (NLLB_MODEL, NLLB_IDLE_TTL_SEC, NLLB_MAX_LENGTH) can be
+# placed in /etc/commons/nllb.env (root-owned, 0600).
+
+[Unit]
+Description=Commons NLLB-200 translation sidecar
+Documentation=file:/opt/commons/plugins/nllb/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=commons
+Group=commons
+WorkingDirectory=/opt/commons-nllb
+EnvironmentFile=-/etc/commons/nllb.env
+ExecStart=/opt/commons-nllb/.venv/bin/uvicorn app:app --host 127.0.0.1 --port 8084 --workers 1
+Restart=on-failure
+RestartSec=10
+MemoryMax=4G
+TasksMax=64
+
+# Model cache stays writable under ProtectSystem=strict.
+Environment=HF_HOME=/var/cache/commons-nllb
+CacheDirectory=commons-nllb
+CacheDirectoryMode=0750
+
+# Hardening
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictRealtime=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

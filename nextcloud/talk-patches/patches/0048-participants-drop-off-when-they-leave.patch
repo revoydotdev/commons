@@ -28,10 +28,10 @@ index eff5bb6..176f33b 100644
  			searchBoxDescription,
  			initializeNavigation,
 @@ -203,6 +207,8 @@ export default {
- 				// Plinth 0038: like Zoom, a guest is listed only while connected. Talk keeps a guest's entry after
+ 				// Commons 0038: like Zoom, a guest is listed only while connected. Talk keeps a guest's entry after
  				// they leave (so their messages keep a name), and each visit through the link is a new guest.
  				.filter((participant) => !(participant.actorType === ATTENDEE.ACTOR_TYPE.GUESTS && !participant.sessionIds?.length && !participant.inCall))
-+				// Plinth 0048: in a public room a member is listed only while connected or in the call (not in group rooms)
++				// Commons 0048: in a public room a member is listed only while connected or in the call (not in group rooms)
 +				.filter((participant) => !isDepartedPublicMember(this.$store.getters.conversation(this.token), participant, this.actorStore))
  			return filterSidebarParticipants(this.$store.getters.conversation(this.token), list)
  		},
@@ -45,7 +45,7 @@ index 1d912b0..c202a52 100644
  	function handleUsersLeft([sessionIds]: [StandaloneSignalingLeaveSession[]]) {
  		sessionStore.updateSessionsLeft(token.value, sessionIds)
 -		throttleLongUpdate()
-+		// Plinth 0048: refetch in 3 s, not 60 s. The Participants filter reads sessionIds, which only a refetch
++		// Commons 0048: refetch in 3 s, not 60 s. The Participants filter reads sessionIds, which only a refetch
 +		// refreshes for sessions the session store did not already know about.
 +		throttleFastUpdate()
  	}

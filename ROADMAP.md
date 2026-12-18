@@ -1,6 +1,6 @@
-# Plinth Roadmap
+# Commons Roadmap
 
-Plinth is pre-1.0. This is a twelve-month plan, four quarters starting June
+Commons is pre-1.0. This is a twelve-month plan, four quarters starting June
 2027. The goal for the year: a volunteer-run organisation can install one
 integrated, self-hosted platform, run it without a sysadmin's full-time
 attention, shape its interface without code, and run AI on hardware it and
@@ -16,10 +16,10 @@ known to be open are in the two sections after the table.
 
 | Quarter | Months | Deliverable |
 | --- | --- | --- |
-| Q1 | Jun-Aug 2027 | Plinth 1.0: one containerised install of the integrated platform; the source network moves onto it |
+| Q1 | Jun-Aug 2027 | Commons 1.0: one containerised install of the integrated platform; the source network moves onto it |
 | Q2 | Sep-Nov 2027 | Native tables replace NocoDB; every other non-free dependency replaced or given a documented exit (Nextcloud stays) |
 | Q3 | Dec 2027-Feb 2028 | ProjectHub becomes Projector: the single, modular, no-code interface for the whole platform, with a visual builder sidecar |
-| Q4 | Mar-May 2028 | Compute pooled across organisations for local inference; a small local model trained on Plinth as a self-hosted concierge |
+| Q4 | Mar-May 2028 | Compute pooled across organisations for local inference; a small local model trained on Commons as a self-hosted concierge |
 
 Work overlaps across quarters; the quarter is when the deliverable is due.
 
@@ -34,8 +34,8 @@ in the [README](README.md#status).
 - Interfaces `files/v1`, `projects/v1`, `calendar/v1`, `chat/v1` with Nextcloud adapters (`plugins/nextcloud/adapters`), `mail/v1` with a Stalwart/Mailgun adapter, `forum/v1` with a Lemmy adapter (`plugins/forum`, design note `docs/BESPOKE-FORUM.md`), `learning/v1` with a Moodle adapter (`plugins/learning`, design note `docs/BESPOKE-LEARNING.md`). Each has a conformance suite and a gateway schema module. All adapters are tested against fakes only.
 - Unified GraphQL gateway (`packages/gateway`, `apps/api/src/routes-graphql.mjs`, [`docs/GATEWAY.md`](docs/GATEWAY.md), [ADR-004](docs/ADR-004-unified-gateway.md)).
 - Portal sign-in composed into the API: cookie session, trusted-proxy forward-auth, bearer tokens (`apps/api/src/sessions.mjs`).
-- Installer: `plinth-setup` (shell and `--gui`), `plinth-install` (archinstall 4.5), minimal ISO profile, catalog generated from plugin manifests ([`installer/README.md`](installer/README.md)).
-- `deploy/compose` builds a `plinth-api` image and requires `PLINTH_SESSION_SECRET`.
+- Installer: `commons-setup` (shell and `--gui`), `commons-install` (archinstall 4.5), minimal ISO profile, catalog generated from plugin manifests ([`installer/README.md`](installer/README.md)).
+- `deploy/compose` builds a `commons-api` image and requires `COMMONS_SESSION_SECRET`.
 
 ## Open items from the integration work
 
@@ -65,7 +65,7 @@ a plan with a date.
 - The Authelia template's LDAP bind DN looks wrong for lldap and needs checking against a running lldap.
 - The Stalwart template hard-codes a Let's Encrypt certificate path.
 
-## Q1 (Jun-Aug 2027): Plinth 1.0, one integrated install
+## Q1 (Jun-Aug 2027): Commons 1.0, one integrated install
 
 **Deliverable.**
 
@@ -156,7 +156,7 @@ a plan with a date.
   used only where a group's policy allows it.
 - A pilot with at least three organisations pooling GPUs for local inference
   (captions, translation, transcription).
-- Training data built from the Plinth codebase, Projector's component and
+- Training data built from the Commons codebase, Projector's component and
   style vocabulary (its Vue and CSS superset), the runbooks and every bundled
   component's code, published under the same licences.
 - A small open-weight model, fine-tuned on that data, shipped as a
@@ -208,7 +208,7 @@ a plan with a date.
 
 ## Non-goals
 
-Plinth does not aim to replace Authelia or lldap as identity systems, fork the
+Commons does not aim to replace Authelia or lldap as identity systems, fork the
 upstream applications it integrates with, or require a proprietary hosted
 service. It does not accept private deployment code, real member data, or
 assets without public provenance.

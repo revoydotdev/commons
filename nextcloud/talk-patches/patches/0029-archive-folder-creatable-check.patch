@@ -7,7 +7,7 @@ index 222727a..044aa8e 100644
  			throw new NotPermittedException();
  		}
 -		if (!$folder instanceof Folder || !$folder->isWritable()) {
-+		// Plinth 0029: Folder has no isWritable(); recordings create new files, so check isCreatable().
++		// Commons 0029: Folder has no isWritable(); recordings create new files, so check isCreatable().
 +		if (!$folder instanceof Folder || !$folder->isCreatable()) {
  			throw new NotPermittedException();
  		}

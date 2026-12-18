@@ -1,5 +1,5 @@
 /**
- * Tests for Plinth webmail LMTP parsing, relay threads, drafts, and listserv fanout.
+ * Tests for Commons webmail LMTP parsing, relay threads, drafts, and listserv fanout.
  * @license AGPL-3.0-or-later
  */
 

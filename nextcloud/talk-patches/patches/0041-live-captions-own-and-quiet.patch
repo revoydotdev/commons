@@ -16,7 +16,7 @@ index a3528ed..76baac1 100644
  	},
  
  	mounted() {
-+		// Plinth 0041: show the speaker's own captions too.
++		// Commons 0041: show the speaker's own captions too.
 +		localCallParticipantModel.on('transcript', this.handleLocalTranscript)
 +
  		this.resizeObserver = new ResizeObserver(this.handleResize)
@@ -34,7 +34,7 @@ index a3528ed..76baac1 100644
  
  	methods: {
 +		/**
-+		 * Plinth 0041: wrap the local model so TranscriptBlock can show the
++		 * Commons 0041: wrap the local model so TranscriptBlock can show the
 +		 * speaker's own avatar and name, which LocalCallParticipantModel lacks.
 +		 */
 +		handleLocalTranscript(model: CallParticipantModel, message: string, languageId: string, final: boolean) {
@@ -82,7 +82,7 @@ index f14fb09..6b4706e 100644
  		this.set('name', actorStore.displayName)
  
  		this._webRtc.on('forcedMute', this._handleForcedMuteBound)
-+		// Plinth 0041: the transcription service also sends each speaker their own captions,
++		// Commons 0041: the transcription service also sends each speaker their own captions,
 +		// tagged with their own session id. Only remote CallParticipantModels listened, so a
 +		// speaker never saw their own words. Re-emit them here for LiveTranscriptionRenderer.
 +		this._webRtc.on('transcript', this._handleTranscriptBound)
@@ -112,7 +112,7 @@ index 91869c5..6c14753 100644
  		}
  
 -		playJoinSound = true
-+		// Plinth 0041: internal clients (the live transcription service) join and leave
++		// Commons 0041: internal clients (the live transcription service) join and leave
 +		// whenever someone turns captions on or off; that is not a person joining, so no chime.
 +		if (!user.internal) {
 +			playJoinSound = true
@@ -125,7 +125,7 @@ index 91869c5..6c14753 100644
  		webrtc.removePeers(sessionId)
  
 -		if (callParticipantCollection.remove(sessionId)) {
-+		// Plinth 0041: no leave chime for internal clients (see above).
++		// Commons 0041: no leave chime for internal clients (see above).
 +		const isInternal = !!callParticipantCollection.get(sessionId)?.get('internal')
 +
 +		if (callParticipantCollection.remove(sessionId) && !isInternal) {

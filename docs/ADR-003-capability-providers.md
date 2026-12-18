@@ -2,11 +2,11 @@
 
 - **Status:** Accepted
 - **Scope:** `packages/core/src/manifest.mjs`, `packages/core/src/registry.mjs`, plugin manifests
-- **License:** AGPL-3.0-or-later, copyright SL Revoy / Plinth contributors
+- **License:** AGPL-3.0-or-later, copyright SL Revoy / Commons contributors
 
 ## Context
 
-Plinth started as a portal that connects to NocoDB, Nextcloud, a mail server
+Commons started as a portal that connects to NocoDB, Nextcloud, a mail server
 and a forum. The plugin contract (v1) says what a plugin can do but not what
 backs a capability or what it depends on. Two needs followed:
 
@@ -24,8 +24,8 @@ backs a capability or what it depends on. Two needs followed:
 A capability is an *interface* with an id `<name>/v<major>`. A plugin
 declares the interfaces it implements in `provides`, each with a `kind`:
 
-- **bespoke**: Plinth's own implementation, owned and changed by this project.
-- **upstream-adapter**: Plinth drives an open-source upstream (NocoDB,
+- **bespoke**: Commons's own implementation, owned and changed by this project.
+- **upstream-adapter**: Commons drives an open-source upstream (NocoDB,
   Nextcloud, Stalwart, Lemmy). The upstream's code and release schedule are
   not ours; the adapter pins versions (`versionPins`) and reconciles state.
 - **hosted**: a service run by a third party. It is always declared and is
@@ -39,7 +39,7 @@ interface with no provider as an `unknown` health probe.
 
 ### Interfaces live with their conformance suites
 
-The interface definition is not in `@plinth/core`. It lives next to its first
+The interface definition is not in `@commons/core`. It lives next to its first
 provider as `plugins/<x>/interface.mjs` plus a `conformance.mjs` suite that any
 provider can run against itself. Reasons:
 

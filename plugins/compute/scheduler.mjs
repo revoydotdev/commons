@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 /**
  * Node selection. Pure: takes registry records, returns an ordered candidate list.
  * Order: warm model first, then least loaded, then the configured owner preference

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -22,7 +22,7 @@ function runScan(target, patternsFile) {
 }
 
 async function withTempDir(fn) {
-  const dir = await mkdtemp(path.join(tmpdir(), 'plinth-scrub-test-'));
+  const dir = await mkdtemp(path.join(tmpdir(), 'commons-scrub-test-'));
   try {
     await fn(dir);
   } finally {

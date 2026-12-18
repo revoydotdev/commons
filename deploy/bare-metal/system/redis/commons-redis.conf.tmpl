@@ -1,0 +1,45 @@
+# Redis hardening profile for Commons (cache DB 5 for apps such as NocoDB).
+# Render to /etc/redis/commons.conf (0640 redis:redis) and include/load it via
+# the distribution redis.conf. Template variables: REDIS_PASSWORD,
+# REDIS_MAXMEMORY.
+
+bind 127.0.0.1 -::1
+protected-mode yes
+port 6379
+tcp-backlog 511
+timeout 0
+tcp-keepalive 300
+
+daemonize no
+supervised systemd
+pidfile /run/redis/redis.pid
+loglevel notice
+logfile /var/log/redis/redis.log
+
+# Require authentication even on loopback. Use a long random password from the
+# deployment secret store.
+requirepass ${REDIS_PASSWORD}
+
+# Keep the cache bounded; evict least-recently-used keys rather than growing to
+# the host memory limit.
+maxmemory ${REDIS_MAXMEMORY}
+maxmemory-policy allkeys-lru
+
+# Do not persist cache data to disk. App data lives in each application's own
+# storage; Redis only accelerates sessions and caches.
+save ""
+appendonly no
+
+# Disable dangerous administrative commands for ordinary clients.
+rename-command FLUSHALL ""
+rename-command FLUSHDB ""
+rename-command CONFIG ""
+rename-command SHUTDOWN ""
+rename-command DEBUG ""
+rename-command EVAL ""
+
+# Slow-log and latency monitoring kept on for operator diagnostics without
+# logging values or credentials.
+slowlog-log-slower-than 10000
+slowlog-max-len 128
+latency-monitor-threshold 100

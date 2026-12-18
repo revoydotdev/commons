@@ -3,9 +3,9 @@ declare(strict_types=1);
 
 // Runs the real overlay EventRooms parser/decisions and prints JSON for tests/event-rooms-server.test.mjs.
 // No Nextcloud classes are needed: the Nextcloud glue in the class is never called here.
-require __DIR__ . '/../../overlay/lib/Plinth/EventRooms.php';
+require __DIR__ . '/../../overlay/lib/Commons/EventRooms.php';
 
-use OCA\Talk\Plinth\EventRooms as E;
+use OCA\Talk\Commons\EventRooms as E;
 
 $parse = [
 	'valid' => E::parse('{"kukhd5h7":["d6zwjtd2","t4e8h7he","g5z96bbj"]}'),

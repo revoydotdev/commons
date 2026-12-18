@@ -1,19 +1,19 @@
 #!/bin/bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
 # Nightly Moodle backup for the learning-moodle plugin's compose stack.
 #   moodle/<stamp>/moodle.dump          pg_dump -Fc of the Moodle database (always)
 #   moodle/<stamp>/moodledata.tar.gz    uploaded files and H5P packages (when MOODLE_BACKUP_DATAROOT=1)
 # The database dump is taken first: Moodle's file store is content-addressed and only grows,
 # so every file the dump refers to is still there when the files are archived afterwards.
-# Restore both from the same <stamp>. Reads /etc/plinth/backup.env (override with PLINTH_BACKUP_ENV).
+# Restore both from the same <stamp>. Reads /etc/commons/backup.env (override with COMMONS_BACKUP_ENV).
 set -euo pipefail
 umask 077
 
-ENV_FILE="${PLINTH_BACKUP_ENV:-/etc/plinth/backup.env}"
+ENV_FILE="${COMMONS_BACKUP_ENV:-/etc/commons/backup.env}"
 if [[ ! -r "$ENV_FILE" ]]; then
-  echo "plinth-backup-moodle: cannot read $ENV_FILE" >&2
+  echo "commons-backup-moodle: cannot read $ENV_FILE" >&2
   exit 1
 fi
 set -a
@@ -21,8 +21,8 @@ set -a
 . "$ENV_FILE"
 set +a
 
-: "${BACKUP_ROOT:=/var/backups/plinth}"
-: "${MOODLE_COMPOSE_PROJECT:=plinth-learning}"
+: "${BACKUP_ROOT:=/var/backups/commons}"
+: "${MOODLE_COMPOSE_PROJECT:=commons-learning}"
 : "${MOODLE_BACKUP_DATAROOT:=1}"
 : "${MOODLE_RETENTION_DAYS:=30}"
 : "${TEXTFILE_DIR:=/var/lib/node_exporter/textfile_collector}"
@@ -71,19 +71,19 @@ fi
 find "$BACKUP_ROOT/moodle" -mindepth 1 -maxdepth 1 -type d -name '2*' \
   -mtime +"$MOODLE_RETENTION_DAYS" ! -path "$DEST" -exec rm -rf -- {} +
 
-TEXTFILE="$TEXTFILE_DIR/plinth_backup_moodle.prom"
-prev_ok=$(grep -h '^plinth_backup_moodle_last_success_timestamp_seconds ' "$TEXTFILE" 2>/dev/null | awk '{print $2}' | tail -n 1 || true)
+TEXTFILE="$TEXTFILE_DIR/commons_backup_moodle.prom"
+prev_ok=$(grep -h '^commons_backup_moodle_last_success_timestamp_seconds ' "$TEXTFILE" 2>/dev/null | awk '{print $2}' | tail -n 1 || true)
 if install -d -m 755 "$TEXTFILE_DIR" 2>/dev/null; then
   {
-    echo "# HELP plinth_backup_moodle_failures Parts of the last Moodle backup that failed."
-    echo "# TYPE plinth_backup_moodle_failures gauge"
-    echo "plinth_backup_moodle_failures $failed"
-    echo "# HELP plinth_backup_moodle_last_success_timestamp_seconds Last fully successful Moodle backup."
-    echo "# TYPE plinth_backup_moodle_last_success_timestamp_seconds gauge"
+    echo "# HELP commons_backup_moodle_failures Parts of the last Moodle backup that failed."
+    echo "# TYPE commons_backup_moodle_failures gauge"
+    echo "commons_backup_moodle_failures $failed"
+    echo "# HELP commons_backup_moodle_last_success_timestamp_seconds Last fully successful Moodle backup."
+    echo "# TYPE commons_backup_moodle_last_success_timestamp_seconds gauge"
     if [[ $failed -eq 0 ]]; then
-      echo "plinth_backup_moodle_last_success_timestamp_seconds $(date +%s)"
+      echo "commons_backup_moodle_last_success_timestamp_seconds $(date +%s)"
     elif [[ -n "$prev_ok" ]]; then
-      echo "plinth_backup_moodle_last_success_timestamp_seconds $prev_ok"
+      echo "commons_backup_moodle_last_success_timestamp_seconds $prev_ok"
     fi
   } > "$TEXTFILE.$$" && mv "$TEXTFILE.$$" "$TEXTFILE" && chmod 644 "$TEXTFILE"
 fi

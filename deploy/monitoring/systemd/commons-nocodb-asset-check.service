@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Commons contributors
+#
+# Install as /etc/systemd/system/commons-nocodb-asset-check.service.
+# Configuration comes from /etc/commons/commons.env (ORG_DOMAIN, COMMONS_ROOT,
+# TEXTFILE_DIR, plus optional COMMONS_BASE_URL and COMMONS_NOCODB_ASSET_COOKIE).
+[Unit]
+Description=Commons two-stage NocoDB dashboard asset probe (textfile metric)
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/commons/commons.env
+ExecStart=/bin/bash ${COMMONS_ROOT}/deploy/monitoring/probes/check-nocodb-assets.sh
+User=prometheus
+Group=prometheus

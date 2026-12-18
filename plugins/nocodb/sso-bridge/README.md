@@ -1,11 +1,11 @@
-# @plinth/nocodb-sso-bridge
+# @commons/nocodb-sso-bridge
 
 Zero-prompt SSO bridge for NocoDB OSS, designed to sit behind nginx
 forward-auth (for example Authelia). It turns forward-auth identity headers
 into a NocoDB session, provisions missing users just in time, and binds the
 resulting cookie to the current identity.
 
-License: AGPL-3.0-or-later. Copyright SL Revoy / Plinth contributors.
+License: AGPL-3.0-or-later. Copyright SL Revoy / Commons contributors.
 
 ## Flow
 
@@ -18,7 +18,7 @@ License: AGPL-3.0-or-later. Copyright SL Revoy / Plinth contributors.
    `NOCODB_BASE_ID` and `NOCODB_API_TOKEN` are set), injects a short-lived
    reset token into `nc_users_v2`, sets the deterministic password, and retries.
 4. The NocoDB token and a binding tag are returned as `nc_xc_auth` and
-   `plinth_nc_sub` cookies. A small HTML page seeds the SPA's localStorage
+   `commons_nc_sub` cookies. A small HTML page seeds the SPA's localStorage
    state and redirects to the requested workspace/base path.
 5. `GET /verify` lets nginx re-check on every request that the cookie still
    belongs to the currently authenticated identity. `GET /healthz` reports

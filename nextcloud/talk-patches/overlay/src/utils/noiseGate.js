@@ -269,7 +269,7 @@ export function passthrough(inputs, outputs) {
 // --- AudioWorklet wrapper (only runs inside an AudioWorkletGlobalScope) -----------------------------
 /* global AudioWorkletProcessor, registerProcessor, sampleRate */
 if (typeof AudioWorkletProcessor === 'function' && typeof registerProcessor === 'function') {
-	class PlinthNoiseGateProcessor extends AudioWorkletProcessor {
+	class CommonsNoiseGateProcessor extends AudioWorkletProcessor {
 		constructor() {
 			super()
 			this._gate = new NoiseGate(sampleRate)
@@ -286,5 +286,5 @@ if (typeof AudioWorkletProcessor === 'function' && typeof registerProcessor === 
 			return true
 		}
 	}
-	registerProcessor('plinth-noise-gate', PlinthNoiseGateProcessor)
+	registerProcessor('commons-noise-gate', CommonsNoiseGateProcessor)
 }

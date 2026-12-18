@@ -664,13 +664,13 @@
      * really is gone (the 15-minute accessToken cookie expires on its own, so a
      * 401 alone does NOT mean signed out). The link goes to the portal login, not
      * /member (which for a refreshable session is just the portal home), and
-     * leaves the current page in the single-use plinth_sso_return cookie that the
+     * leaves the current page in the single-use commons_sso_return cookie that the
      * login page already honours, so signing in returns here. */
     function stashReturnTarget() {
         try {
             var here = window.location.pathname + window.location.search;
             var orgDomain = window.location.hostname.replace(/^www\./, '');
-            document.cookie = 'plinth_sso_return=' + encodeURIComponent(here)
+            document.cookie = 'commons_sso_return=' + encodeURIComponent(here)
                 + '; Domain=.' + orgDomain + '; Path=/; Max-Age=600; Secure; SameSite=Lax';
         } catch (e) { /* the link still works, it just lands on the portal home */ }
     }

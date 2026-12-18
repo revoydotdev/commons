@@ -31,7 +31,7 @@ function newFileFrom(text, path) {
 // Rebuild the governor as 0031 created it, apply 0045, then (optionally) 0047, and import the result.
 // Two states of the same file: 'main' (0045 applied, what live Talk runs) and 'parity' (0047 applied too).
 function loadGovernor(withParity) {
-  const dir = mkdtempSync(join(tmpdir(), 'plinth-gov47-'))
+  const dir = mkdtempSync(join(tmpdir(), 'commons-gov47-'))
   mkdirSync(join(dir, dirname(GOV)), { recursive: true })
   writeFileSync(join(dir, GOV), newFileFrom(p0031, GOV))
   writeFileSync(join(dir, '0045.patch'), p0045)
@@ -49,7 +49,7 @@ const main = await loadGovernor(false)
 const parity = await loadGovernor(true)
 
 function writeModule(name, path) {
-  const dir = mkdtempSync(join(tmpdir(), 'plinth-47-'))
+  const dir = mkdtempSync(join(tmpdir(), 'commons-47-'))
   const file = join(dir, name)
   writeFileSync(file, newFileFrom(p0047, path))
   return import(file)
@@ -121,7 +121,7 @@ test('peer.js: the Chromium branch still ends in pc.addTrack(track, stream) and 
   assert.match(hunk, /return this\.pc\.addTrack\(track, stream\)/)
   // Firefox's encoding count is never changed by setParameters any more.
   assert.doesNotMatch(p0047, /^\+\s*parameters\.encodings = \[/m)
-  assert.match(p0047, /\.catch\(function\(error\) \{\s*\n\+\s*console\.warn\('\[Plinth\] simulcast unavailable: setParameters failed'/)
+  assert.match(p0047, /\.catch\(function\(error\) \{\s*\n\+\s*console\.warn\('\[Commons\] simulcast unavailable: setParameters failed'/)
 })
 
 // ---- Item 2: Firefox CPU proxy in the governor ------------------------------------------------
@@ -235,6 +235,6 @@ test('blocked storage never shows the notice and never throws', () => {
 })
 
 test('the app config flag reaches the page with default on (PageController)', () => {
-  assert.match(p0047, /\+\s*'plinth_firefox_notice',\s*\n\+\s*Server::get\(IConfig::class\)->getAppValue\(Application::APP_ID, 'plinth_firefox_notice', '1'\) === '1'/)
-  assert.match(p0047, /loadState\('spreed', 'plinth_firefox_notice', true\)/)
+  assert.match(p0047, /\+\s*'commons_firefox_notice',\s*\n\+\s*Server::get\(IConfig::class\)->getAppValue\(Application::APP_ID, 'commons_firefox_notice', '1'\) === '1'/)
+  assert.match(p0047, /loadState\('spreed', 'commons_firefox_notice', true\)/)
 })

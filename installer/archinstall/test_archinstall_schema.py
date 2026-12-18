@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 """Validate generated configs with archinstall's own parser (targets 4.5).
 
 Skipped when archinstall (and its dependencies) are not importable, e.g. on a
@@ -9,8 +9,8 @@ import json
 import shlex
 import unittest
 
-import plinth_install as pi
-from test_plinth_install import PLAN_A, PLAN_B, config_for, GIB
+import commons_install as pi
+from test_commons_install import PLAN_A, PLAN_B, config_for, GIB
 
 import os
 import tempfile
@@ -71,7 +71,7 @@ class ArchinstallParses(unittest.TestCase):
         cfg = config_for(PLAN_A)
         cfg.update(pi.build_creds("pw"))
         users = self.parse(cfg).auth_config.users
-        self.assertEqual([u.username for u in users], ["plinth"])
+        self.assertEqual([u.username for u in users], ["commons"])
         self.assertTrue(users[0].sudo)
 
     def test_disk_partitions_pass_archinstalls_checks(self):

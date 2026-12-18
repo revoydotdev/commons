@@ -1,7 +1,7 @@
 {
-  "name": "@plinth/core",
+  "name": "@commons/core",
   "version": "0.1.0",
-  "description": "Org-agnostic policy, configuration validation, and health aggregation kernel for Plinth.",
+  "description": "Org-agnostic policy, configuration validation, and health aggregation kernel for Commons.",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "main": "./src/index.mjs",
@@ -28,7 +28,7 @@
     "src"
   ],
   "dependencies": {
-    "@plinth/contracts": "0.1.0"
+    "@commons/contracts": "0.1.0"
   },
   "scripts": {
     "test": "node --test test/*.test.mjs"

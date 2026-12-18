@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 
 // Discovers every *.test.mjs under the repo (excluding dependency and build
 // output) and runs them with `node --test`. New test files are picked up

@@ -1,7 +1,7 @@
 # Asset Provenance Manifest
 
 This file is the authoritative ledger for **fonts, SVG artwork, images, and
-binary assets** committed to the Plinth repository. It exists so every
+binary assets** committed to the Commons repository. It exists so every
 redistributed asset has a known origin, a clear license, and enough
 attribution for downstream users and distributors.
 
@@ -19,7 +19,7 @@ without a completed row here.
 - **License identifiers** use SPDX expressions (`AGPL-3.0-or-later`,
   `OFL-1.1`, etc.).
 - **Origin** records the upstream project, release/commit, or "original work
-  for Plinth"; private URLs and internal sources are forbidden.
+  for Commons"; private URLs and internal sources are forbidden.
 
 ## Manifest
 
@@ -27,13 +27,13 @@ without a completed row here.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | A-001 | Nunito font family | Font files bundled by the web/UI package that imports them; record exact paths here at import (proposed root: `packages/portal/assets/fonts/nunito/`) | Font binary (`.woff2`/`.ttf`) | Upstream **Nunito** release, e.g. the public Google Fonts distribution of Nunito | `OFL-1.1` | Retain upstream copyright and license metadata; ship `OFL.txt` alongside; do not sell the font by itself | Required — update paths at import |
 | A-002 | Nunito license text | `packages/portal/assets/fonts/nunito/OFL.txt` (or alongside the imported copy) | License text (plain text) | Upstream Nunito distribution | `OFL-1.1` | Verbatim SIL Open Font License 1.1 text; no edits | Required |
-| A-003 | ProjectHub app icon | `nextcloud/projecthub/img/app.svg` | SVG | Original ProjectHub artwork | `AGPL-3.0-or-later` | Copyright (C) 2026 SL Revoy and Plinth contributors | Required — verify at extraction (Phase 2) |
-| A-004 | ProjectHub app icon (dark) | `nextcloud/projecthub/img/app-dark.svg` | SVG | Original ProjectHub artwork | `AGPL-3.0-or-later` | Copyright (C) 2026 SL Revoy and Plinth contributors | Required — verify at extraction (Phase 2) |
-| A-005 | ProjectHub UI SVG icon set | `nextcloud/projecthub/img/` and its subdirectories | SVG | First-party artwork created for ProjectHub, unless a specific file has its own upstream row | `AGPL-3.0-or-later` for first-party files; upstream license for any third-party file | First-party: SL Revoy and Plinth contributors. Third-party files must record their own source, author, and license text here | Required — audit every SVG during Phase 2 extraction |
+| A-003 | ProjectHub app icon | `nextcloud/projecthub/img/app.svg` | SVG | Original ProjectHub artwork | `AGPL-3.0-or-later` | Copyright (C) 2026 SL Revoy and Commons contributors | Required — verify at extraction (Phase 2) |
+| A-004 | ProjectHub app icon (dark) | `nextcloud/projecthub/img/app-dark.svg` | SVG | Original ProjectHub artwork | `AGPL-3.0-or-later` | Copyright (C) 2026 SL Revoy and Commons contributors | Required — verify at extraction (Phase 2) |
+| A-005 | ProjectHub UI SVG icon set | `nextcloud/projecthub/img/` and its subdirectories | SVG | First-party artwork created for ProjectHub, unless a specific file has its own upstream row | `AGPL-3.0-or-later` for first-party files; upstream license for any third-party file | First-party: SL Revoy and Commons contributors. Third-party files must record their own source, author, and license text here | Required — audit every SVG during Phase 2 extraction |
 | A-006 | ProjectHub build chunks | `nextcloud/projecthub/js/chunks/`, `nextcloud/projecthub/css/chunks/` | Generated JS/CSS bundles | Built from ProjectHub source | Follows source-file licenses | Not a source asset; gitignored and must not be committed | Generated — excluded |
-| A-007 | Any new font, SVG, image, or binary | The committed path | Font, SVG, image, binary, or archive | Public upstream release/commit, or "original work for Plinth" | SPDX identifier matching included license text | Copyright holder and notice requirements; keep license file nearby | Must be added before merge |
-| A-008 | Nunito font (Moodle theme copy) | `plugins/learning/infra/theme/plinth/fonts/Nunito.woff2` | Font binary (`.woff2`) | Upstream **Nunito** release | `OFL-1.1` | Licence text ships alongside as `OFL.txt` in the same directory | Recorded |
-| A-009 | `theme_plinth` Moodle theme | `plugins/learning/infra/theme/plinth/` | PHP, Mustache, SCSS | Child theme of Moodle's Boost theme; forked layouts and templates | `GPL-3.0-or-later` | Derived from Moodle (Boost), copyright Moodle Pty Ltd and contributors; Plinth changes copyright SL Revoy and Plinth contributors | Recorded |
+| A-007 | Any new font, SVG, image, or binary | The committed path | Font, SVG, image, binary, or archive | Public upstream release/commit, or "original work for Commons" | SPDX identifier matching included license text | Copyright holder and notice requirements; keep license file nearby | Must be added before merge |
+| A-008 | Nunito font (Moodle theme copy) | `plugins/learning/infra/theme/commons/fonts/Nunito.woff2` | Font binary (`.woff2`) | Upstream **Nunito** release | `OFL-1.1` | Licence text ships alongside as `OFL.txt` in the same directory | Recorded |
+| A-009 | `theme_commons` Moodle theme | `plugins/learning/infra/theme/commons/` | PHP, Mustache, SCSS | Child theme of Moodle's Boost theme; forked layouts and templates | `GPL-3.0-or-later` | Derived from Moodle (Boost), copyright Moodle Pty Ltd and contributors; Commons changes copyright SL Revoy and Commons contributors | Recorded |
 
 For ProjectHub SVGs, the extraction pull request must walk the
 `nextcloud/projecthub/img/` tree: confirm each file is first-party or add a
@@ -48,12 +48,12 @@ first-party row.
    request that adds the asset. Include the exact path, type, public origin,
    SPDX license, attribution requirement, and whether the file was modified.
 2. **Reproducible origin.** Link to a public upstream release, commit, or
-   project page, or state "original work for Plinth". Unknown, "found online",
+   project page, or state "original work for Commons". Unknown, "found online",
    and private-deployment sources are not acceptable.
 3. **License text.** Bundle verbatim license text for every non-AGPL asset
    (for example, `OFL.txt` for Nunito) and update [`NOTICE`](NOTICE) when a
    third-party component requires attribution. Do not add a license that
-   conflicts with AGPL-3.0-or-later for code that links with Plinth.
+   conflicts with AGPL-3.0-or-later for code that links with Commons.
 4. **Fonts (including Nunito, OFL-1.1).** Preserve copyright notices and the
    license text. Subsetting or format conversion is allowed only as the OFL
    permits; do not rename the font where a Reserved Font Name applies. Never

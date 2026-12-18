@@ -1,5 +1,5 @@
 /**
- * Plinth ↔ Lemmy SSO bridge.
+ * Commons ↔ Lemmy SSO bridge.
  *
  * Zero-prompt SSO bridge for Lemmy: sits behind nginx forward-auth (Authelia)
  * on the forum vhost and is reached only through the forward-auth block.
@@ -146,7 +146,7 @@ export function deriveUsername(uid) {
     .replace(/[^a-z0-9_]/g, '_')
     .replace(/_+/g, '_')
     .replace(/^_|_$/g, '');
-  if (base.length < 3) base = `${base}_plinth`;
+  if (base.length < 3) base = `${base}_commons`;
   return base.slice(0, 20);
 }
 
@@ -247,13 +247,13 @@ export function safeNext(next) {
 // shared computer member B logging in after member A (jwt is a session cookie,
 // so it survives until the browser is closed, and portal logout cannot reach a
 // host-only cookie on the forum subdomain) was shown A's forum session at the
-// forum root. At mint time we therefore also set `plinth_forum_sub` =
+// forum root. At mint time we therefore also set `commons_forum_sub` =
 // HMAC(secret, directory uid), and nginx sends every request through GET
 // /verify, which asks Authelia who the browser is NOW and requires the tag to
 // match. A mismatch is a 401, which nginx turns into a trip back through
 // /forum-sso so the jwt is re-minted for the current member.
 const JWT_COOKIE = 'jwt';
-const BIND_COOKIE = 'plinth_forum_sub';
+const BIND_COOKIE = 'commons_forum_sub';
 
 function bindTag(uid) {
   return crypto
@@ -430,7 +430,7 @@ export function main() {
   }
   const server = createServer();
   server.listen(cfg.port, cfg.host, () => {
-    log('info', 'plinth-forum-sso listening', {
+    log('info', 'commons-forum-sso listening', {
       port: cfg.port,
       host: cfg.host,
       lemmy: cfg.lemmyBase,

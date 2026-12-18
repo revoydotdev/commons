@@ -1,13 +1,13 @@
 # What Nextcloud is used for, and what to do about each part
 
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- Copyright SL Revoy / Plinth contributors -->
+<!-- Copyright SL Revoy / Commons contributors -->
 
 Status: design note, not an implementation. Nothing here changes code. It
 exists so the question "can we stop depending on Nextcloud?" gets answered
 per capability instead of as one yes or no.
 
-Plinth uses Nextcloud as seven different things at once. They are not equally
+Commons uses Nextcloud as seven different things at once. They are not equally
 easy to replace, and a few are not worth replacing. The plan is the same
 shape as `tables/v1`: define an interface for each capability a deployment
 needs, let Nextcloud be one provider behind it, and write a bespoke provider

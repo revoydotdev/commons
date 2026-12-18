@@ -1,60 +1,60 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
-# Prometheus alert rules for the Plinth platform.
-# Metrics are exposed by the Plinth API at /api/metrics.
+# Prometheus alert rules for the Commons platform.
+# Metrics are exposed by the Commons API at /api/metrics.
 # Runbooks: docs/RUNBOOKS.md
 
 groups:
-  - name: plinth-platform
+  - name: commons-platform
     interval: 30s
     rules:
-      - alert: PlinthDeadLetterJobs
-        expr: sum(plinth_jobs_dead_letters) > 0
+      - alert: CommonsDeadLetterJobs
+        expr: sum(commons_jobs_dead_letters) > 0
         for: 5m
         labels:
           severity: critical
           component: jobs
-          service: plinth-api
+          service: commons-api
         annotations:
-          summary: "Plinth has dead-letter jobs"
+          summary: "Commons has dead-letter jobs"
           description: >-
-            One or more Plinth jobs exhausted their retries and are sitting in
+            One or more Commons jobs exhausted their retries and are sitting in
             the dead-letter set (retryable background work is not progressing).
             Inspect the job type, error and redacted payload, resolve the
             underlying condition, then replay through the supported operator
             path. See docs/RUNBOOKS.md#dead-letter-jobs.
           runbook_url: "docs/RUNBOOKS.md#dead-letter-jobs"
 
-      - alert: PlinthPluginDriftDetected
-        expr: sum by (plugin) (plinth_plugin_drift_items) > 0
+      - alert: CommonsPluginDriftDetected
+        expr: sum by (plugin) (commons_plugin_drift_items) > 0
         for: 10m
         labels:
           severity: warning
           component: plugins
-          service: plinth-api
+          service: commons-api
         annotations:
-          summary: "Plinth plugin drift detected ({{ $labels.plugin }})"
+          summary: "Commons plugin drift detected ({{ $labels.plugin }})"
           description: >-
             Reconciliation reports {{ $value }} drifted item(s) for plugin
             {{ $labels.plugin }}. Drift means the upstream state no longer
-            matches Plinth's desired membership or configuration. Review the
+            matches Commons's desired membership or configuration. Review the
             drift report, apply repair for repairable items only, and verify
             the next reconcile is clean. See
             docs/RUNBOOKS.md#collective-parity-drift.
           runbook_url: "docs/RUNBOOKS.md#collective-parity-drift"
 
-      - alert: PlinthHealthDownOrUnknown
-        expr: max by (status) (plinth_health_status{status=~"down|unknown"}) == 1
+      - alert: CommonsHealthDownOrUnknown
+        expr: max by (status) (commons_health_status{status=~"down|unknown"}) == 1
         for: 5m
         labels:
           severity: critical
           component: health
-          service: plinth-api
+          service: commons-api
         annotations:
-          summary: "Plinth health is {{ $labels.status }}"
+          summary: "Commons health is {{ $labels.status }}"
           description: >-
-            Aggregate Plinth health has reported "{{ $labels.status }}" for
+            Aggregate Commons health has reported "{{ $labels.status }}" for
             five minutes. "down" means an active probe failed; "unknown" means
             a required probe could not report (missing data is never treated
             as healthy). Check /api/ops summary and plugin health reports
@@ -62,37 +62,37 @@ groups:
             docs/RUNBOOKS.md#collective-parity-drift.
           runbook_url: "docs/RUNBOOKS.md#collective-parity-drift"
 
-      - alert: PlinthJobWorkerStale
-        expr: time() - max by (worker) (plinth_job_worker_last_seen_timestamp_seconds) > 300
+      - alert: CommonsJobWorkerStale
+        expr: time() - max by (worker) (commons_job_worker_last_seen_timestamp_seconds) > 300
         for: 2m
         labels:
           severity: critical
           component: jobs
-          service: plinth-worker
+          service: commons-worker
         annotations:
-          summary: "Plinth job worker {{ $labels.worker }} is stale"
+          summary: "Commons job worker {{ $labels.worker }} is stale"
           description: >-
             The last heartbeat from job worker {{ $labels.worker }} is older
             than five minutes. Its leases expire and queued work is not being
             processed until a worker resumes heartbeating. Check the
-            plinth-worker service, its environment file and queue
+            commons-worker service, its environment file and queue
             connectivity. See docs/RUNBOOKS.md#dead-letter-jobs.
           runbook_url: "docs/RUNBOOKS.md#dead-letter-jobs"
 
-  - name: plinth-sovereignty
+  - name: commons-sovereignty
     interval: 1m
     rules:
-      - alert: PlinthSovereigntyHostedShareHigh
+      - alert: CommonsSovereigntyHostedShareHigh
         # 0.5 is the default report threshold; keep in step with the
         # hostedThreshold passed to buildSovereigntyReport.
-        expr: plinth_sovereignty_hosted_share > 0.5
+        expr: commons_sovereignty_hosted_share > 0.5
         for: 1h
         labels:
           severity: warning
           component: sovereignty
-          service: plinth-api
+          service: commons-api
         annotations:
-          summary: "Third-party hardware serves most of Plinth's inference"
+          summary: "Third-party hardware serves most of Commons's inference"
           description: >-
             More than half of the inference in the report window ran on
             third-party (hosted) hardware. Owned compute is probably offline
@@ -100,13 +100,13 @@ groups:
             owned-only. See docs/runbooks/sovereignty-report.md.
           runbook_url: "docs/runbooks/sovereignty-report.md"
 
-      - alert: PlinthSovereigntyReportUnknown
-        expr: plinth_sovereignty_status{status="unknown"} == 1
+      - alert: CommonsSovereigntyReportUnknown
+        expr: commons_sovereignty_status{status="unknown"} == 1
         for: 6h
         labels:
           severity: warning
           component: sovereignty
-          service: plinth-api
+          service: commons-api
         annotations:
           summary: "Sovereignty report has been unknown for six hours"
           description: >-
@@ -116,17 +116,17 @@ groups:
             not an all-clear. See docs/runbooks/sovereignty-report.md.
           runbook_url: "docs/runbooks/sovereignty-report.md"
 
-      - alert: PlinthSovereigntyMetricsAbsent
-        expr: absent(plinth_sovereignty_status)
+      - alert: CommonsSovereigntyMetricsAbsent
+        expr: absent(commons_sovereignty_status)
         for: 15m
         labels:
           severity: warning
           component: sovereignty
-          service: plinth-api
+          service: commons-api
         annotations:
           summary: "Sovereignty metrics are missing"
           description: >-
-            The API is not exporting plinth_sovereignty_* series. The report
+            The API is not exporting commons_sovereignty_* series. The report
             builder is failing or the API build predates it. Absence is not
             a healthy zero. See docs/runbooks/sovereignty-report.md.
           runbook_url: "docs/runbooks/sovereignty-report.md"

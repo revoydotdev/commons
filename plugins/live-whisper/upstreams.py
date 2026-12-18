@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 """Upstream selection for the live-whisper router. Standard library only, no network, no GPU.
 
 The router asks this module three questions, and app.py does the actual I/O:

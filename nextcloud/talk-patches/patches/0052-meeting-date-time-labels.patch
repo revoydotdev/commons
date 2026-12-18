@@ -6,8 +6,8 @@ index 2273e9f..404d466 100644
  					v-model="newMeetingDescription"
  					resize="vertical"
  					labelOutside />
--				<!-- Plinth: one Date line (a second date appears for Multi-Day) and one Time line (start to finish). -->
-+				<!-- Plinth: one Date line (a second date appears for Multi-Day), then Start Time and End Time
+-				<!-- Commons: one Date line (a second date appears for Multi-Day) and one Time line (start to finish). -->
++				<!-- Commons: one Date line (a second date appears for Multi-Day), then Start Time and End Time
 +				     under their own bold labels (0052: no repeated "Date" under the heading, no "Time" heading). -->
  				<span id="calendar-meeting-date-label" class="calendar-meeting__label">{{ t('spreed', 'Date') }}</span>
  				<div class="calendar-meeting__line" role="group" aria-labelledby="calendar-meeting-date-label">

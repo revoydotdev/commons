@@ -718,7 +718,7 @@ function cancelRemove() {
 </template>
 
 <style scoped>
-/* Copied from Talk's Set Up a Meeting (CalendarEventsDialog.vue with Plinth patches 0051/0052) and
+/* Copied from Talk's Set Up a Meeting (CalendarEventsDialog.vue with Commons patches 0051/0052) and
    its SelectableParticipant row, so the two dialogs look the same. Keep them in step. */
 .calendar-meeting__label {
   display: block;

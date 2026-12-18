@@ -6,7 +6,7 @@ index 53e5148..16be4fe 100644
  use OCA\Talk\PublicShare\TemplateLoader as PublicShareTemplateLoader;
  use OCA\Talk\PublicShareAuth\Listener as PublicShareAuthListener;
  use OCA\Talk\PublicShareAuth\TemplateLoader as PublicShareAuthTemplateLoader;
-+use OCA\Talk\Plinth\ProjectRoomMapListener;
++use OCA\Talk\Commons\ProjectRoomMapListener;
  use OCA\Talk\Recording\Listener as RecordingListener;
  use OCA\Talk\Recording\AutoRecordingListener;
  use OCA\Talk\Search\ConversationSearch;
@@ -14,7 +14,7 @@ index 53e5148..16be4fe 100644
  		$context->registerEventListener(BeforeParticipantModifiedEvent::class, StatusListener::class);
  		$context->registerEventListener(CallEndedForEveryoneEvent::class, StatusListener::class);
  
-+		// Plinth project tiers: keep the project-room map fresh
++		// Commons project tiers: keep the project-room map fresh
 +		$context->registerEventListener(AttendeesAddedEvent::class, ProjectRoomMapListener::class);
 +		$context->registerEventListener(AttendeesRemovedEvent::class, ProjectRoomMapListener::class);
 +		$context->registerEventListener(AttendeeRemovedEvent::class, ProjectRoomMapListener::class);
@@ -31,7 +31,7 @@ index e60ae44..c649f17 100644
  use OCA\Talk\Authenticator;
  use OCA\Talk\Capabilities;
  use OCA\Talk\Config;
-+use OCA\Talk\Plinth\ProjectTierResolver;
++use OCA\Talk\Commons\ProjectTierResolver;
  use OCA\Talk\Events\AAttendeeRemovedEvent;
  use OCA\Talk\Events\BeforeRoomsFetchEvent;
  use OCA\Talk\Events\RoomExtendedEvent;
@@ -39,7 +39,7 @@ index e60ae44..c649f17 100644
  				'actorType' => $participant->getAttendee()->getActorType(),
  				'displayName' => $participant->getAttendee()->getActorId(),
  				'permissions' => $participant->getPermissions(),
-+				'plinthTier' => ProjectTierResolver::sidebarTier($this->room, $participant->getAttendee()),
++				'commonsTier' => ProjectTierResolver::sidebarTier($this->room, $participant->getAttendee()),
  				'attendeePermissions' => $participant->getAttendee()->getPermissions(),
  				'attendeePin' => '',
  				'phoneNumber' => '',
@@ -51,7 +51,7 @@ index a1a424f..7a0607d 100644
  
  namespace OCA\Talk;
  
-+use OCA\Talk\Plinth\ProjectTierResolver;
++use OCA\Talk\Commons\ProjectTierResolver;
  use OCA\Talk\Model\Attendee;
  use OCA\Talk\Model\Session;
  use OCP\IConfig;
@@ -59,20 +59,20 @@ index a1a424f..7a0607d 100644
  		return $this->attendee->getHasScheduledMessages();
  	}
  
-+	private ?array $plinthDecision = null;
-+	private bool $plinthResolved = false;
++	private ?array $commonsDecision = null;
++	private bool $commonsResolved = false;
 +
-+	/** Plinth project tiers: null = upstream behaviour. */
-+	private function plinthDecision(): ?array {
-+		if (!$this->plinthResolved) {
-+			$this->plinthResolved = true;
-+			$this->plinthDecision = ProjectTierResolver::decisionFor($this->room, $this->attendee, fn (): int => $this->getPermissionsFromFallbackChain());
++	/** Commons project tiers: null = upstream behaviour. */
++	private function commonsDecision(): ?array {
++		if (!$this->commonsResolved) {
++			$this->commonsResolved = true;
++			$this->commonsDecision = ProjectTierResolver::decisionFor($this->room, $this->attendee, fn (): int => $this->getPermissionsFromFallbackChain());
 +		}
-+		return $this->plinthDecision;
++		return $this->commonsDecision;
 +	}
 +
  	public function hasModeratorPermissions(bool $guestModeratorAllowed = true): bool {
-+		if (($d = $this->plinthDecision()) !== null) {
++		if (($d = $this->commonsDecision()) !== null) {
 +			return $d['moderator'];
 +		}
  		$participantType = $this->attendee->getParticipantType();
@@ -82,7 +82,7 @@ index a1a424f..7a0607d 100644
  	}
  
  	public function getPermissions(): int {
-+		if (($d = $this->plinthDecision()) !== null) {
++		if (($d = $this->commonsDecision()) !== null) {
 +			return $d['permissions'];
 +		}
  		$permissions = $this->getPermissionsFromFallbackChain();
@@ -96,7 +96,7 @@ index dc7b177..2e2920c 100644
  use OCA\Talk\Chat\ChatManager;
  use OCA\Talk\Chat\MessageParser;
  use OCA\Talk\Config;
-+use OCA\Talk\Plinth\ProjectTierResolver;
++use OCA\Talk\Commons\ProjectTierResolver;
  use OCA\Talk\Model\Attendee;
  use OCA\Talk\Model\BreakoutRoom;
  use OCA\Talk\Model\Session;
@@ -104,7 +104,7 @@ index dc7b177..2e2920c 100644
  			'callStartTime' => 0,
  			'callRecording' => Room::RECORDING_NONE,
  			'canStartCall' => false,
-+			'plinthProjectRoom' => false,
++			'commonsProjectRoom' => false,
  			'lastActivity' => 0,
  			'lastReadMessage' => 0,
  			'unreadMessages' => 0,
@@ -112,7 +112,7 @@ index dc7b177..2e2920c 100644
  			return $roomData;
  		}
  
-+		$roomData['plinthProjectRoom'] = ProjectTierResolver::isEnforcedProjectRoom($room);
++		$roomData['commonsProjectRoom'] = ProjectTierResolver::isEnforcedProjectRoom($room);
  		$roomData['canStartCall'] = $currentParticipant->canStartCall($this->serverConfig)
  			|| ($room->getType() === Room::TYPE_PUBLIC
  				&& $room->getObjectType() === Room::OBJECT_TYPE_VIDEO_VERIFICATION);

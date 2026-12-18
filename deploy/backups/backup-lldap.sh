@@ -1,16 +1,16 @@
 #!/bin/bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
 # Nightly archive of the lldap data directory (SQLite database + config).
-# Reads /etc/plinth/backup.env (override with PLINTH_BACKUP_ENV).
+# Reads /etc/commons/backup.env (override with COMMONS_BACKUP_ENV).
 # Output: ${BACKUP_ROOT}/lldap/lldap-<stamp>.tar.gz, mode 0600, directory 0700.
 set -euo pipefail
 umask 077
 
-ENV_FILE="${PLINTH_BACKUP_ENV:-/etc/plinth/backup.env}"
+ENV_FILE="${COMMONS_BACKUP_ENV:-/etc/commons/backup.env}"
 if [[ ! -r "$ENV_FILE" ]]; then
-  echo "plinth-backup-lldap: cannot read $ENV_FILE" >&2
+  echo "commons-backup-lldap: cannot read $ENV_FILE" >&2
   exit 1
 fi
 set -a
@@ -18,7 +18,7 @@ set -a
 . "$ENV_FILE"
 set +a
 
-: "${BACKUP_ROOT:=/var/backups/plinth}"
+: "${BACKUP_ROOT:=/var/backups/commons}"
 : "${LLDAP_DATA_DIR:=/var/lib/lldap}"
 : "${LLDAP_RETENTION_DAYS:=60}"
 
@@ -28,7 +28,7 @@ BACKUP_FILE="$BACKUP_DIR/lldap-$TIMESTAMP.tar.gz"
 PARTIAL="$BACKUP_FILE.partial"
 
 if [[ ! -d "$LLDAP_DATA_DIR" ]]; then
-  echo "plinth-backup-lldap: data directory not found: $LLDAP_DATA_DIR" >&2
+  echo "commons-backup-lldap: data directory not found: $LLDAP_DATA_DIR" >&2
   exit 1
 fi
 

@@ -1,15 +1,15 @@
-# Plinth reference demo stack: PostgreSQL, LLDAP, Authelia, Nextcloud (with
+# Commons reference demo stack: PostgreSQL, LLDAP, Authelia, Nextcloud (with
 # ProjectHub mounted) and NocoDB. Copy examples/demo-org/.env.example to a local
 # .env (or export the variables) and replace every CHANGE_ME placeholder first.
-name: plinth-demo
+name: commons-demo
 
 services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-plinth}
-      POSTGRES_USER: ${POSTGRES_USER:-plinth}
+      POSTGRES_DB: ${POSTGRES_DB:-commons}
+      POSTGRES_USER: ${POSTGRES_USER:-commons}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
     volumes:
       - postgres-data:/var/lib/postgresql/data
@@ -28,7 +28,7 @@ services:
         condition: service_healthy
     environment:
       PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
-      POSTGRES_USER: ${POSTGRES_USER:-plinth}
+      POSTGRES_USER: ${POSTGRES_USER:-commons}
     command:
       - sh
       - -c
@@ -76,8 +76,8 @@ services:
         condition: service_started
     environment:
       POSTGRES_HOST: postgres
-      POSTGRES_DB: ${POSTGRES_DB:-plinth}
-      POSTGRES_USER: ${POSTGRES_USER:-plinth}
+      POSTGRES_DB: ${POSTGRES_DB:-commons}
+      POSTGRES_USER: ${POSTGRES_USER:-commons}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       NEXTCLOUD_ADMIN_USER: ${NEXTCLOUD_ADMIN_USER:-admin}
       NEXTCLOUD_ADMIN_PASSWORD: ${NEXTCLOUD_ADMIN_PASSWORD:?NEXTCLOUD_ADMIN_PASSWORD is required}
@@ -95,7 +95,7 @@ services:
       postgres-init:
         condition: service_completed_successfully
     environment:
-      NC_DB: "pg://postgres:5432?u=${POSTGRES_USER:-plinth}&p=${POSTGRES_PASSWORD}&d=nocodb"
+      NC_DB: "pg://postgres:5432?u=${POSTGRES_USER:-commons}&p=${POSTGRES_PASSWORD}&d=nocodb"
       NC_AUTH_JWT_SECRET: ${NOCODB_JWT_SECRET:?NOCODB_JWT_SECRET is required}
       NC_ADMIN_EMAIL: ${NOCODB_ADMIN_EMAIL:-admin@example.org}
       NC_ADMIN_PASSWORD: ${NOCODB_ADMIN_PASSWORD:?NOCODB_ADMIN_PASSWORD is required}

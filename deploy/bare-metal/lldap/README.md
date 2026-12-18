@@ -1,11 +1,11 @@
 # lldap deployment profile
 
-lldap is the identity directory for Plinth: users live under
+lldap is the identity directory for Commons: users live under
 `ou=people,${LLDAP_BASE_DN}` and capability/membership groups under
 `ou=groups,${LLDAP_BASE_DN}`. Authelia and the SSO bridges read it over
 loopback.
 
-License: AGPL-3.0-or-later, copyright SL Revoy / Plinth contributors.
+License: AGPL-3.0-or-later, copyright SL Revoy / Commons contributors.
 
 ## Files
 

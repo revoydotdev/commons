@@ -1,10 +1,10 @@
-# Plinth architecture
+# Commons architecture
 
-Plinth is an organisation portal and integration control plane for a small
+Commons is an organisation portal and integration control plane for a small
 member-run collective. It composes identity, membership, directory, CMS,
 durable background jobs and upstream application plugins behind one
 forward-authenticated web entry point. All source is AGPL-3.0-or-later,
-copyright SL Revoy / Plinth contributors.
+copyright SL Revoy / Commons contributors.
 
 ## Three layers with inward dependencies
 
@@ -18,15 +18,15 @@ copyright SL Revoy / Plinth contributors.
           +---------------+----------------+
                           |
                           v
-                     @plinth/core
+                     @commons/core
              (packages/core + packages/contracts)
 ```
 
 Dependencies point strictly inward:
 
 1. **Core** (`packages/contracts`, `packages/core`) is the innermost layer.
-   `@plinth/contracts` holds shared type contracts (`Plugin`, `HealthReport`,
-   `DriftReport`, `MemberProfile`). `@plinth/core` provides runtime primitives:
+   `@commons/contracts` holds shared type contracts (`Plugin`, `HealthReport`,
+   `DriftReport`, `MemberProfile`). `@commons/core` provides runtime primitives:
    durable job-queue contract, command bus, identity port, health aggregation,
    policy parsing and configuration helpers. Core depends only on Node 20+
    built-ins and its own contracts; it never imports a module, plugin or app.
@@ -54,7 +54,7 @@ Authentication and directory state are behind the identity port exported from
 `packages/core/src/identity.mjs`:
 
 ```js
-import { createInMemoryIdentityAdapter } from '@plinth/core';
+import { createInMemoryIdentityAdapter } from '@commons/core';
 
 const identity = createInMemoryIdentityAdapter();
 // identity:
@@ -68,7 +68,7 @@ const identity = createInMemoryIdentityAdapter();
 The returned profile carries id, username, email, displayName, groups, and the
 role/silos/capabilities parsed from group naming conventions by the policy
 module. The portal never stores production passwords. Members sign in either
-through Authelia (nginx forward-auth, then Plinth reads verified `Remote-*`
+through Authelia (nginx forward-auth, then Commons reads verified `Remote-*`
 headers from a configured trusted proxy only) or through `POST /api/auth/login`,
 which checks the identity adapter (lldap) and issues the three-cookie session
 (`<slug>.sid` access JWT, `<slug>.refresh`, `<slug>.csrf`). The API composes both in
@@ -155,7 +155,7 @@ interface. Providers come in three kinds:
 | Kind | Meaning | Examples |
 | --- | --- | --- |
 | `upstream-adapter` | wraps an open-source upstream | NocoDB, Nextcloud, Stalwart, Lemmy |
-| `bespoke` | Plinth's own native implementation | `tables-native` (first) |
+| `bespoke` | Commons's own native implementation | `tables-native` (first) |
 | `hosted` | a third-party service; always declared, never the default | OpenRouter, MiniMax, Mailgun |
 
 Contract v2 (`contractVersion: 2`) adds three fields to the v1 plugin shape;
@@ -271,17 +271,17 @@ Mounting and authentication in `apps/api`:
 
 - `POST /node/<op>` (node agents): `Authorization: Bearer <per-node token>`. Each
   token belongs to one node id; a body naming another node is refused (403).
-  Tokens come from `PLINTH_COMPUTE_NODE_TOKENS[_FILE]` (JSON `{nodeId: token}`),
+  Tokens come from `COMMONS_COMPUTE_NODE_TOKENS[_FILE]` (JSON `{nodeId: token}`),
   never from the org config, and are compared in constant time. No tokens
   configured means no node can register.
 - `/api/compute/lookup|warm|report-stream|nodes|capacity` (pool callers):
-  `Authorization: Bearer <service token>` from `PLINTH_COMPUTE_SERVICE_TOKEN[_FILE]`.
+  `Authorization: Bearer <service token>` from `COMMONS_COMPUTE_SERVICE_TOKEN[_FILE]`.
   A bearer token was chosen over a loopback-only rule because the API normally sits
   behind a reverse proxy, which makes every request look like loopback. With no
   token set the routes answer 503.
 - AI grants are held by `createAiGovernance` (default off, owned-only) and changed
   through `GET|PUT /api/admin/ai-grants` and `GET /api/admin/ai-grants/audit`,
-  guarded by `PLINTH_ADMIN_TOKEN[_FILE]`. Grants and their audit log are in memory
+  guarded by `COMMONS_ADMIN_TOKEN[_FILE]`. Grants and their audit log are in memory
   and are lost on restart; persisting them is not done. Hosted fallback cannot be
   switched on through config yet, so `allow-hosted-fallback` has no effect.
 
@@ -328,9 +328,9 @@ Observability surface:
 - `GET /api/plugins/:id/status` — per-plugin health report.
 
 Canonical Prometheus series consumed by the bundled alert rules:
-`plinth_health_status{status="ok|degraded|down|unknown"}`,
-`plinth_jobs_dead_letters`, `plinth_plugin_drift_items{plugin}`,
-`plinth_job_worker_last_seen_timestamp_seconds{worker}` and `plinth_up`.
+`commons_health_status{status="ok|degraded|down|unknown"}`,
+`commons_jobs_dead_letters`, `commons_plugin_drift_items{plugin}`,
+`commons_job_worker_last_seen_timestamp_seconds{worker}` and `commons_up`.
 
 ## ProjectHub Nextcloud app
 
@@ -350,7 +350,7 @@ Nextcloud major range is pinned for the Nextcloud plugin's upgrade guard; see
 
 The installer (`installer/`) applies the same "enable only what you want"
 model to a host. [`installer/README.md`](../installer/README.md) and
-[`installer/plinth_setup/README.md`](../installer/plinth_setup/README.md) have
+[`installer/commons_setup/README.md`](../installer/commons_setup/README.md) have
 the detail.
 
 ```text
@@ -359,7 +359,7 @@ plugin manifests + installer/catalog-overrides.json
         v
 installer/catalog.json   (components: interfaces, kinds, packages, containers,
         |                 units, ports, secrets, sovereignty facts)
-        |  selection: checklist | --select | --gui | /etc/plinth/selection.json
+        |  selection: checklist | --select | --gui | /etc/commons/selection.json
         v
 resolve(catalog, selection) -> Plan   (pure: dependency closure, conflicts,
         |                              capability_providers, secrets to generate)
@@ -373,11 +373,11 @@ apply_plan(plan, executor)   (preflight, secrets, packages, postgres, containers
   an interface shows up as a choice, and the resolved plan writes
   `capabilityProviders` into the org config. Two components providing one
   interface, or claiming one port, are refused.
-- `plinth-setup` runs on an existing Arch host (terminal checklist, flags, or
-  `--gui` on 127.0.0.1). `plinth-install` partitions a blank disk with
-  archinstall 4.5, writes `/etc/plinth/selection.json` and installs a
-  `plinth-firstboot.service` oneshot that runs `plinth-setup --config
-  /etc/plinth/selection.json --yes` on first boot, retrying until it succeeds.
+- `commons-setup` runs on an existing Arch host (terminal checklist, flags, or
+  `--gui` on 127.0.0.1). `commons-install` partitions a blank disk with
+  archinstall 4.5, writes `/etc/commons/selection.json` and installs a
+  `commons-firstboot.service` oneshot that runs `commons-setup --config
+  /etc/commons/selection.json --yes` on first boot, retrying until it succeeds.
 - Status: the resolver and apply steps are tested with a fake executor. No real
   install has run, no ISO has been built, and the first-boot unit has not run
   on a real boot.
@@ -386,11 +386,11 @@ apply_plan(plan, executor)   (preflight, secrets, packages, postgres, containers
 
 ```text
 browser -> nginx (TLS, forward-auth to Authelia /api/authz/auth-request)
-             |-- verified identity headers --> Plinth API :5000 (trusted proxy only)
+             |-- verified identity headers --> Commons API :5000 (trusted proxy only)
              |-- plugin/SSO bridge vhosts ----> upstream apps
-Plinth API  -- creates jobs --> queue contract <-- leased by worker(s)
-Plinth ops  -- reconciles ---> plugins --> upstream apps
-Prometheus  -- scrapes ------> plinth-api:5000/api/metrics --> alerts
+Commons API  -- creates jobs --> queue contract <-- leased by worker(s)
+Commons ops  -- reconciles ---> plugins --> upstream apps
+Prometheus  -- scrapes ------> commons-api:5000/api/metrics --> alerts
 ```
 
 Bare-metal units and the nginx template live in `deploy/bare-metal`; monitoring

@@ -1,6 +1,6 @@
-# Contributing to Plinth
+# Contributing to Commons
 
-Thank you for helping build Plinth. This project is a self-hosted,
+Thank you for helping build Commons. This project is a self-hosted,
 open-source member-network platform licensed **AGPL-3.0-or-later**. We welcome
 code, tests, documentation, accessibility fixes, design feedback, and
 well-scoped bug reports.
@@ -22,7 +22,7 @@ using the comment syntax of the file type:
 
 ```text
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 SL Revoy and Plinth contributors
+// Copyright (C) 2026 SL Revoy and Commons contributors
 ```
 
 For scripts, styles, and markup, use `#`, `/* ... */`, or `<!-- ... -->` as
@@ -56,7 +56,7 @@ without a valid sign-off may be asked to amend before review.
 
 ## Scrub-gate requirements (mandatory)
 
-Plinth is developed in public, so repository contents must be safe to publish.
+Commons is developed in public, so repository contents must be safe to publish.
 The scrub-gate (`npm run scrub:check`) scans file names and contents and fails
 on private identifiers, secrets, personal data, internal infrastructure, and
 unprovenanced assets. It is required locally and in CI.
@@ -93,7 +93,7 @@ Rules for every contribution:
   documentation ranges or `*.example.org` hostnames for examples.
 - **No credentials or secrets.** Never commit passwords, API tokens, private
   keys, session cookies, `.env` files, backup dumps, or real logs. Use
-  environment variables with the `PLINTH_*` prefix and document placeholder
+  environment variables with the `COMMONS_*` prefix and document placeholder
   names instead.
 - **No generated or staging output.** Do not commit `node_modules/`, build
   chunks (such as `nextcloud/projecthub/js/chunks/` or `css/chunks/`), local
@@ -125,7 +125,7 @@ was ever committed, treat it as compromised and report it under
 5. Update documentation when behavior, configuration, assets, or public
    contracts change: [`README.md`](README.md), [`ASSETS.md`](ASSETS.md),
    [`NOTICE`](NOTICE), or the relevant package README. Configuration examples
-   use `PLINTH_*` placeholders and safe example domains.
+   use `COMMONS_*` placeholders and safe example domains.
 6. Open a pull request with a short summary, test evidence, and any
    security/licensing considerations. Link the issue it resolves.
 
@@ -142,7 +142,7 @@ The [roadmap](ROADMAP.md) lists the year's deliverables. Good places to start:
 - **Compute-pool nodes and models.** Hardware and model reports from real
   setups, including failures, are worth more than benchmarks.
 - **Languages.** Caption and translation quality reviews by native speakers.
-- **Outside deployments.** If your organisation runs Plinth, tell us what
+- **Outside deployments.** If your organisation runs Commons, tell us what
   broke. Those reports shape the roadmap more than feature requests.
 
 Two project rules affect design review. Hosted services are never a default,

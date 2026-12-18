@@ -29,16 +29,16 @@ Playwright's bundled one (`npx playwright-core install chromium`). Run it headle
 ## Test account
 
 Use the lldap test user `<test-user>`: a test member of the target collectives with the role and tier badges. Its
-password is in `~/.config/plinth/<test-user>-password`; pass the path, never the value, and do not print it.
+password is in `~/.config/commons/<test-user>-password`; pass the path, never the value, and do not print it.
 Use `PH_SMOKE_PROJECT_ID=<project-id>`.
 
 ## Run
 
 ```bash
-cd /path/to/plinth
+cd /path/to/commons
 PLAYWRIGHT_DIR=~/.cache/ph-smoke \
 PH_SMOKE_USER=<test-user> \
-PH_SMOKE_PASS_FILE=~/.config/plinth/<test-user>-password \
+PH_SMOKE_PASS_FILE=~/.config/commons/<test-user>-password \
 PH_SMOKE_PROJECT_ID=<project-id> \
 node scripts/projecthub/nc-selector-smoke.mjs --json /tmp/ph-smoke.json
 ```

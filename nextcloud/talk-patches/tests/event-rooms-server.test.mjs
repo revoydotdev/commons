@@ -1,6 +1,6 @@
 // 0021-event-rooms-server.patch: EventRooms parsing/decisions (real PHP via tests/php/event-rooms.php)
 // plus static assertions on the patch and the overlay class. Skips without php/docker unless CI or
-// PLINTH_REQUIRE_PHP is set, like project-tier-permissions.test.mjs.
+// COMMONS_REQUIRE_PHP is set, like project-tier-permissions.test.mjs.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
-const required = Boolean(process.env.CI || process.env.PLINTH_REQUIRE_PHP);
+const required = Boolean(process.env.CI || process.env.COMMONS_REQUIRE_PHP);
 
 function runHarness() {
   const args = ['tests/php/event-rooms.php'];
@@ -28,7 +28,7 @@ function runHarness() {
 
 const run = runHarness();
 if (run.missing && required) {
-  test('PHP is available (CI / PLINTH_REQUIRE_PHP set)', () => {
+  test('PHP is available (CI / COMMONS_REQUIRE_PHP set)', () => {
     assert.fail(`neither php nor docker could run the EventRooms harness: ${run.missing}`);
   });
 }
@@ -92,7 +92,7 @@ test('mayReenter is true only for a guest attendee whose id matches, in an event
 
 // ---- static assertions on the patch and overlay (no PHP needed)
 const patch = read('patches/0021-event-rooms-server.patch');
-const klass = read('overlay/lib/Plinth/EventRooms.php');
+const klass = read('overlay/lib/Commons/EventRooms.php');
 const added = (file) => {
   const start = patch.indexOf(`diff --git a/${file} `);
   assert.ok(start >= 0, `patch touches ${file}`);
@@ -118,9 +118,9 @@ test('joinRoom bypass: guests only, event-set rooms only, attendee must exist as
   assert.match(rc, /!\$result\['result'\]/, 'only reached when verifyPassword failed');
   // the ids come from this PHP session and are resolved by EventRooms::guestReentry
   assert.match(rc, /getGuestActorIdForRoom\(\$token\)/);
-  assert.match(rc, /EventRooms::guestReentry\(\$room, \$plinthActorIds, \$this->participantService\)/);
+  assert.match(rc, /EventRooms::guestReentry\(\$room, \$commonsActorIds, \$this->participantService\)/);
   // password is only marked verified when a participant came back
-  assert.match(rc, /if \(\$plinthReentry instanceof Participant\) \{[\s\S]*?\$result\['result'\] = true;/);
+  assert.match(rc, /if \(\$commonsReentry instanceof Participant\) \{[\s\S]*?\$result\['result'\] = true;/);
 
   // the class enforces event-set, public room, attendee exists, actorType guests, same actor id, same room
   assert.match(klass, /Room::TYPE_PUBLIC/);
@@ -135,7 +135,7 @@ test('joinRoom bypass: guests only, event-set rooms only, attendee must exist as
 test('the page gate uses the same helper and only inside guestEnterRoom', () => {
   const pc = added('lib/Controller/PageController.php');
   assert.match(pc, /EventRooms::guestReentry\(\$room, \$this->talkSession->getGuestActorIdsForRoomInAnyTab\(\$token\), \$this->participantService\)/);
-  assert.match(pc, /\$room->hasPassword\(\) && !\$plinthReentry/);
+  assert.match(pc, /\$room->hasPassword\(\) && !\$commonsReentry/);
   // the logged-in branch (pageHandler's USER_SELF_JOINED gate) is untouched
   assert.equal((pc.match(/^@@/gm) || []).length, 1, 'one hunk only');
   assert.doesNotMatch(pc, /requirePassword/);
@@ -146,15 +146,15 @@ test('no lobby or permission logic is touched by the patch', () => {
   assert.doesNotMatch(code, /lobby|Lobby|PERMISSIONS_LOBBY_IGNORE|getPermissions/);
 });
 
-test('plinthEventRooms: default [] on every path, filled only after the lobby return', () => {
+test('commonsEventRooms: default [] on every path, filled only after the lobby return', () => {
   const rf = added('lib/Service/RoomFormatter.php');
-  assert.match(rf, /\+\t\t\t'plinthEventRooms' => \[\],/);
-  const fill = rf.indexOf("$roomData['plinthEventRooms'] = EventRooms::payloadFor($room);");
-  const anchor = rf.indexOf("$roomData['plinthProjectRoom'] = ProjectTierResolver::isEnforcedProjectRoom($room);");
-  assert.ok(anchor > 0 && fill > anchor, 'filled right after plinthProjectRoom, i.e. after the lobby early return');
+  assert.match(rf, /\+\t\t\t'commonsEventRooms' => \[\],/);
+  const fill = rf.indexOf("$roomData['commonsEventRooms'] = EventRooms::payloadFor($room);");
+  const anchor = rf.indexOf("$roomData['commonsProjectRoom'] = ProjectTierResolver::isEnforcedProjectRoom($room);");
+  assert.ok(anchor > 0 && fill > anchor, 'filled right after commonsProjectRoom, i.e. after the lobby early return');
   assert.equal((rf.match(/payloadFor/g) || []).length, 1, 'exactly one place fills it');
 });
 
 test('the config key and the JSON-object contract are documented in the class', () => {
-  assert.match(klass, /CONFIG_KEY = 'plinth_event_rooms'/);
+  assert.match(klass, /CONFIG_KEY = 'commons_event_rooms'/);
 });

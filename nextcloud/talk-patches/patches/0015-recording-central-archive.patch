@@ -49,7 +49,7 @@ index 0000000..ed7d359
 +declare(strict_types=1);
 +
 +/**
-+ * SPDX-FileCopyrightText: 2026 Plinth Research Network
++ * SPDX-FileCopyrightText: 2026 Commons Research Network
 + * SPDX-License-Identifier: AGPL-3.0-or-later
 + */
 +

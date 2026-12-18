@@ -1,6 +1,6 @@
 // 0064-screening-backend.patch: the real overlay module (src/utils/screeningBackend.js), the real PHP
 // signing/permission code (tests/php/screening-backend.php; skips without php/docker unless CI or
-// PLINTH_REQUIRE_PHP is set), cross-checked against node:crypto so the Go service can match it, and
+// COMMONS_REQUIRE_PHP is set), cross-checked against node:crypto so the Go service can match it, and
 // static checks that the patch wires each piece where it has to act.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -21,12 +21,12 @@ const patch = readFileSync(join(root, 'patches/0064-screening-backend.patch'), '
 const hmac = (secret, data) => createHmac('sha256', secret).update(data).digest('hex')
 
 // --- who is the screening publisher ------------------------------------------------------------
-test('the service uid defaults to plinth-screening and follows the room payload', () => {
+test('the service uid defaults to commons-screening and follows the room payload', () => {
   setScreeningServiceUid(undefined)
   assert.equal(screeningServiceUid(), DEFAULT_SERVICE_UID)
-  assert.equal(isScreeningPublisherUid('plinth-screening'), true)
+  assert.equal(isScreeningPublisherUid('commons-screening'), true)
   setScreeningServiceUid('film-bot')
-  assert.equal(isScreeningPublisherUid('plinth-screening'), false)
+  assert.equal(isScreeningPublisherUid('commons-screening'), false)
   assert.equal(isScreeningPublisherUid('film-bot'), true)
   setScreeningServiceUid('')
   assert.equal(screeningServiceUid(), DEFAULT_SERVICE_UID)
@@ -36,8 +36,8 @@ test('the service uid defaults to plinth-screening and follows the room payload'
 })
 
 test('a screen peer is the publisher only if its session belongs to the service account', () => {
-  setScreeningServiceUid('plinth-screening')
-  noteSessionUser('s-film', 'plinth-screening')
+  setScreeningServiceUid('commons-screening')
+  noteSessionUser('s-film', 'commons-screening')
   noteSessionUser('s-human', 'slrevoy')
   assert.equal(isScreeningPublisherScreenPeer({ id: 's-film', type: 'screen' }), true)
   assert.equal(isScreeningPublisherScreenPeer({ id: 's-film', type: 'video' }), false, 'its camera peer is not the film')
@@ -47,15 +47,15 @@ test('a screen peer is the publisher only if its session belongs to the service 
   assert.equal(isScreeningPublisherScreenPeer(null), false)
   noteSessionUser('s-film', null)
   assert.equal(isScreeningPublisherScreenPeer({ id: 's-film', type: 'screen' }), false, 'guest/unknown clears')
-  noteSessionUser('s-film', 'plinth-screening')
+  noteSessionUser('s-film', 'commons-screening')
   forgetSession('s-film')
   assert.equal(isScreeningPublisherScreenPeer({ id: 's-film', type: 'screen' }), false)
 })
 
 test('hasScreeningPublisherScreen needs both the uid and a live screen', () => {
-  setScreeningServiceUid('plinth-screening')
-  assert.equal(hasScreeningPublisherScreen([{ attributes: { userId: 'plinth-screening', screen: {} } }]), true)
-  assert.equal(hasScreeningPublisherScreen([{ attributes: { userId: 'plinth-screening', screen: null } }]), false)
+  setScreeningServiceUid('commons-screening')
+  assert.equal(hasScreeningPublisherScreen([{ attributes: { userId: 'commons-screening', screen: {} } }]), true)
+  assert.equal(hasScreeningPublisherScreen([{ attributes: { userId: 'commons-screening', screen: null } }]), false)
   assert.equal(hasScreeningPublisherScreen([{ attributes: { userId: 'slrevoy', screen: {} } }]), false)
   assert.equal(hasScreeningPublisherScreen(undefined), false)
 })
@@ -232,17 +232,17 @@ test('the patch touches exactly the expected files, and no overlay file', () => 
     'src/utils/webrtc/simplewebrtc/peer.js',
     'src/utils/webrtc/webrtc.js',
   ])
-  for (const f of ['lib/Controller/PlinthScreeningController.php', 'lib/Plinth/ScreeningBackend.php',
-    'lib/Plinth/ScreeningStreamResponse.php', 'src/utils/screeningBackend.js', 'src/services/screeningBackendService.js',
-    'src/components/PlinthScreening/ScreeningDialog.vue', 'src/components/PlinthScreening/LevelMeter.vue']) {
+  for (const f of ['lib/Controller/CommonsScreeningController.php', 'lib/Commons/ScreeningBackend.php',
+    'lib/Commons/ScreeningStreamResponse.php', 'src/utils/screeningBackend.js', 'src/services/screeningBackendService.js',
+    'src/components/CommonsScreening/ScreeningDialog.vue', 'src/components/CommonsScreening/LevelMeter.vue']) {
     assert.ok(existsSync(join(root, 'overlay', f)), f)
   }
 })
 
-test('server: plinthScreeningBackend defaults off and is set right after plinthScreening', () => {
+test('server: commonsScreeningBackend defaults off and is set right after commonsScreening', () => {
   const h = hunk('lib/Service/RoomFormatter.php')
-  assert.match(h, /\+\t\t\t'plinthScreeningBackend' => \['enabled' => false, 'serviceUid' => ScreeningBackend::DEFAULT_UID, 'canStart' => false\],/)
-  assert.match(h, /\$roomData\['plinthScreening'\] = ScreeningRooms::isScreening\(\$room\);\n\+.*\n\+\t\t\$roomData\['plinthScreeningBackend'\] = ScreeningBackend::payloadFor\(\$room, \$currentParticipant\);/)
+  assert.match(h, /\+\t\t\t'commonsScreeningBackend' => \['enabled' => false, 'serviceUid' => ScreeningBackend::DEFAULT_UID, 'canStart' => false\],/)
+  assert.match(h, /\$roomData\['commonsScreening'\] = ScreeningRooms::isScreening\(\$room\);\n\+.*\n\+\t\t\$roomData\['commonsScreeningBackend'\] = ScreeningBackend::payloadFor\(\$room, \$currentParticipant\);/)
 })
 
 test('viewer wiring: session registry, stereo answer, screening flag, layer governor on the screen peer only', () => {
@@ -251,14 +251,14 @@ test('viewer wiring: session registry, stereo answer, screening flag, layer gove
   assert.match(rtc, /\+\t\tforgetSession\(sessionId\)/)
   assert.match(hunk('src/utils/webrtc/simplewebrtc/peer.js'), /\+.*opusMungeFor\(this, 'answer', isScreeningRoom\(\) \|\| isScreeningPublisherScreenPeer\(this\)\)/)
   const view = hunk('src/components/CallView/CallView.vue')
-  assert.match(view, /isScreeningConversation\(this\.\$store\.getters\.conversation\(this\.token\)\) \|\| this\.plinthBackendScreenActive/)
+  assert.match(view, /isScreeningConversation\(this\.\$store\.getters\.conversation\(this\.token\)\) \|\| this\.commonsBackendScreenActive/)
   assert.match(view, /setScreeningServiceUid\(value\)/)
   assert.match(view, /model\.get\('screenPeer'\)/)
   assert.match(view, /peer\?\.selectSimulcastStream\?\.\(layer, SIMULCAST\.HIGH\)/)
-  assert.match(view, /this\._plinthSyncScreenGovernors\(\[\]\)/, 'stopped on unmount')
+  assert.match(view, /this\._commonsSyncScreenGovernors\(\[\]\)/, 'stopped on unmount')
   // 0031/0045 still sample only camera peers.
   assert.doesNotMatch(view, /^[-+].*getPeerConnections/m)
-  assert.doesNotMatch(view, /^-.*plinthStartReceiveGovernor|^-.*adjustSimulcastQuality\(\) \{/m)
+  assert.doesNotMatch(view, /^-.*commonsStartReceiveGovernor|^-.*adjustSimulcastQuality\(\) \{/m)
   const share = hunk('src/components/CallView/shared/ScreenShare.vue')
   assert.match(share, /return t\('spreed', 'Screening'\)/)
   assert.match(share, /webkitEnterFullscreen/)
@@ -267,31 +267,31 @@ test('viewer wiring: session registry, stereo answer, screening flag, layer gove
 
 test('no screen subscription for captions, and the mic warning stays local-only', () => {
   assert.doesNotMatch(patch, /requestOffer\([^)]*'screen'/)
-  assert.doesNotMatch(patch, /^[-+].*(micDuplicationRisk|_plinthWarnScreeningShare)/m, '0046 sharer warnings untouched')
+  assert.doesNotMatch(patch, /^[-+].*(micDuplicationRisk|_commonsWarnScreeningShare)/m, '0046 sharer warnings untouched')
 })
 
 test('admin entry point: menu action gated on canStart, dialog mounted from both menus', () => {
   const menu = hunk('src/components/TopBar/TopBarMenu.vue')
-  assert.match(menu, /this\.isInCall && this\.conversation\.plinthScreeningBackend\?\.canStart === true/)
-  assert.match(menu, /\$emit\('openPlinthScreening'\)/)
+  assert.match(menu, /this\.isInCall && this\.conversation\.commonsScreeningBackend\?\.canStart === true/)
+  assert.match(menu, /\$emit\('openCommonsScreening'\)/)
   assert.match(menu, /t\('spreed', 'Screen a film'\)/)
   const bar = hunk('src/components/TopBar/TopBar.vue')
-  assert.equal((bar.match(/^\+\t+@openPlinthScreening="showPlinthScreening = true"/gm) || []).length, 2)
-  assert.match(bar, /<PlinthScreeningDialog/)
+  assert.equal((bar.match(/^\+\t+@openCommonsScreening="showCommonsScreening = true"/gm) || []).length, 2)
+  assert.match(bar, /<CommonsScreeningDialog/)
 })
 
 test('screen-share button: in screening rooms admins choose their screen or a film', () => {
   const mc = hunk('src/components/TopBar/TopBarMediaControls.vue')
   assert.match(mc, /v-else-if="canScreenFilm"/)
-  assert.match(mc, /this\.isInCall && this\.conversation\.plinthScreeningBackend\?\.canStart === true/)
+  assert.match(mc, /this\.isInCall && this\.conversation\.commonsScreeningBackend\?\.canStart === true/)
   assert.match(mc, /@click="toggleScreenSharingMenu">[\s\S]*t\('spreed', 'Share your screen'\)/)
-  assert.match(mc, /@click="showPlinthScreening = true">[\s\S]*t\('spreed', 'Screen a film'\)/)
-  assert.match(mc, /<PlinthScreeningDialog\n\+\t+v-if="showPlinthScreening"/)
+  assert.match(mc, /@click="showCommonsScreening = true">[\s\S]*t\('spreed', 'Screen a film'\)/)
+  assert.match(mc, /<CommonsScreeningDialog\n\+\t+v-if="showCommonsScreening"/)
   assert.match(mc, /^\+\t\t<NcButton$|^ \t\t<NcButton$/m, 'the plain button stays for everyone else')
 })
 
 test('the dialog uses the file picker with video mimetypes and the polling cadence', () => {
-  const dialog = readFileSync(join(root, 'overlay/src/components/PlinthScreening/ScreeningDialog.vue'), 'utf8')
+  const dialog = readFileSync(join(root, 'overlay/src/components/CommonsScreening/ScreeningDialog.vue'), 'utf8')
   assert.match(dialog, /getFilePickerBuilder\(/)
   assert.match(dialog, /setMimeTypeFilter\(VIDEO_MIMES\)/)
   assert.match(dialog, /setInterval\(this\.pollMedia, 2000\)/)
@@ -300,7 +300,7 @@ test('the dialog uses the file picker with video mimetypes and the polling caden
 })
 
 // --- PHP: signing, HMAC headers, permissions ---------------------------------------------------
-const required = Boolean(process.env.CI || process.env.PLINTH_REQUIRE_PHP)
+const required = Boolean(process.env.CI || process.env.COMMONS_REQUIRE_PHP)
 function runHarness() {
   const args = ['tests/php/screening-backend.php']
   let result = spawnSync('php', args, { cwd: root, encoding: 'utf8' })
@@ -331,7 +331,7 @@ test('PHP: verify accepts only the exact, unexpired triple', phpOptions, () => {
 })
 
 test('PHP: request headers are random (64 hex) + HMAC-SHA256(secret, random + body)', phpOptions, () => {
-  assert.deepEqual(d.headers.names, ['X-Plinth-Screening-Random', 'X-Plinth-Screening-Checksum'])
+  assert.deepEqual(d.headers.names, ['X-Commons-Screening-Random', 'X-Commons-Screening-Checksum'])
   const r = 'ab'.repeat(32)
   assert.equal(d.headers.fixed.checksum, hmac(d.secret, r + '{"mediaId":"m1"}'))
   assert.equal(d.headers.emptyBody.checksum, hmac(d.secret, r))

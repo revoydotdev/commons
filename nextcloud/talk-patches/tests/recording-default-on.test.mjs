@@ -7,19 +7,19 @@ const added = patch.split('\n').filter((l) => l.startsWith('+') && !l.startsWith
 const removed = patch.split('\n').filter((l) => l.startsWith('-') && !l.startsWith('---')).join('\n')
 
 test('recording is on unless a room explicitly says record:false, and only in group/public rooms', () => {
-  assert.match(added, /public static function plinthRecordingOn\(/)
+  assert.match(added, /public static function commonsRecordingOn\(/)
   assert.match(added, /\[Room::TYPE_GROUP, Room::TYPE_PUBLIC\]/)
   assert.match(added, /!is_array\(\$settings\) \|\| \(\$settings\['record'\] \?\? true\) !== false/)
 })
 
 test('auto-start and manual start both use the default-on rule', () => {
   assert.match(removed, /\(\$settings\['record'\] \?\? false\) !== true\) \{/)
-  assert.match(added, /if \(!\\OCA\\Talk\\Service\\RecordingService::plinthRecordingOn\(\$this->config, \$room\)\) \{/)
-  assert.match(added, /\|\| !RecordingService::plinthRecordingOn\(/)
+  assert.match(added, /if \(!\\OCA\\Talk\\Service\\RecordingService::commonsRecordingOn\(\$this->config, \$room\)\) \{/)
+  assert.match(added, /\|\| !RecordingService::commonsRecordingOn\(/)
 })
 
 test('only proj-superadmin members can stop a recording', () => {
-  const stop = added.slice(added.indexOf('Plinth 0026: recording is on by default and only global admins'))
+  const stop = added.slice(added.indexOf('Commons 0026: recording is on by default and only global admins'))
   assert.match(stop, /isInGroup\(\$this->userId, 'proj-superadmin'\)/)
   assert.match(stop, /'admin_only'/)
 })

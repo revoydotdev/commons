@@ -6,11 +6,11 @@ index f878d1f..5e2d5e3 100644
  const scheduled = ref<CalendarEvent | null>(null)
  const isScheduledOpen = ref(false)
  
-+// Plinth: there is no Calendar dropdown. A meeting goes to the room's own group calendar
++// Commons: there is no Calendar dropdown. A meeting goes to the room's own group calendar
 +// (ProjectHub `talk-calendars` -> `project`); without one, or if the lookup fails, to upstream's
 +// default (the user's default calendar, else the first writable one). See pickMeetingCalendar.
 +const projectCalendarUri = ref<string | null>(null)
-+// Plinth 0077: the group's Calendar page in ProjectHub; null outside a project room.
++// Commons 0077: the group's Calendar page in ProjectHub; null outside a project room.
 +const projectPageUrl = ref<string | null>(null)
 +
  const calendars = computed(() => groupwareStore.calendars)
@@ -21,7 +21,7 @@ index f878d1f..5e2d5e3 100644
  				: ''
  			const color = calendars.value[event.calendarUri]?.color ?? usernameToColor(event.calendarUri).color
 -			const href = isCalendarEnabled ? (event.calendarAppUrl ?? undefined) : undefined
-+			// Plinth 0077: a meeting in the group calendar opens the group's Calendar page (where it can be
++			// Commons 0077: a meeting in the group calendar opens the group's Calendar page (where it can be
 +			// edited, invitees included) rather than the stock Calendar app, so both ways in lead to one place.
 +			const href = (projectPageUrl.value && event.calendarUri === projectCalendarUri.value)
 +				? projectPageUrl.value
@@ -33,11 +33,11 @@ index f878d1f..5e2d5e3 100644
  	return formatDateTime(eventStart, isSameYear ? 'shortDateSameYear' : 'shortDate')
  })
  
--// Plinth: there is no Calendar dropdown. A meeting goes to the room's own group calendar
+-// Commons: there is no Calendar dropdown. A meeting goes to the room's own group calendar
 -// (ProjectHub `talk-calendars` -> `project`); without one, or if the lookup fails, to upstream's
 -// default (the user's default calendar, else the first writable one). See pickMeetingCalendar.
 -const projectCalendarUri = ref<string | null>(null)
- // Plinth 0057: the group's chairs and active members (uids) from the same lookup; null outside a project room.
+ // Commons 0057: the group's chairs and active members (uids) from the same lookup; null outside a project room.
  const activeUids = ref<string[] | null>(null)
  const selectedCalendar = computed(() => pickMeetingCalendar(groupwareStore.writeableCalendars, projectCalendarUri.value, groupwareStore.defaultCalendarUri))
 @@ -126,10 +133,14 @@ const selectedCalendar = computed(() => pickMeetingCalendar(groupwareStore.write
@@ -59,14 +59,14 @@ index f878d1f..5e2d5e3 100644
  		?? own[0]
  		?? null
  })
-+// Plinth 0077: in a group room the meeting goes to the group calendar, which the organiser already sees, so a
++// Commons 0077: in a group room the meeting goes to the group calendar, which the organiser already sees, so a
 +// personal copy only shows the meeting twice. The option exists only where the meeting lands in no group calendar.
 +const offerMyCalendarCopy = computed(() => personalCalendar.value !== null && projectCalendarUri.value === null)
  
- // Plinth 0058: "People Receiving Notifications: X, Y, Z", every name, centred under the invitees.
+ // Commons 0058: "People Receiving Notifications: X, Y, Z", every name, centred under the invitees.
  const attendeeHint = computed(() => {
 @@ -533,7 +547,7 @@ async function submitNewMeeting() {
- 		// Plinth 0057: "Add to my Calendar" saves a copy in my own calendar with no attendees,
+ 		// Commons 0057: "Add to my Calendar" saves a copy in my own calendar with no attendees,
  		// so nobody is invited twice. Skipped when the meeting already went to that calendar.
  		const mine = personalCalendar.value
 -		if (addToMyCalendar.value && mine && mine.uri !== selectedCalendar.value.uri) {
@@ -76,8 +76,8 @@ index f878d1f..5e2d5e3 100644
  					calendarUri: mine.uri,
 @@ -822,7 +836,7 @@ async function submitNewMeeting() {
  				</template>
- 				<!-- Plinth 0057/0058: a copy in my own calendar, saved with the meeting; a section of its own. -->
- 				<!-- Plinth 0060: a bold section title; the checkbox sits on the helper line under it. -->
+ 				<!-- Commons 0057/0058: a copy in my own calendar, saved with the meeting; a section of its own. -->
+ 				<!-- Commons 0060: a bold section title; the checkbox sits on the helper line under it. -->
 -				<template v-if="personalCalendar">
 +				<template v-if="offerMyCalendarCopy">
  					<h5 class="calendar-meeting__label calendar-meeting__section">

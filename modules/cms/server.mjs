@@ -1,5 +1,5 @@
 /**
- * Plinth CMS Module — in-place EditableRegion draft -> publish workflow with revision history.
+ * Commons CMS Module — in-place EditableRegion draft -> publish workflow with revision history.
  * @license AGPL-3.0-or-later
  */
 
@@ -7,8 +7,8 @@ const DEFAULT_DEMO_BLOCKS = [
   {
     key: 'home.hero',
     page: 'home',
-    liveHtml: '<h1>Open Civic Research Network</h1><p>Self-hosted member portal and collaboration workspace powered by Plinth.</p>',
-    draftHtml: '<h1>Open Civic Research Network</h1><p>Self-hosted member portal and collaboration workspace powered by Plinth.</p>',
+    liveHtml: '<h1>Open Civic Research Network</h1><p>Self-hosted member portal and collaboration workspace powered by Commons.</p>',
+    draftHtml: '<h1>Open Civic Research Network</h1><p>Self-hosted member portal and collaboration workspace powered by Commons.</p>',
     updatedAt: '2026-12-14T00:00:00.000Z',
     updatedBy: 'system',
   },

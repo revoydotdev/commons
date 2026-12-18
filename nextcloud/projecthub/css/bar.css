@@ -170,7 +170,7 @@ body.ph-in-project .ph-hidden-page {
 }
 
 /* Header chrome in project context (bar pages and the hub's own pages): the app launcher
-   leads out of the project, so it goes. The Plinth logo stays on every project page,
+   leads out of the project, so it goes. The Commons logo stays on every project page,
    Talk rooms included, and links to the public website (system config `logo_url`).
    Search, notifications and the user menu stay. */
 body.ph-in-project #header .app-menu,

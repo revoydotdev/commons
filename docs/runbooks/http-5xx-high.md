@@ -5,9 +5,9 @@ Portal 5xx responses > 1% of requests for ≥ 10m (`http_request_duration_second
 
 ## First look
 ```
-${PLINTH_HOST} "curl -s http://127.0.0.1:5000/metrics | grep 'http_errors_total'"
-${PLINTH_HOST} "sudo tail -n 150 /var/www/${ORG_DOMAIN}/server/logs/error.log"
-${PLINTH_HOST} "curl -s http://127.0.0.1:5000/api/healthz | python3 -m json.tool"
+${COMMONS_HOST} "curl -s http://127.0.0.1:5000/metrics | grep 'http_errors_total'"
+${COMMONS_HOST} "sudo tail -n 150 /var/www/${ORG_DOMAIN}/server/logs/error.log"
+${COMMONS_HOST} "curl -s http://127.0.0.1:5000/api/healthz | python3 -m json.tool"
 ```
 `http_errors_total{route,status}` pinpoints which route/status is spiking.
 

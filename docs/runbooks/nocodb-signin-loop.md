@@ -38,7 +38,7 @@ The portal embeds the browser's own clock in every SSO handoff
 logs the measured difference:
 
 ```bash
-${PLINTH_HOST} "sudo journalctl -u plinth-nocodb-sso --since '7 days ago' --no-pager | grep clockSkewMs"
+${COMMONS_HOST} "sudo journalctl -u commons-nocodb-sso --since '7 days ago' --no-pager | grep clockSkewMs"
 ```
 
 `clockSkewMs` is `client - server` in milliseconds. Sustained **positive** values
@@ -49,7 +49,7 @@ To attribute a value to a person, match `subject` (an HMAC, not an email) across
 their other bridge log lines, or read the raw IP from the nginx access log:
 
 ```bash
-${PLINTH_HOST} "sudo zgrep -h '<their-ip>' /var/log/nginx/access.log* | grep nocodb-sso"
+${COMMONS_HOST} "sudo zgrep -h '<their-ip>' /var/log/nginx/access.log* | grep nocodb-sso"
 ```
 
 Ask them to open <https://time.is>, which names the offset directly.

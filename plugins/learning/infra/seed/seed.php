@@ -1,6 +1,6 @@
 <?php
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 //
 // Seeds one synthetic demo course (invented content, no media) that exercises:
 //   - public guest preview (guest enrolment on, so a visitor can read the page);
@@ -8,7 +8,7 @@
 //   - activity completion (viewing the page, and a graded assignment, complete it).
 // Idempotent: reruns refresh course settings and reuse existing modules.
 //
-//   docker compose exec -T -u www-data web php /var/www/html/plinth-seed/seed.php
+//   docker compose exec -T -u www-data web php /var/www/html/commons-seed/seed.php
 define('CLI_SCRIPT', true);
 require('/var/www/html/config.php');
 require_once($CFG->libdir . '/clilib.php');
@@ -22,15 +22,15 @@ if ($options['help']) {
     exit(0);
 }
 
-$category = $DB->get_record('course_categories', ['idnumber' => 'plinth-demo']);
+$category = $DB->get_record('course_categories', ['idnumber' => 'commons-demo']);
 if (!$category) {
-    $category = core_course_category::create(['name' => 'Demo courses', 'idnumber' => 'plinth-demo', 'parent' => 0,
+    $category = core_course_category::create(['name' => 'Demo courses', 'idnumber' => 'commons-demo', 'parent' => 0,
         'description' => '<p>Synthetic content for trying the platform. Delete this category when you have your own courses.</p>',
         'descriptionformat' => FORMAT_HTML]);
-    $category = $DB->get_record('course_categories', ['idnumber' => 'plinth-demo'], '*', MUST_EXIST);
+    $category = $DB->get_record('course_categories', ['idnumber' => 'commons-demo'], '*', MUST_EXIST);
 }
 
-function plinth_module(stdClass $course, string $module, string $key, string $name, string $intro, array $extra = []): void {
+function commons_module(stdClass $course, string $module, string $key, string $name, string $intro, array $extra = []): void {
     global $DB;
     $moduleid = $DB->get_field('modules', 'id', ['name' => $module], MUST_EXIST);
     $exists = $DB->get_record_sql("SELECT cm.id FROM {course_modules} cm JOIN {modules} m ON m.id=cm.module
@@ -91,16 +91,16 @@ $lesson = '<h3>What a primary source is</h3><p>A primary source is a record made
     '<li>What would you need to check it against?</li></ol>' .
     '<details><summary>A worked example</summary><p>A shift roster lists names and hours. It shows who was scheduled. ' .
     'It does not show who actually worked, or why a name is missing.</p></details>';
-plinth_module($course, 'page', 'demo-lesson', 'Lesson: three questions', $lesson, [
+commons_module($course, 'page', 'demo-lesson', 'Lesson: three questions', $lesson, [
     'content' => $lesson, 'contentformat' => FORMAT_HTML, 'display' => 5, 'printheading' => 1, 'printintro' => 0,
     'completion' => COMPLETION_TRACKING_AUTOMATIC, 'completionview' => 1,
 ]);
-plinth_module($course, 'forum', 'demo-discussion', 'Discussion: pick a source',
+commons_module($course, 'forum', 'demo-discussion', 'Discussion: pick a source',
     '<p>Choose a document from your own work and say, in two sentences, what it shows and what it does not.</p>', [
     'type' => 'general', 'assessed' => 0, 'forcesubscribe' => 0, 'trackingtype' => FORUM_TRACKING_OPTIONAL,
     'maxattachments' => 0, 'maxbytes' => 0, 'lockdiscussionafter' => 0,
 ]);
-plinth_module($course, 'assign', 'demo-exercise', 'Exercise: answer the three questions',
+commons_module($course, 'assign', 'demo-exercise', 'Exercise: answer the three questions',
     '<p>Pick one source and answer the three questions in 100 to 200 words.</p>', [
     'submissiondrafts' => 0, 'requiresubmissionstatement' => 0, 'sendnotifications' => 0,
     'sendlatenotifications' => 0, 'duedate' => 0, 'cutoffdate' => 0, 'gradingduedate' => 0,

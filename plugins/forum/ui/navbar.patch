@@ -13,7 +13,7 @@ index e4ed13d..48c1565 100644
  import { GetSiteResponse } from "lemmy-js-client";
  import { donateLemmyUrl } from "../../config";
 +
-+// Plinth: forum proposals can be handled outside Lemmy (for example by a member portal) rather than by its own
++// Commons: forum proposals can be handled outside Lemmy (for example by a member portal) rather than by its own
 +// create-community form, so these point at the portal (a different host).
 +const proposeForumUrl =
 +  "__FORUM_PROPOSE_URL__";
@@ -25,7 +25,7 @@ index e4ed13d..48c1565 100644
            id="navbar"
          >
 -          <NavLink
-+          {/* Plinth: the forum title is a plain heading, not a link. The home
++          {/* Commons: the forum title is a plain heading, not a link. The home
 +              link is "View All Posts in Subscribed Forums", first in the list. */}
 +          <span
              id="navTitle"
@@ -42,7 +42,7 @@ index e4ed13d..48c1565 100644
 -          </NavLink>
 +            {I18NextService.i18n.t("forum_site_title")}
 +          </span>
-+          {/* Plinth: intro under the title, then the construction notice. */}
++          {/* Commons: intro under the title, then the construction notice. */}
 +          <div className="pf-intro">
 +            <div className="pf-intro-question">
 +              {I18NextService.i18n.t("forum_intro_question")}
@@ -146,7 +146,7 @@ index e4ed13d..48c1565 100644
 -                </a>
 -              </li>
 -            </ul>
-+            {/* Plinth: the page links are a joined button group, like the home
++            {/* Commons: the page links are a joined button group, like the home
 +                filter row below. */}
 +            <div id="navbarLinks" className="me-auto btn-group" role="group">
 +              <NavLink

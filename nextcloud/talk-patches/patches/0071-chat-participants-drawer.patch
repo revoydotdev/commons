@@ -6,7 +6,7 @@ index 8e16dc1..3f24cd9 100644
  			</TransitionWrapper>
  
  			<ThreadHeader v-if="isSidebar && threadId" standalone />
-+			<!-- Plinth 0071: people toggle with count; the drawer holds chat search and the participants list -->
++			<!-- Commons 0071: people toggle with count; the drawer holds chat search and the participants list -->
 +			<ChatParticipantsDrawer
 +				v-if="isSidebar && !threadId"
 +				:token="token"
@@ -19,7 +19,7 @@ index 8e16dc1..3f24cd9 100644
  import IconAccountOutline from 'vue-material-design-icons/AccountOutline.vue'
  import IconAlertOctagonOutline from 'vue-material-design-icons/AlertOctagonOutline.vue'
  import IconChevronDoubleDown from 'vue-material-design-icons/ChevronDoubleDown.vue'
-+// Plinth 0071: participants drawer inside the Chat tab
++// Commons 0071: participants drawer inside the Chat tab
 +import ChatParticipantsDrawer from './ChatParticipantsDrawer.vue'
  import GuestWelcomeWindow from './GuestWelcomeWindow.vue'
  import MessagesList from './MessagesList/MessagesList.vue'
@@ -37,7 +37,7 @@ index 8e16dc1..3f24cd9 100644
  			default: false,
  		},
 +
-+		// Plinth 0071: the same flags the sidebar uses for its participants list
++		// Commons 0071: the same flags the sidebar uses for its participants list
 +		participantsCanSearch: {
 +			type: Boolean,
 +			default: false,
@@ -53,7 +53,7 @@ index 8e16dc1..3f24cd9 100644
 @@ -188,6 +208,7 @@
  
  		showGuestWelcomeWindow() {
- 			// Plinth 0037: MainView asks for the name first, before the Waiting Room or a call
+ 			// Commons 0037: MainView asks for the name first, before the Waiting Room or a call
 +			// eslint-disable-next-line no-constant-binary-expression
  			return false
  				&& this.isGuestWithoutDisplayName
@@ -83,7 +83,7 @@ index 11b00c0..651916d 100644
  					:active="activeTab === 'shared-items'"
  					@showThreadsTab="handleUpdateState('threads')" />
  			</NcAppSidebarTab>
--			<!-- Plinth 0053: message search as a tab beside Shared items (was the magnifier in the header). -->
+-			<!-- Commons 0053: message search as a tab beside Shared items (was the magnifier in the header). -->
 -			<NcAppSidebarTab
 -				id="search-chat"
 -				key="search-chat"
@@ -103,7 +103,7 @@ index 11b00c0..651916d 100644
  			return this.actorStore.userId
  		},
  
-+		// Plinth 0071: with a Chat tab, participants and chat search live in its drawer
++		// Commons 0071: with a Chat tab, participants and chat search live in its drawer
 +		chatTabShown() {
 +			return this.isInCall || this.chatInSidebar
 +		},
@@ -115,7 +115,7 @@ index 11b00c0..651916d 100644
  	},
  
  	watch: {
-+		// Plinth 0071: the Participants tab is gone wherever Chat is, so fall back to Chat
++		// Commons 0071: the Participants tab is gone wherever Chat is, so fall back to Chat
 +		activeTab: {
 +			immediate: true,
 +			handler(tab) {

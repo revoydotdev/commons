@@ -1,5 +1,5 @@
 /**
- * Plinth 0048: in a public (link) room the Participants list shows a logged-in member only while that
+ * Commons 0048: in a public (link) room the Participants list shows a logged-in member only while that
  * member is connected or in the call. Group, private and one-to-one rooms keep the full member list.
  * Pure ESM, no imports.
  */

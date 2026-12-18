@@ -3,17 +3,17 @@
 Neutral configuration guidance for the Prometheus exporters that complement
 `deploy/monitoring/alerts.yml`: node, nginx, postgres, and blackbox. Bind every
 exporter to loopback or a private management interface; never expose exporter
-endpoints through the public Plinth vhost.
+endpoints through the public Commons vhost.
 
 The scrape snippets below are additions to merge into your deployed
 `prometheus.yml` (the bundled `deploy/monitoring/prometheus.yml` scrapes the
-Plinth API directly). Replace `example.org` and `198.51.100.1` with your own
+Commons API directly). Replace `example.org` and `198.51.100.1` with your own
 monitoring targets before use.
 
 ## Node exporter
 
 Install `node_exporter` and expose it on `127.0.0.1:9100` (or the private
-management address). The `plinth-host` dashboard uses `node_cpu_seconds_total`,
+management address). The `commons-host` dashboard uses `node_cpu_seconds_total`,
 `node_memory_MemAvailable_bytes`, `node_memory_MemTotal_bytes`,
 `node_filesystem_avail_bytes`, `node_load1/5/15`, and
 `node_network_{receive,transmit}_bytes_total`.
@@ -83,14 +83,14 @@ role. Supply the DSN from a root-owned `0600` environment file rather than the
 unit file or Prometheus config:
 
 ```dotenv
-# /etc/plinth/postgres-exporter.env (root:root, mode 0600)
-DATA_SOURCE_NAME=postgresql://monitor:CHANGE_ME@127.0.0.1:5432/plinth?sslmode=disable
+# /etc/commons/postgres-exporter.env (root:root, mode 0600)
+DATA_SOURCE_NAME=postgresql://monitor:CHANGE_ME@127.0.0.1:5432/commons?sslmode=disable
 ```
 
 ```ini
 [Service]
 User=postgres_exporter
-EnvironmentFile=/etc/plinth/postgres-exporter.env
+EnvironmentFile=/etc/commons/postgres-exporter.env
 ExecStart=/usr/local/bin/postgres_exporter --web.listen-address=127.0.0.1:9187
 NoNewPrivileges=yes
 ProtectSystem=strict
@@ -189,4 +189,4 @@ curl -fsS http://127.0.0.1:9115/-/healthy
 curl -fsS http://127.0.0.1:9100/metrics >/dev/null
 ```
 
-License: AGPL-3.0-or-later, copyright SL Revoy / Plinth contributors.
+License: AGPL-3.0-or-later, copyright SL Revoy / Commons contributors.

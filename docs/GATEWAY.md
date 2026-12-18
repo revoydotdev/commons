@@ -32,24 +32,24 @@ The viewer (id, display name, groups) comes from the first valid credential, in 
    `X-CSRF-Token` equal to the `<slug>.csrf` cookie (double submit), or the answer is 403 `CSRF`.
    Queries do not need it. Requests marked `Sec-Fetch-Site: cross-site` are refused.
 2. **Forward-auth headers.** `Remote-User`, `Remote-Email`, `Remote-Groups` (and `Remote-Name`)
-   as set by nginx after Authelia approves. Used only when `PLINTH_TRUST_FORWARD_AUTH=true` and
-   the TCP peer is listed in `PLINTH_TRUSTED_PROXIES` (IPs or IPv4 CIDRs). Off by default. From
+   as set by nginx after Authelia approves. Used only when `COMMONS_TRUST_FORWARD_AUTH=true` and
+   the TCP peer is listed in `COMMONS_TRUSTED_PROXIES` (IPs or IPv4 CIDRs). Off by default. From
    any other peer the headers are plain client input and are ignored. Your nginx must overwrite
    them on every proxied request, as `deploy/bare-metal/nginx` does.
 3. **`Authorization: Bearer <access JWT>`**, the same token the cookie holds, for scripts.
-4. **`Authorization: Bearer <static token>`** from `PLINTH_VIEWER_TOKENS[_FILE]`, a JSON object
+4. **`Authorization: Bearer <static token>`** from `COMMONS_VIEWER_TOKENS[_FILE]`, a JSON object
    `{ "<username>": "<token>" }` (16+ characters each). The username must exist in the identity
    adapter; its groups are used.
 
-Sign-in needs `PLINTH_SESSION_SECRET[_FILE]` (32+ characters, signs the JWTs). Without it the
+Sign-in needs `COMMONS_SESSION_SECRET[_FILE]` (32+ characters, signs the JWTs). Without it the
 `/api/auth/*` routes answer 404 and only static bearer tokens work. Cookie settings:
-`PLINTH_COOKIE_SLUG` (default the org slug), `PLINTH_COOKIE_DOMAIN` (default the org domain),
-`PLINTH_COOKIE_SECURE=false` only for plain-http development.
+`COMMONS_COOKIE_SLUG` (default the org slug), `COMMONS_COOKIE_DOMAIN` (default the org domain),
+`COMMONS_COOKIE_SECURE=false` only for plain-http development.
 
 The API sends no CORS headers, so a browser on another origin cannot make credentialed calls to
 `/graphql`. Serve the web app from the same origin as the API.
 
-`options.resolveViewer(req)` (passed to `createPlinthApp` as `gateway.resolveViewer`) replaces
+`options.resolveViewer(req)` (passed to `createCommonsApp` as `gateway.resolveViewer`) replaces
 all of the above for deployments that bring their own sessions.
 
 ### Configuration
@@ -66,7 +66,7 @@ Under `gateway` in the API config:
 | `publicFields` | `Query.capabilities`, `Query.sovereignty` | root fields callable without a viewer |
 
 Tokens: `secrets.viewerTokens` is `{ "<username>": "<token>" }`; the username is looked up in the
-identity adapter for its groups. Pass `gateway.resolveViewer(req)` to `createPlinthApp` to use
+identity adapter for its groups. Pass `gateway.resolveViewer(req)` to `createCommonsApp` to use
 real sessions instead; it returns `{ id, displayName, groups }`, `null` for anonymous, or
 `undefined` for "credentials presented but invalid".
 

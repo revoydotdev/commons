@@ -1,4 +1,4 @@
--- Plinth squashed baseline schema (PostgreSQL 15+)
+-- Commons squashed baseline schema (PostgreSQL 15+)
 -- License: AGPL-3.0-or-later
 -- Clean baseline: zero personal data, zero org-specific content seeds.
 

@@ -1,0 +1,39 @@
+// Commons brand layer. $pl-brand comes from the brandcolor setting (see lib.php); everything
+// else is neutral. Keep this file free of navbar/chrome rules: theme_commons renders its own
+// navbar and footer from forked templates.
+//
+// Nunito is bundled (fonts/Nunito.woff2, SIL OFL 1.1; see fonts/OFL.txt).
+@font-face { font-family: 'Nunito'; font-style: normal; font-weight: 200 900; font-display: swap; src: url([[font:theme|Nunito.woff2]]) format('woff2'); }
+$pl-brand-hover: darken($pl-brand, 6%);
+$pl-brand-soft: rgba($pl-brand, .08);
+$pl-brand-ring: rgba($pl-brand, .45);
+$pl-bg: #F8F9FA;
+$pl-surface: #FFFFFF;
+$pl-text: #000000;
+$pl-muted: #5E5E5E;
+$pl-line: #E0E0E0;
+$pl-font: 'Nunito', system-ui, sans-serif;
+:root { --bs-primary: #{$pl-brand}; --bs-link-color: #{$pl-brand}; --bs-link-hover-color: #{$pl-brand-hover}; }
+body { background: $pl-bg; color: $pl-text; font-family: $pl-font; }
+button, input, select, textarea { font-family: $pl-font; }
+a { color: $pl-brand; text-underline-offset: .18em; }
+a:hover, a:focus { color: $pl-brand-hover; }
+:focus-visible { outline: 3px solid $pl-brand-ring; outline-offset: 2px; }
+.card, .block, .activity-item, .course-section { background-color: $pl-surface; border-color: $pl-line; }
+.card, .block, .activity-item { border-radius: .75rem; }
+.activityiconcontainer img.activityicon { filter: brightness(0) !important; }
+.activityname a { color: $pl-brand !important; }
+.activityname a:hover, .activityname a:focus { color: $pl-brand-hover !important; }
+.btn-primary { background-color: $pl-brand; border-color: $pl-brand; color: #fff; }
+.btn-primary:hover, .btn-primary:focus { background-color: $pl-brand-hover; border-color: $pl-brand-hover; color: #fff; }
+.badge-primary { color: $pl-brand; background-color: $pl-brand-soft; }
+.alert-warning { border-left: 4px solid $pl-brand; }
+.activity-content details { margin-top: 1.5rem; border: 1px solid $pl-line; border-radius: .6rem; padding: .8rem 1rem; }
+.activity-content details summary { cursor: pointer; color: $pl-brand; font-weight: 700; }
+// Optional content helpers for course authors (used by the demo seed).
+.pl-intro { max-width: 55rem; border-left: 5px solid $pl-brand; padding: .3rem 1.2rem; margin: 1rem 0 1.5rem; }
+.pl-intro, .pl-intro p, .pl-intro h2 { color: $pl-text !important; }
+.pl-kicker { color: $pl-brand; font-size: .75rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.pl-intro h2 { font: 700 clamp(1.7rem, 3vw, 2.6rem)/1.1 $pl-font; letter-spacing: -.025em; }
+.pl-scenario details { padding: 1rem; margin: .65rem 0; border: 1px solid $pl-line; border-radius: .6rem; background: $pl-surface; }
+.pl-scenario summary { cursor: pointer; font-weight: 700; color: $pl-brand; }

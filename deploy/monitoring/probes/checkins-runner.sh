@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 # ──────────────────────────────────────────────────────────────────────
-# Plinth check-ins — post recurring check-in reminders to Talk rooms
+# Commons check-ins — post recurring check-in reminders to Talk rooms
 #
-# Reads the configured schedule + targets from PLINTH_CHECKINS_CONFIG
-# (default /etc/plinth/checkins/config.sh). Called by a systemd timer every
+# Reads the configured schedule + targets from COMMONS_CHECKINS_CONFIG
+# (default /etc/commons/checkins/config.sh). Called by a systemd timer every
 # minute. Checks if any configured cron expression matches NOW and fires
 # those.
 #
@@ -13,21 +13,21 @@
 # ──────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
-if [[ -r /etc/plinth/plinth.env ]]; then
+if [[ -r /etc/commons/commons.env ]]; then
   set -a
   # shellcheck disable=SC1091
-  . /etc/plinth/plinth.env
+  . /etc/commons/commons.env
   set +a
 fi
 
 : "${ORG_DOMAIN:=example.org}"
-: "${PLINTH_ROOT:=/opt/plinth}"
+: "${COMMONS_ROOT:=/opt/commons}"
 
-CONFIG="${PLINTH_CHECKINS_CONFIG:-/etc/plinth/checkins/config.sh}"
-NC_URL="${PLINTH_NEXTCLOUD_URL:-https://${ORG_DOMAIN}/cloud}"
-CREDS_FILE="${PLINTH_CHECKINS_CREDS:-/etc/plinth/checkins/api-creds}"
-LAST_RUN_DIR="${PLINTH_CHECKINS_STATE_DIR:-/var/lib/plinth/checkins}"
-LOG="${PLINTH_CHECKINS_LOG:-/var/log/plinth-checkins.log}"
+CONFIG="${COMMONS_CHECKINS_CONFIG:-/etc/commons/checkins/config.sh}"
+NC_URL="${COMMONS_NEXTCLOUD_URL:-https://${ORG_DOMAIN}/cloud}"
+CREDS_FILE="${COMMONS_CHECKINS_CREDS:-/etc/commons/checkins/api-creds}"
+LAST_RUN_DIR="${COMMONS_CHECKINS_STATE_DIR:-/var/lib/commons/checkins}"
+LOG="${COMMONS_CHECKINS_LOG:-/var/log/commons-checkins.log}"
 
 [[ -f "$CONFIG" ]] || { echo "$(date -Is) No config at $CONFIG" >> "$LOG"; exit 0; }
 # shellcheck disable=SC1090

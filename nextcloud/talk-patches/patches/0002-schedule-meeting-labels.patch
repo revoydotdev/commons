@@ -6,7 +6,7 @@ index 622a1df..9efb187 100644
   */
  function removeSelectedParticipant(value: Participant) {
  	selectedAttendeeIds.value = selectedAttendeeIds.value.filter((id) => value.attendeeId !== id)
-+	// Plinth: removing someone must also clear "invite all", or the meeting still goes to everyone.
++	// Commons: removing someone must also clear "invite all", or the meeting still goes to everyone.
 +	checkSelection(selectedAttendeeIds.value)
  }
  
@@ -29,7 +29,7 @@ index 622a1df..9efb187 100644
  				size="normal"
  				closeOnClickOutside
  				:container="container">
-+				<!-- Plinth: both labels sit above their box, in one style (labelOutside + explicit label). -->
++				<!-- Commons: both labels sit above their box, in one style (labelOutside + explicit label). -->
 +				<label for="calendar-meeting-title" class="calendar-meeting__label">{{ t('spreed', 'Meeting Title') }}</label>
  				<NcTextField
 +					id="calendar-meeting-title"
@@ -62,7 +62,7 @@ index 622a1df..9efb187 100644
  						{{ inviteLabel }}
  					</NcCheckboxRadioSwitch>
 -					<NcButton v-if="!isOneToOneConversation && !selectAll" variant="tertiary" @click="isSelectorOpen = true">
-+					<!-- Plinth: Add attendees stays available while "invite all" is on; the selector opens with everyone checked. -->
++					<!-- Commons: Add attendees stays available while "invite all" is on; the selector opens with everyone checked. -->
 +					<NcButton v-if="!isOneToOneConversation" variant="tertiary" @click="isSelectorOpen = true">
  						<template #icon>
  							<IconAccountPlusOutline :size="20" />
@@ -71,7 +71,7 @@ index 622a1df..9efb187 100644
  </template>
  
  <style lang="scss" scoped>
-+/* Plinth: Meeting Title and Description labels, identical and above their boxes. */
++/* Commons: Meeting Title and Description labels, identical and above their boxes. */
 +.calendar-meeting__label {
 +	display: block;
 +	margin-block: calc(var(--default-grid-baseline) * 2) var(--default-grid-baseline);
@@ -79,7 +79,7 @@ index 622a1df..9efb187 100644
 +	font-weight: bold;
 +}
 +
-+/* Plinth: the Attendees heading uses the same label style (an h5 otherwise renders smaller). */
++/* Commons: the Attendees heading uses the same label style (an h5 otherwise renders smaller). */
 +h5.calendar-meeting__label {
 +	margin-block: calc(var(--default-grid-baseline) * 2) var(--default-grid-baseline);
 +	line-height: inherit;

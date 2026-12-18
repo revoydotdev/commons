@@ -15,7 +15,7 @@ index a744211..2a20277 100644
  		}
  	}
  
-+	// Plinth 0056: Start Time at the leading edge, End Time at the trailing edge (label right-aligned).
++	// Commons 0056: Start Time at the leading edge, End Time at the trailing edge (label right-aligned).
  	&__line--times {
  		align-items: flex-start;
 +		justify-content: space-between;

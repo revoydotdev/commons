@@ -1,4 +1,4 @@
-# Plinth Project Hub (Nextcloud app `projecthub`)
+# Commons Project Hub (Nextcloud app `projecthub`)
 
 A Basecamp-style workspace for project groups inside Nextcloud, built with **Vue 3** and
 Nextcloud **Collectives**. It replaces the default dashboard for members with a cards landing
@@ -68,8 +68,8 @@ harnesses can be run standalone with `php tests/php/<name>.php`.
 
 ## License
 
-Copyright (c) SL Revoy / Plinth contributors.
+Copyright (c) SL Revoy / Commons contributors.
 
 Licensed under the **GNU Affero General Public License v3.0 or later**
-(AGPL-3.0-or-later). See [LICENSE](LICENSE) for the full text. All public Plinth code is
-distributed under AGPL-3.0-or-later, copyright SL Revoy / Plinth contributors.
+(AGPL-3.0-or-later). See [LICENSE](LICENSE) for the full text. All public Commons code is
+distributed under AGPL-3.0-or-later, copyright SL Revoy / Commons contributors.

@@ -5,25 +5,25 @@ index 37f49dc..c57665f 100644
 @@ -12,6 +12,7 @@
  use OCA\Talk\Chat\MessageParser;
  use OCA\Talk\Config;
- use OCA\Talk\Plinth\EventRooms;
-+use OCA\Talk\Plinth\ScreeningBackend;
- use OCA\Talk\Plinth\ScreeningRooms;
- use OCA\Talk\Plinth\ProjectTierResolver;
+ use OCA\Talk\Commons\EventRooms;
++use OCA\Talk\Commons\ScreeningBackend;
+ use OCA\Talk\Commons\ScreeningRooms;
+ use OCA\Talk\Commons\ProjectTierResolver;
  use OCA\Talk\Model\Attendee;
 @@ -123,6 +124,7 @@
- 			'plinthProjectRoom' => false,
- 			'plinthEventRooms' => [],
- 			'plinthScreening' => false,
-+			'plinthScreeningBackend' => ['enabled' => false, 'serviceUid' => ScreeningBackend::DEFAULT_UID, 'canStart' => false],
+ 			'commonsProjectRoom' => false,
+ 			'commonsEventRooms' => [],
+ 			'commonsScreening' => false,
++			'commonsScreeningBackend' => ['enabled' => false, 'serviceUid' => ScreeningBackend::DEFAULT_UID, 'canStart' => false],
  			'lastActivity' => 0,
  			'lastReadMessage' => 0,
  			'unreadMessages' => 0,
 @@ -398,6 +400,8 @@
- 		$roomData['plinthEventRooms'] = EventRooms::payloadFor($room);
- 		// Plinth 0046: screening profile (client-side media settings) for rooms in plinth_screening_rooms.
- 		$roomData['plinthScreening'] = ScreeningRooms::isScreening($room);
-+		// Plinth 0064: server-played films ("Screen a film"); viewers recognise the service account's screen.
-+		$roomData['plinthScreeningBackend'] = ScreeningBackend::payloadFor($room, $currentParticipant);
+ 		$roomData['commonsEventRooms'] = EventRooms::payloadFor($room);
+ 		// Commons 0046: screening profile (client-side media settings) for rooms in commons_screening_rooms.
+ 		$roomData['commonsScreening'] = ScreeningRooms::isScreening($room);
++		// Commons 0064: server-played films ("Screen a film"); viewers recognise the service account's screen.
++		$roomData['commonsScreeningBackend'] = ScreeningBackend::payloadFor($room, $currentParticipant);
  		$roomData['canStartCall'] = $currentParticipant->canStartCall($this->serverConfig)
  			|| ($room->getType() === Room::TYPE_PUBLIC
  				&& $room->getObjectType() === Room::OBJECT_TYPE_VIDEO_VERIFICATION);
@@ -32,75 +32,75 @@ index 7e34061..10e9915 100644
 --- a/src/components/CallView/CallView.vue
 +++ b/src/components/CallView/CallView.vue
 @@ -207,6 +207,7 @@
- import { initialLevel as plinthInitialReceiveLevel, spatialFor as plinthSpatialFor, startGovernor as plinthStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
+ import { initialLevel as commonsInitialReceiveLevel, spatialFor as commonsSpatialFor, startGovernor as commonsStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
  import RemoteVideoBlocker from '../../utils/webrtc/RemoteVideoBlocker.js'
  import { cameraLayersDuringScreening, isScreeningConversation, micDuplicationRisk, setScreeningRoom } from '../../utils/screeningProfile.js'
-+import { createScreenLayerGovernor, GOVERNOR as PLINTH_SCREEN_GOVERNOR, hasScreeningPublisherScreen, initialScreenLayer, isScreeningPublisherUid, screenStatsDelta, setScreeningServiceUid } from '../../utils/screeningBackend.js'
++import { createScreenLayerGovernor, GOVERNOR as COMMONS_SCREEN_GOVERNOR, hasScreeningPublisherScreen, initialScreenLayer, isScreeningPublisherUid, screenStatsDelta, setScreeningServiceUid } from '../../utils/screeningBackend.js'
  import { placeholderImage, placeholderModel, placeholderName, placeholderSharedData } from './Grid/gridPlaceholders.ts'
  import { useWakeLock } from './useWakeLock.ts'
  
 @@ -382,8 +383,25 @@
  		},
  
- 		// Plinth 0046: the room is in plinth_screening_rooms.
-+		// Plinth 0064: or the screening service account is showing a film here (any room).
- 		plinthScreening() {
+ 		// Commons 0046: the room is in commons_screening_rooms.
++		// Commons 0064: or the screening service account is showing a film here (any room).
+ 		commonsScreening() {
 -			return isScreeningConversation(this.$store.getters.conversation(this.token))
-+			return isScreeningConversation(this.$store.getters.conversation(this.token)) || this.plinthBackendScreenActive
++			return isScreeningConversation(this.$store.getters.conversation(this.token)) || this.commonsBackendScreenActive
 +		},
 +
-+		// Plinth 0064: user id of the screening service account, from the room payload.
-+		plinthScreeningServiceUid() {
-+			return this.$store.getters.conversation(this.token)?.plinthScreeningBackend?.serviceUid
++		// Commons 0064: user id of the screening service account, from the room payload.
++		commonsScreeningServiceUid() {
++			return this.$store.getters.conversation(this.token)?.commonsScreeningBackend?.serviceUid
 +		},
 +
-+		// Plinth 0064: participants whose screen is a server-played film.
-+		plinthScreeningScreenModels() {
++		// Commons 0064: participants whose screen is a server-played film.
++		commonsScreeningScreenModels() {
 +			// Read the uid so this recomputes when it changes (the registry itself is not reactive).
-+			const uid = this.plinthScreeningServiceUid
++			const uid = this.commonsScreeningServiceUid
 +			return this.callParticipantModelsWithScreen.filter((model) => uid !== null && isScreeningPublisherUid(model.attributes.userId))
 +		},
 +
-+		plinthBackendScreenActive() {
-+			return hasScreeningPublisherScreen(this.plinthScreeningScreenModels)
++		commonsBackendScreenActive() {
++			return hasScreeningPublisherScreen(this.commonsScreeningScreenModels)
  		},
  
- 		// Plinth 0046: a screen share (ours or anyone's) is running in a screening room.
+ 		// Commons 0046: a screen share (ours or anyone's) is running in a screening room.
 @@ -485,6 +503,14 @@
  	},
  
  	watch: {
-+		// Plinth 0064: before plinthScreening, so the publisher is recognised by the right uid.
-+		plinthScreeningServiceUid: {
++		// Commons 0064: before commonsScreening, so the publisher is recognised by the right uid.
++		commonsScreeningServiceUid: {
 +			immediate: true,
 +			handler(value) {
 +				setScreeningServiceUid(value)
 +			},
 +		},
 +
- 		plinthScreening: {
+ 		commonsScreening: {
  			immediate: true,
  			handler(value) {
 @@ -492,6 +518,14 @@
  			},
  		},
  
-+		// Plinth 0064: one receive-side layer governor per film screen.
-+		plinthScreeningScreenModels: {
++		// Commons 0064: one receive-side layer governor per film screen.
++		commonsScreeningScreenModels: {
 +			immediate: true,
 +			handler(models) {
-+				this._plinthSyncScreenGovernors(models)
++				this._commonsSyncScreenGovernors(models)
 +			},
 +		},
 +
- 		plinthScreeningShareActive(value) {
- 			console.info('[Plinth] screening: cameras ' + (value ? 'yield to the screen share' : 'back to normal'))
+ 		commonsScreeningShareActive(value) {
+ 			console.info('[Commons] screening: cameras ' + (value ? 'yield to the screen share' : 'back to normal'))
  			this.adjustSimulcastQuality()
 @@ -639,6 +673,7 @@
  
  	beforeUnmount() {
- 		this.plinthReceiveGovernor?.stop()
-+		this._plinthSyncScreenGovernors([])
+ 		this.commonsReceiveGovernor?.stop()
++		this._commonsSyncScreenGovernors([])
  		// Call ended or view replaced: the tiles must unmount so they release their visibility counts
  		this.pip.close()
  		this.debounceFetchPeers.clear?.()
@@ -109,25 +109,25 @@ index 7e34061..10e9915 100644
  		},
  
 +		/**
-+		 * Plinth 0064: Janus never switches simulcast layers by itself, so each viewer picks the layer of a
++		 * Commons 0064: Janus never switches simulcast layers by itself, so each viewer picks the layer of a
 +		 * server-played film from its own stats: 720p first on a phone-sized window, one layer down on
 +		 * sustained loss, freezes or dropped frames, one back up after 20 s clean. Cameras are not touched
 +		 * (0031/0045 own them; their governor only samples camera peers).
 +		 *
 +		 * @param {Array} models participant models showing a film screen
 +		 */
-+		_plinthSyncScreenGovernors(models) {
-+			this.plinthScreenGovernors ??= new Map()
++		_commonsSyncScreenGovernors(models) {
++			this.commonsScreenGovernors ??= new Map()
 +			const wanted = new Set(models.map((model) => model.attributes.peerId))
-+			for (const [peerId, entry] of this.plinthScreenGovernors) {
++			for (const [peerId, entry] of this.commonsScreenGovernors) {
 +				if (!wanted.has(peerId)) {
 +					clearInterval(entry.timer)
-+					this.plinthScreenGovernors.delete(peerId)
++					this.commonsScreenGovernors.delete(peerId)
 +				}
 +			}
 +			for (const model of models) {
 +				const peerId = model.attributes.peerId
-+				if (this.plinthScreenGovernors.has(peerId)) {
++				if (this.commonsScreenGovernors.has(peerId)) {
 +					continue
 +				}
 +				const start = initialScreenLayer(typeof window !== 'undefined' ? window.innerWidth : 0)
@@ -150,7 +150,7 @@ index 7e34061..10e9915 100644
 +						const delta = screenStatsDelta(await peer.pc.getStats(), entry.memory)
 +						const change = entry.governor.ingest(delta, Date.now())
 +						if (change) {
-+							console.info('[Plinth] screening film layer -> ' + change.layer + ' (' + change.reason + ')', delta)
++							console.info('[Commons] screening film layer -> ' + change.layer + ' (' + change.reason + ')', delta)
 +							apply(peer, change.layer)
 +						}
 +					} catch (e) {
@@ -158,8 +158,8 @@ index 7e34061..10e9915 100644
 +					} finally {
 +						entry.busy = false
 +					}
-+				}, PLINTH_SCREEN_GOVERNOR.sampleMs)
-+				this.plinthScreenGovernors.set(peerId, entry)
++				}, COMMONS_SCREEN_GOVERNOR.sampleMs)
++				this.commonsScreenGovernors.set(peerId, entry)
 +			}
 +		},
 +
@@ -174,19 +174,19 @@ index 75716b1..9634d17 100644
  			:disablePictureInPicture="!isBig ? 'true' : 'false'"
  			class="screen"
  			:class="screenClass" />
-+		<!-- Plinth 0064: a server-played film gets its own full-screen button (phones included). -->
++		<!-- Commons 0064: a server-played film gets its own full-screen button (phones included). -->
 +		<NcButton
-+			v-if="isBig && plinthScreening"
-+			class="screen__plinth-fullscreen"
++			v-if="isBig && commonsScreening"
++			class="screen__commons-fullscreen"
 +			variant="secondary"
-+			:aria-label="plinthFullscreenLabel"
-+			:title="plinthFullscreenLabel"
-+			@click.stop="plinthToggleFullscreen">
++			:aria-label="commonsFullscreenLabel"
++			:title="commonsFullscreenLabel"
++			@click.stop="commonsToggleFullscreen">
 +			<template #icon>
-+				<IconFullscreenExit v-if="plinthIsFullscreen" :size="20" />
++				<IconFullscreenExit v-if="commonsIsFullscreen" :size="20" />
 +				<IconFullscreen v-else :size="20" />
 +			</template>
-+			{{ plinthFullscreenLabel }}
++			{{ commonsFullscreenLabel }}
 +		</NcButton>
  		<VideoBottomBar
  			v-if="isBig"
@@ -221,18 +221,18 @@ index 75716b1..9634d17 100644
  
 +	data() {
 +		return {
-+			plinthIsFullscreen: false,
++			commonsIsFullscreen: false,
 +		}
 +	},
 +
  	computed: {
-+		// Plinth 0064: this screen is a film played by the screening service account.
-+		plinthScreening() {
++		// Commons 0064: this screen is a film played by the screening service account.
++		commonsScreening() {
 +			return !!this.callParticipantModel && isScreeningPublisherUid(this.callParticipantModel.attributes.userId)
 +		},
 +
-+		plinthFullscreenLabel() {
-+			return this.plinthIsFullscreen ? t('spreed', 'Exit full screen') : t('spreed', 'Full screen')
++		commonsFullscreenLabel() {
++			return this.commonsIsFullscreen ? t('spreed', 'Exit full screen') : t('spreed', 'Full screen')
 +		},
 +
  		model() {
@@ -242,8 +242,8 @@ index 75716b1..9634d17 100644
  				return t('spreed', 'You')
  			}
  
-+			// Plinth 0064: the film is labelled as what it is, not as the service account.
-+			if (this.plinthScreening) {
++			// Commons 0064: the film is labelled as what it is, not as the service account.
++			if (this.commonsScreening) {
 +				return t('spreed', 'Screening')
 +			}
 +
@@ -255,13 +255,13 @@ index 75716b1..9634d17 100644
  	},
  
 +	beforeUnmount() {
-+		document.removeEventListener('fullscreenchange', this.plinthOnFullscreenChange)
-+		document.removeEventListener('webkitfullscreenchange', this.plinthOnFullscreenChange)
++		document.removeEventListener('fullscreenchange', this.commonsOnFullscreenChange)
++		document.removeEventListener('webkitfullscreenchange', this.commonsOnFullscreenChange)
 +	},
 +
  	mounted() {
-+		document.addEventListener('fullscreenchange', this.plinthOnFullscreenChange)
-+		document.addEventListener('webkitfullscreenchange', this.plinthOnFullscreenChange)
++		document.addEventListener('fullscreenchange', this.commonsOnFullscreenChange)
++		document.addEventListener('webkitfullscreenchange', this.commonsOnFullscreenChange)
  		// Set initial state
  		if (this.localMediaModel) {
  			this._setScreen(this.localMediaModel.attributes.localScreen)
@@ -269,15 +269,15 @@ index 75716b1..9634d17 100644
  	methods: {
  		t,
  
-+		plinthOnFullscreenChange() {
-+			this.plinthIsFullscreen = !!(document.fullscreenElement || document.webkitFullscreenElement)
++		commonsOnFullscreenChange() {
++			this.commonsIsFullscreen = !!(document.fullscreenElement || document.webkitFullscreenElement)
 +		},
 +
 +		/**
-+		 * Plinth 0064: full screen for the film. The container where the browser allows it (keeps the
++		 * Commons 0064: full screen for the film. The container where the browser allows it (keeps the
 +		 * zoom and the caption overlay), else the <video> itself (iPhone Safari only allows that).
 +		 */
-+		plinthToggleFullscreen() {
++		commonsToggleFullscreen() {
 +			if (document.fullscreenElement || document.webkitFullscreenElement) {
 +				(document.exitFullscreen || document.webkitExitFullscreen)?.call(document)
 +				return
@@ -300,8 +300,8 @@ index 75716b1..9634d17 100644
  	height: 100%;
  }
  
-+// Plinth 0064
-+.screen__plinth-fullscreen {
++// Commons 0064
++.screen__commons-fullscreen {
 +	position: absolute;
 +	top: 8px;
 +	inset-inline-end: 8px;
@@ -321,7 +321,7 @@ index b9cfe06..52cceb7 100644
  					projectChat
 -					@openBreakoutRoomsEditor="showBreakoutRoomsEditor = true" />
 +					@openBreakoutRoomsEditor="showBreakoutRoomsEditor = true"
-+					@openPlinthScreening="showPlinthScreening = true" />
++					@openCommonsScreening="showCommonsScreening = true" />
  			</div>
  
  			<!-- TopBar menu -->
@@ -330,7 +330,7 @@ index b9cfe06..52cceb7 100644
  				:token="token"
 -				@openBreakoutRoomsEditor="showBreakoutRoomsEditor = true" />
 +				@openBreakoutRoomsEditor="showBreakoutRoomsEditor = true"
-+				@openPlinthScreening="showPlinthScreening = true" />
++				@openCommonsScreening="showCommonsScreening = true" />
  
  			<!-- Breakout rooms editor -->
  			<BreakoutRoomsEditor
@@ -338,11 +338,11 @@ index b9cfe06..52cceb7 100644
  				:token="token"
  				@close="showBreakoutRoomsEditor = false" />
 +
-+			<!-- Plinth 0064: Screen a film -->
-+			<PlinthScreeningDialog
-+				v-if="showPlinthScreening"
++			<!-- Commons 0064: Screen a film -->
++			<CommonsScreeningDialog
++				v-if="showCommonsScreening"
 +				:token="token"
-+				@close="showPlinthScreening = false" />
++				@close="showCommonsScreening = false" />
  		</div>
  	</div>
  </template>
@@ -350,7 +350,7 @@ index b9cfe06..52cceb7 100644
  import IconFullscreen from 'vue-material-design-icons/Fullscreen.vue'
  import IconFullscreenExit from 'vue-material-design-icons/FullscreenExit.vue'
  import BreakoutRoomsEditor from '../BreakoutRoomsEditor/BreakoutRoomsEditor.vue'
-+import PlinthScreeningDialog from '../PlinthScreening/ScreeningDialog.vue'
++import CommonsScreeningDialog from '../CommonsScreening/ScreeningDialog.vue'
  import CalendarEventsDialog from '../CalendarEventsDialog.vue'
  import ConversationIcon from '../ConversationIcon.vue'
  import ExtendOneToOneDialog from '../ExtendOneToOneDialog.vue'
@@ -358,7 +358,7 @@ index b9cfe06..52cceb7 100644
  		RecordingButton,
  		// Components
  		BreakoutRoomsEditor,
-+		PlinthScreeningDialog,
++		CommonsScreeningDialog,
  		CalendarEventsDialog,
  		CallButton,
  		CallRecordingNotice,
@@ -366,7 +366,7 @@ index b9cfe06..52cceb7 100644
  	data: () => {
  		return {
  			showBreakoutRoomsEditor: false,
-+			showPlinthScreening: false,
++			showCommonsScreening: false,
  			boundaryElement: document.querySelector('.main-view'),
  		}
  	},
@@ -378,7 +378,7 @@ index d6c8f99..5d5682b 100644
  				{{ t('spreed', 'Show participants') }}
  			</NcActionButton>
  		</NcActions>
-+		<!-- Plinth 0064: in screening rooms an admin chooses between their own screen and a server-played film. -->
++		<!-- Commons 0064: in screening rooms an admin chooses between their own screen and a server-played film. -->
 +		<NcActions
 +			v-else-if="canScreenFilm"
 +			id="screensharing-button"
@@ -398,7 +398,7 @@ index d6c8f99..5d5682b 100644
 +				</template>
 +				{{ t('spreed', 'Share your screen') }}
 +			</NcActionButton>
-+			<NcActionButton closeAfterClick @click="showPlinthScreening = true">
++			<NcActionButton closeAfterClick @click="showCommonsScreening = true">
 +				<template #icon>
 +					<IconMovieOpenOutline :size="20" />
 +				</template>
@@ -413,11 +413,11 @@ index d6c8f99..5d5682b 100644
  			</template>
  		</NcButton>
 +
-+		<!-- Plinth 0064: Screen a film -->
-+		<PlinthScreeningDialog
-+			v-if="showPlinthScreening"
++		<!-- Commons 0064: Screen a film -->
++		<CommonsScreeningDialog
++			v-if="showCommonsScreening"
 +			:token="token"
-+			@close="showPlinthScreening = false" />
++			@close="showCommonsScreening = false" />
  	</div>
  </template>
  
@@ -430,7 +430,7 @@ index d6c8f99..5d5682b 100644
  import IconPictureInPictureBottomRight from 'vue-material-design-icons/PictureInPictureBottomRight.vue'
  import LocalAudioControlButton from '../CallView/shared/LocalAudioControlButton.vue'
  import LocalVideoControlButton from '../CallView/shared/LocalVideoControlButton.vue'
-+import PlinthScreeningDialog from '../PlinthScreening/ScreeningDialog.vue'
++import CommonsScreeningDialog from '../CommonsScreening/ScreeningDialog.vue'
  import IconBackground from '../../../img/material-icons/replace-background.svg?raw'
  import { useIsInCall } from '../../composables/useIsInCall.js'
  import { useParticipantsPip } from '../../composables/useParticipantsPip.ts'
@@ -438,7 +438,7 @@ index d6c8f99..5d5682b 100644
  	components: {
  		LocalAudioControlButton,
  		LocalVideoControlButton,
-+		PlinthScreeningDialog,
++		CommonsScreeningDialog,
  		NcActionButton,
  		NcActions,
  		NcButton,
@@ -454,7 +454,7 @@ index d6c8f99..5d5682b 100644
  	data() {
  		return {
  			screenSharingMenuOpen: false,
-+			showPlinthScreening: false,
++			showCommonsScreening: false,
  			boundaryElement: document.querySelector('.main-view'),
  			mouseover: false,
  			qualityWarningInGracePeriodTimeout: null,
@@ -462,9 +462,9 @@ index d6c8f99..5d5682b 100644
  			return t('spreed', 'Floating participants window needs Chrome or Edge.')
  		},
  
-+		// Plinth 0064: the server decides (screening room, backend configured, moderator or admin).
++		// Commons 0064: the server decides (screening room, backend configured, moderator or admin).
 +		canScreenFilm() {
-+			return this.isInCall && this.conversation.plinthScreeningBackend?.canStart === true
++			return this.isInCall && this.conversation.commonsScreeningBackend?.canStart === true
 +		},
 +
  		isScreensharingAllowed() {
@@ -478,11 +478,11 @@ index de6b3b6..be2073e 100644
  			{{ t('spreed', 'Set up breakout rooms') }}
  		</NcActionButton>
  
-+		<!-- Plinth 0064: play a film from Files into this call (moderators and global admins). -->
++		<!-- Commons 0064: play a film from Files into this call (moderators and global admins). -->
 +		<NcActionButton
 +			v-if="canScreenFilm"
 +			closeAfterClick
-+			@click="$emit('openPlinthScreening')">
++			@click="$emit('openCommonsScreening')">
 +			<template #icon>
 +				<IconMovieOpenOutline :size="20" />
 +			</template>
@@ -513,7 +513,7 @@ index de6b3b6..be2073e 100644
  	},
  
 -	emits: ['openBreakoutRoomsEditor'],
-+	emits: ['openBreakoutRoomsEditor', 'openPlinthScreening'],
++	emits: ['openBreakoutRoomsEditor', 'openCommonsScreening'],
  
  	setup(props) {
  		return {
@@ -521,9 +521,9 @@ index de6b3b6..be2073e 100644
  			return this.$store.getters.conversation(this.token) || this.$store.getters.dummyConversation
  		},
  
-+		// Plinth 0064: the server decides (enabled + moderator or global admin); see ScreeningBackend::payloadFor.
++		// Commons 0064: the server decides (enabled + moderator or global admin); see ScreeningBackend::payloadFor.
 +		canScreenFilm() {
-+			return this.isInCall && this.conversation.plinthScreeningBackend?.canStart === true
++			return this.isInCall && this.conversation.commonsScreeningBackend?.canStart === true
 +		},
 +
  		labelFullscreen() {
@@ -547,12 +547,12 @@ index d207041..08f1d91 100644
 @@ -512,7 +513,8 @@
  Peer.prototype.answer = function() {
  	this.pc.createAnswer().then(function(answer) {
- 		// Plinth 0046: a viewer decodes a screening-room screen's audio in stereo.
--		const plinthAnswerOpus = opusMungeFor(this, 'answer', isScreeningRoom())
-+		// Plinth 0064: and the screening service account's screen in any room.
-+		const plinthAnswerOpus = opusMungeFor(this, 'answer', isScreeningRoom() || isScreeningPublisherScreenPeer(this))
- 		if (plinthAnswerOpus) {
- 			answer = { type: answer.type, sdp: mungeOpusFmtp(answer.sdp, plinthAnswerOpus) }
+ 		// Commons 0046: a viewer decodes a screening-room screen's audio in stereo.
+-		const commonsAnswerOpus = opusMungeFor(this, 'answer', isScreeningRoom())
++		// Commons 0064: and the screening service account's screen in any room.
++		const commonsAnswerOpus = opusMungeFor(this, 'answer', isScreeningRoom() || isScreeningPublisherScreenPeer(this))
+ 		if (commonsAnswerOpus) {
+ 			answer = { type: answer.type, sdp: mungeOpusFmtp(answer.sdp, commonsAnswerOpus) }
  		}
 diff --git a/src/utils/webrtc/webrtc.js b/src/utils/webrtc/webrtc.js
 index 6c14753..c8c13df 100644
@@ -570,7 +570,7 @@ index 6c14753..c8c13df 100644
  		}
  		callParticipantModel.setActor(user.actorType, user.actorId)
  		callParticipantModel.setUserId(userId)
-+		// Plinth 0064: lets a screen offer from the screening service account be recognised at once.
++		// Commons 0064: lets a screen offer from the screening service account be recognised at once.
 +		noteSessionUser(sessionId, userId)
  		callParticipantModel.setNextcloudSessionId(nextcloudSessionId)
  		if (user.internal) {
@@ -581,5 +581,5 @@ index 6c14753..c8c13df 100644
  		webrtc.removePeers(sessionId)
 +		forgetSession(sessionId)
  
- 		// Plinth 0041: no leave chime for internal clients (see above).
+ 		// Commons 0041: no leave chime for internal clients (see above).
  		const isInternal = !!callParticipantCollection.get(sessionId)?.get('internal')

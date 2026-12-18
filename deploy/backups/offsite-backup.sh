@@ -1,10 +1,10 @@
 #!/bin/bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
 # Nightly encrypted, deduplicated off-host backup using restic.
 #
-# Reads /etc/plinth/backup.env (override with PLINTH_BACKUP_ENV).
+# Reads /etc/commons/backup.env (override with COMMONS_BACKUP_ENV).
 #
 # Design:
 # * restic gives content-addressed chunk dedup, compression and client-side
@@ -23,13 +23,13 @@
 #   package caches, model weights, monitoring TSDB, previews and logs are
 #   deliberately excluded.
 #
-# Metrics: plinth_backup_offsite_* in the node_exporter textfile collector.
+# Metrics: commons_backup_offsite_* in the node_exporter textfile collector.
 set -uo pipefail
 umask 077
 
-ENV_FILE="${PLINTH_BACKUP_ENV:-/etc/plinth/backup.env}"
+ENV_FILE="${COMMONS_BACKUP_ENV:-/etc/commons/backup.env}"
 if [[ ! -r "$ENV_FILE" ]]; then
-  echo "plinth-backup-offsite: cannot read $ENV_FILE" >&2
+  echo "commons-backup-offsite: cannot read $ENV_FILE" >&2
   exit 1
 fi
 set -a
@@ -37,27 +37,27 @@ set -a
 . "$ENV_FILE"
 set +a
 
-: "${BACKUP_ROOT:=/var/backups/plinth}"
+: "${BACKUP_ROOT:=/var/backups/commons}"
 : "${OFFSITE_TARGET:=}"
-: "${OFFSITE_PASSWORD_FILE:=/etc/plinth/offsite-restic.pass}"
-: "${OFFSITE_CACHE_DIR:=/var/cache/plinth-restic}"
+: "${OFFSITE_PASSWORD_FILE:=/etc/commons/offsite-restic.pass}"
+: "${OFFSITE_CACHE_DIR:=/var/cache/commons-restic}"
 : "${OFFSITE_LIMIT_UPLOAD:=4000}"
 : "${OFFSITE_RCLONE_PROGRAM:=}"
 : "${OFFSITE_RCLONE_ARGS:=serve restic --stdio}"
-: "${OFFSITE_MOUNT_DIR:=/run/plinth-offsite}"
-: "${PLINTH_HOST:=$(hostname -s 2>/dev/null || hostname)}"
-: "${OFFSITE_HOST_TAG:=$PLINTH_HOST}"
+: "${OFFSITE_MOUNT_DIR:=/run/commons-offsite}"
+: "${COMMONS_HOST:=$(hostname -s 2>/dev/null || hostname)}"
+: "${OFFSITE_HOST_TAG:=$COMMONS_HOST}"
 : "${TEXTFILE_DIR:=/var/lib/node_exporter/textfile_collector}"
 : "${OFFSITE_REQUIRE_POSTGRES:=1}"
 : "${OFFSITE_REQUIRE_NEXTCLOUD:=1}"
 : "${OFFSITE_REQUIRE_STALWART:=1}"
 
 if [[ -z "$OFFSITE_TARGET" ]]; then
-  echo "plinth-backup-offsite: OFFSITE_TARGET is not configured" >&2
+  echo "commons-backup-offsite: OFFSITE_TARGET is not configured" >&2
   exit 1
 fi
 if [[ ! -r "$OFFSITE_PASSWORD_FILE" ]]; then
-  echo "plinth-backup-offsite: cannot read OFFSITE_PASSWORD_FILE: $OFFSITE_PASSWORD_FILE" >&2
+  echo "commons-backup-offsite: cannot read OFFSITE_PASSWORD_FILE: $OFFSITE_PASSWORD_FILE" >&2
   exit 1
 fi
 
@@ -65,11 +65,11 @@ export RESTIC_REPOSITORY="$OFFSITE_TARGET"
 export RESTIC_PASSWORD_FILE="$OFFSITE_PASSWORD_FILE"
 export RESTIC_CACHE_DIR="$OFFSITE_CACHE_DIR"
 
-TEXTFILE="$TEXTFILE_DIR/plinth_backup_offsite.prom"
+TEXTFILE="$TEXTFILE_DIR/commons_backup_offsite.prom"
 MNT="$OFFSITE_MOUNT_DIR"
 
-ERR_LOG=$(mktemp "${TMPDIR:-/tmp}/plinth-offsite.XXXXXX") || {
-  echo "plinth-backup-offsite: cannot create temporary error log" >&2
+ERR_LOG=$(mktemp "${TMPDIR:-/tmp}/commons-offsite.XXXXXX") || {
+  echo "commons-backup-offsite: cannot create temporary error log" >&2
   exit 1
 }
 
@@ -110,7 +110,7 @@ failed=0
 added=0
 
 mkdir -p "$MNT/postgres" "$MNT/nextcloud" || {
-  echo "plinth-backup-offsite: cannot create mountpoints under $MNT" >&2
+  echo "commons-backup-offsite: cannot create mountpoints under $MNT" >&2
   exit 1
 }
 
@@ -148,7 +148,7 @@ fi
 
 paths=(
   "$BACKUP_ROOT/lldap" "$BACKUP_ROOT/nocodb" "$BACKUP_ROOT/moodle"
-  /etc /root /usr/local/lib /usr/local/bin /var/lib/plinth
+  /etc /root /usr/local/lib /usr/local/bin /var/lib/commons
   /var/lib/nextcloud/apps /var/lib/nocodb
   /var/lib/grafana/grafana.db
 )
@@ -247,28 +247,28 @@ else
 fi
 
 dur=$(( $(date +%s) - start ))
-prev_ok=$(grep -h '^plinth_backup_offsite_last_success_timestamp_seconds ' "$TEXTFILE" 2>/dev/null \
+prev_ok=$(grep -h '^commons_backup_offsite_last_success_timestamp_seconds ' "$TEXTFILE" 2>/dev/null \
   | awk '{print $2}' | tail -n 1 || true)
 
 if install -d -m 755 "$TEXTFILE_DIR" 2>/dev/null; then
   {
-    echo "# HELP plinth_backup_offsite_failures Failed snapshots in the last off-host run."
-    echo "# TYPE plinth_backup_offsite_failures gauge"
-    echo "plinth_backup_offsite_failures $failed"
-    echo "# HELP plinth_backup_offsite_added_bytes Bytes (compressed) uploaded by the last run."
-    echo "# TYPE plinth_backup_offsite_added_bytes gauge"
-    echo "plinth_backup_offsite_added_bytes $added"
-    echo "# HELP plinth_backup_offsite_duration_seconds Wall time of the last run."
-    echo "# TYPE plinth_backup_offsite_duration_seconds gauge"
-    echo "plinth_backup_offsite_duration_seconds $dur"
-    echo "# HELP plinth_backup_offsite_last_success_timestamp_seconds Last fully successful off-host run."
-    echo "# TYPE plinth_backup_offsite_last_success_timestamp_seconds gauge"
+    echo "# HELP commons_backup_offsite_failures Failed snapshots in the last off-host run."
+    echo "# TYPE commons_backup_offsite_failures gauge"
+    echo "commons_backup_offsite_failures $failed"
+    echo "# HELP commons_backup_offsite_added_bytes Bytes (compressed) uploaded by the last run."
+    echo "# TYPE commons_backup_offsite_added_bytes gauge"
+    echo "commons_backup_offsite_added_bytes $added"
+    echo "# HELP commons_backup_offsite_duration_seconds Wall time of the last run."
+    echo "# TYPE commons_backup_offsite_duration_seconds gauge"
+    echo "commons_backup_offsite_duration_seconds $dur"
+    echo "# HELP commons_backup_offsite_last_success_timestamp_seconds Last fully successful off-host run."
+    echo "# TYPE commons_backup_offsite_last_success_timestamp_seconds gauge"
     if [[ $failed -eq 0 ]]; then
-      echo "plinth_backup_offsite_last_success_timestamp_seconds $(date +%s)"
+      echo "commons_backup_offsite_last_success_timestamp_seconds $(date +%s)"
     elif [[ -n "$prev_ok" ]]; then
       # Keep the previous success timestamp so staleness measures time since
       # the last GOOD run, not the last attempt.
-      echo "plinth_backup_offsite_last_success_timestamp_seconds $prev_ok"
+      echo "commons_backup_offsite_last_success_timestamp_seconds $prev_ok"
     fi
   } > "$TEXTFILE.$$" && mv "$TEXTFILE.$$" "$TEXTFILE" && chmod 644 "$TEXTFILE"
 else

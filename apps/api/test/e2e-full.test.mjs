@@ -1,7 +1,7 @@
 /**
- * Full end-to-end integration suite for the Plinth API wiring.
+ * Full end-to-end integration suite for the Commons API wiring.
  *
- * Spins up one HTTP server on an ephemeral port that composes `createPlinthApp`
+ * Spins up one HTTP server on an ephemeral port that composes `createCommonsApp`
  * with the extended router and the auth/webmail/listserv/forum modules, then
  * drives the complete member journey over real HTTP:
  *   login -> 3-cookie SSO -> refresh rotation -> forward-auth session ->
@@ -9,14 +9,14 @@
  *   forum plugin health/reconcile.
  *
  * @license AGPL-3.0-or-later
- * Copyright SL Revoy / Plinth contributors
+ * Copyright SL Revoy / Commons contributors
  */
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 
-import { createPlinthApp } from '../src/app.mjs';
+import { createCommonsApp } from '../src/app.mjs';
 import { createExtendedRouter } from '../src/routes-extended.mjs';
 import { createAuthModule } from '../../../modules/auth/server.mjs';
 import { createWebmailModule } from '../../../modules/webmail/server.mjs';
@@ -145,7 +145,7 @@ async function resolveThreadToken(baseUrl, inboundPayload) {
   return null;
 }
 
-test('Plinth API end-to-end: auth, webmail, listserv, and forum plugin', async () => {
+test('Commons API end-to-end: auth, webmail, listserv, and forum plugin', async () => {
   const config = makeConfig();
   const identity = createInMemoryIdentityAdapter();
   identity.provisionUser({
@@ -156,7 +156,7 @@ test('Plinth API end-to-end: auth, webmail, listserv, and forum plugin', async (
     password: MEMBER_PASSWORD,
   });
 
-  const app = createPlinthApp({
+  const app = createCommonsApp({
     config,
     enabledPlugins: ['mail'],
     identity,

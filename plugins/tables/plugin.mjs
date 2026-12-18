@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 
 /**
- * tables-native: Plinth's own tables/v1 provider on the deployment's Postgres.
+ * tables-native: Commons's own tables/v1 provider on the deployment's Postgres.
  *
  * Usage:
  *   const plugin = createTablesPlugin({ query: (sql, params) => pool.query(sql, params) });
  *   await plugin.tables.createTable({ name: 'Members', fields: [...] });
  *
- * Schema: migrations/001_plinth_tables.sql (schema `plinth_tables`).
+ * Schema: migrations/001_commons_tables.sql (schema `commons_tables`).
  */
 
 import { randomUUID } from 'node:crypto';
@@ -30,9 +30,9 @@ const MAX_CAS_RETRIES = 3;
 export const SOVEREIGNTY = Object.freeze({
   runsOn: 'self-hosted',
   upstream: null,
-  dataLocation: 'deployment-postgres (schema plinth_tables)',
+  dataLocation: 'deployment-postgres (schema commons_tables)',
   externalServices: Object.freeze([]),
-  exitPath: 'pg_dump --schema=plinth_tables, or CSV export per table (exportCsv); no proprietary format',
+  exitPath: 'pg_dump --schema=commons_tables, or CSV export per table (exportCsv); no proprietary format',
 });
 
 const iso = (v) => (v instanceof Date ? v.toISOString() : String(v));

@@ -1,10 +1,10 @@
 # Nextcloud theming
 
-Placeholder theming helper for the Plinth cloud stack. It applies a name,
+Placeholder theming helper for the Commons cloud stack. It applies a name,
 slogan, URL, palette and optional operator-supplied logo/background/favicon
 through `occ theming:config`.
 
-License: AGPL-3.0-or-later, copyright SL Revoy / Plinth contributors.
+License: AGPL-3.0-or-later, copyright SL Revoy / Commons contributors.
 
 ## No bundled logos
 

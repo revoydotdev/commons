@@ -6,8 +6,8 @@ const patch = readFileSync(new URL('../patches/0034-pip-in-click-chromium-only.p
 const added = patch.split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++')).join('\n')
 
 test('the floating window opens inside the share click only in Chromium browsers', () => {
-  assert.match(added, /const plinthChromium = !!navigator\.userAgentData\?\.brands\?\.some\(\(b\) => \/Chromium\/i\.test\(b\.brand\)\)/)
-  assert.match(added, /if \(plinthChromium && this\.pip\.supported\(\) && !this\.pip\.state\.window\) \{/)
+  assert.match(added, /const commonsChromium = !!navigator\.userAgentData\?\.brands\?\.some\(\(b\) => \/Chromium\/i\.test\(b\.brand\)\)/)
+  assert.match(added, /if \(commonsChromium && this\.pip\.supported\(\) && !this\.pip\.state\.window\) \{/)
 })
 
 test('the Chromium check works on real brand lists', () => {

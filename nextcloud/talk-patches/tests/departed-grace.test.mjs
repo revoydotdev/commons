@@ -89,5 +89,5 @@ test('the component filters call isWithinGrace on the guest and member filters',
 
 test('the patch imports the grace helper and clears the tick interval', () => {
 	assert.match(patch, /\+import \{ createPresenceTracker \} from '\.\.\/\.\.\/\.\.\/utils\/departedGrace\.js'/)
-	assert.match(patch, /\+\s*clearInterval\(this\.plinthTickTimer\)/)
+	assert.match(patch, /\+\s*clearInterval\(this\.commonsTickTimer\)/)
 })

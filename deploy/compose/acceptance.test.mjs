@@ -1,15 +1,15 @@
 /**
  * Live HTTP acceptance tests for the deployment acceptance runner.
- * Starts an in-process createPlinthApp server on port 0 and runs all five
+ * Starts an in-process createCommonsApp server on port 0 and runs all five
  * acceptance checks against it.
  * @license AGPL-3.0-or-later
- * Copyright SL Revoy / Plinth contributors
+ * Copyright SL Revoy / Commons contributors
  */
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createPlinthApp } from '../../apps/api/src/app.mjs';
+import { createCommonsApp } from '../../apps/api/src/app.mjs';
 import { runAcceptance } from './acceptance.mjs';
 
 function makeConfig() {
@@ -56,7 +56,7 @@ function pluginWithHealth(report) {
 }
 
 async function startApp(plugin) {
-  const app = createPlinthApp({
+  const app = createCommonsApp({
     config: makeConfig(),
     enabledPlugins: ['mail'],
     plugins: [plugin],

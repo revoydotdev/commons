@@ -1,10 +1,10 @@
 #!/bin/bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
 # Nightly Stalwart mail store backup.
 #
-# Reads /etc/plinth/backup.env (override with PLINTH_BACKUP_ENV).
+# Reads /etc/commons/backup.env (override with COMMONS_BACKUP_ENV).
 # The store is RocksDB: tarring it live gives an inconsistent copy and GNU tar
 # exits 1 when the WAL changes mid-read. Stalwart is stopped for the duration
 # of the tar; senders retry SMTP, and the trap restarts it on any exit path.
@@ -12,9 +12,9 @@
 set -euo pipefail
 umask 077
 
-ENV_FILE="${PLINTH_BACKUP_ENV:-/etc/plinth/backup.env}"
+ENV_FILE="${COMMONS_BACKUP_ENV:-/etc/commons/backup.env}"
 if [[ ! -r "$ENV_FILE" ]]; then
-  echo "plinth-backup-stalwart-mail: cannot read $ENV_FILE" >&2
+  echo "commons-backup-stalwart-mail: cannot read $ENV_FILE" >&2
   exit 1
 fi
 set -a
@@ -22,7 +22,7 @@ set -a
 . "$ENV_FILE"
 set +a
 
-: "${BACKUP_ROOT:=/var/backups/plinth}"
+: "${BACKUP_ROOT:=/var/backups/commons}"
 : "${STALWART_DATA_DIR:=/var/lib/stalwart-mail}"
 : "${STALWART_SERVICE:=stalwart-mail.service}"
 : "${STALWART_RETENTION_DAYS:=30}"
@@ -33,7 +33,7 @@ BACKUP_FILE="$BACKUP_DIR/stalwart-mail-$TIMESTAMP.tar.gz"
 PARTIAL="$BACKUP_FILE.partial"
 
 if [[ ! -d "$STALWART_DATA_DIR" ]]; then
-  echo "plinth-backup-stalwart-mail: data directory not found: $STALWART_DATA_DIR" >&2
+  echo "commons-backup-stalwart-mail: data directory not found: $STALWART_DATA_DIR" >&2
   exit 1
 fi
 
@@ -51,7 +51,7 @@ cleanup() {
   rm -f "$PARTIAL"
   if [[ "$was_active" -eq 1 ]] && ! systemctl is-active --quiet "$STALWART_SERVICE"; then
     systemctl start "$STALWART_SERVICE" || \
-      echo "plinth-backup-stalwart-mail: FAILED to restart $STALWART_SERVICE" >&2
+      echo "commons-backup-stalwart-mail: FAILED to restart $STALWART_SERVICE" >&2
   fi
   exit "$rc"
 }

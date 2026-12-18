@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 
 /*
- * Plinth shared-mailbox thread view.
+ * Commons shared-mailbox thread view.
  * License: AGPL-3.0-or-later
- * Copyright SL Revoy / Plinth contributors
+ * Copyright SL Revoy / Commons contributors
  */
 
 const RELAY_PATTERN = /reply\+([A-Za-z0-9._-]+)@/i;
@@ -31,7 +31,7 @@ function relayDetails(thread, message) {
   }
   const token = thread?.replyToken ?? thread?.token ?? null;
   return {
-    address: token ? `reply+${token}@plinth.example.org` : '',
+    address: token ? `reply+${token}@commons.example.org` : '',
     token,
   };
 }
@@ -150,7 +150,7 @@ export function ThreadView({ thread, onReplied }) {
               padding: 'var(--ph-space-1) var(--ph-space-2)',
             }}
           >
-            reply+{relay.token ?? 'relay'}@{relay.address.split('@')[1] || 'plinth.example.org'}
+            reply+{relay.token ?? 'relay'}@{relay.address.split('@')[1] || 'commons.example.org'}
           </p>
         ) : null}
       </header>

@@ -16,11 +16,11 @@ index 044aa8e..f41f98c 100644
  			$folder = $this->rootFolder->getUserFolder($archiveOwner)->get('Admin/Meeting Recordings');
 -		} catch (NotFoundException|NoUserException) {
 +		} catch (NotFoundException|NoUserException $e) {
-+			// Plinth 0030: say why, or every refusal is the same bare "owner_permission".
++			// Commons 0030: say why, or every refusal is the same bare "owner_permission".
 +			$this->logger->warning('Recording archive unusable: Admin/Meeting Recordings not found for {owner}', ['owner' => $archiveOwner, 'exception' => $e]);
  			throw new NotPermittedException();
  		}
- 		// Plinth 0029: Folder has no isWritable(); recordings create new files, so check isCreatable().
+ 		// Commons 0029: Folder has no isWritable(); recordings create new files, so check isCreatable().
  		if (!$folder instanceof Folder || !$folder->isCreatable()) {
 +			$this->logger->warning('Recording archive unusable for {owner}: {class}, permissions {perms}', [
 +				'owner' => $archiveOwner,

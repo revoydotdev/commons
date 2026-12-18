@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
-# Prometheus configuration for Plinth.
-# Scrapes the Plinth API's Prometheus text endpoint and loads the Plinth
+# Prometheus configuration for Commons.
+# Scrapes the Commons API's Prometheus text endpoint and loads the Commons
 # alert rules. Adjust targets and the alertmanager address for your topology.
 
 global:
@@ -10,10 +10,10 @@ global:
   scrape_timeout: 10s
   evaluation_interval: 15s
   external_labels:
-    platform: plinth
+    platform: commons
 
 rule_files:
-  - /etc/prometheus/rules/plinth-alerts.yml
+  - /etc/prometheus/rules/commons-alerts.yml
 
 alerting:
   alertmanagers:
@@ -22,13 +22,13 @@ alerting:
             - alertmanager:9093
 
 scrape_configs:
-  - job_name: plinth-api
+  - job_name: commons-api
     scheme: http
     metrics_path: /api/metrics
     honor_labels: false
     static_configs:
       - targets:
-          - plinth-api:5000
+          - commons-api:5000
         labels:
-          service: plinth-api
-          component: plinth
+          service: commons-api
+          component: commons

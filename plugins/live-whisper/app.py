@@ -1,4 +1,4 @@
-"""Plinth live-whisper: Vosk-protocol websocket server for Talk live captions.
+"""Commons live-whisper: Vosk-protocol websocket server for Talk live captions.
 
 Nextcloud's live_transcription ExApp sends each speaker's audio to
 LT_VOSK_SERVER_URL using the vosk-server websocket protocol, and this server
@@ -83,10 +83,10 @@ UPSTREAM_REPLY_SEC = float(os.environ.get("LW_UPSTREAM_REPLY_SEC", "8"))
 FALLBACK_TRIES = int(os.environ.get("LW_FALLBACK_TRIES", "3"))
 FALLBACK_CONCURRENCY = int(os.environ.get("LW_FALLBACK_CONCURRENCY", "3"))
 
-# Call-driven warm-up. The router reads the Talk active-calls count (plinth-talk-calls.timer
+# Call-driven warm-up. The router reads the Talk active-calls count (commons-talk-calls.timer
 # writes it every 30 s) and, while a call is on, pings the GPU server with {"warm": 1} every WARM_EVERY_SEC.
 # The GPU server loads its model on a ping and unloads IDLE_UNLOAD_SEC after the last ping or caption audio.
-CALLS_FILE = os.environ.get("LW_CALLS_FILE", "/var/lib/node_exporter/textfile_collector/plinth_talk_calls.prom")
+CALLS_FILE = os.environ.get("LW_CALLS_FILE", "/var/lib/node_exporter/textfile_collector/commons_talk_calls.prom")
 CALLS_POLL_SEC = float(os.environ.get("LW_CALLS_POLL_SEC", "15"))
 CALLS_STALE_SEC = float(os.environ.get("LW_CALLS_STALE_SEC", "300"))
 WARM_EVERY_SEC = float(os.environ.get("LW_WARM_EVERY_SEC", "60"))
@@ -578,7 +578,7 @@ def read_active_calls(path: str = CALLS_FILE, now: float | None = None) -> int:
 			return -1
 		with open(path) as f:
 			for line in f:
-				if line.startswith("plinth_talk_active_calls "):
+				if line.startswith("commons_talk_active_calls "):
 					return int(float(line.split()[1]))
 	except (OSError, ValueError, IndexError):
 		pass

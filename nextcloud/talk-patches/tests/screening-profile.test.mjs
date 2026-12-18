@@ -1,5 +1,5 @@
 // 0046-screening-profile.patch: the real overlay module (src/utils/screeningProfile.js), the real PHP
-// parser (tests/php/screening-rooms.php; skips without php/docker unless CI or PLINTH_REQUIRE_PHP is set),
+// parser (tests/php/screening-rooms.php; skips without php/docker unless CI or COMMONS_REQUIRE_PHP is set),
 // and static checks that the patch wires each piece where it has to act.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -20,9 +20,9 @@ const SIMULCAST = { LOW: 0, MEDIUM: 1, HIGH: 2 }
 const QUALITY = { THUMBNAIL: 0, VERY_LOW: 1, LOW: 2, MEDIUM: 3, HIGH: 4 }
 
 // --- room flag ---------------------------------------------------------------------------------
-test('only an explicit plinthScreening === true is a screening room', () => {
-  assert.equal(isScreeningConversation({ plinthScreening: true }), true)
-  for (const c of [{ plinthScreening: false }, { plinthScreening: 'true' }, {}, null, undefined]) {
+test('only an explicit commonsScreening === true is a screening room', () => {
+  assert.equal(isScreeningConversation({ commonsScreening: true }), true)
+  for (const c of [{ commonsScreening: false }, { commonsScreening: 'true' }, {}, null, undefined]) {
     assert.equal(isScreeningConversation(c), false)
   }
 })
@@ -215,10 +215,10 @@ test('the patch touches exactly the expected files', () => {
   ])
 })
 
-test('server: plinthScreening defaults false and is set after the lobby return, next to plinthEventRooms', () => {
+test('server: commonsScreening defaults false and is set after the lobby return, next to commonsEventRooms', () => {
   const h = hunk('lib/Service/RoomFormatter.php')
-  assert.match(h, /\+\t\t\t'plinthScreening' => false,/)
-  assert.match(h, /\$roomData\['plinthEventRooms'\] = EventRooms::payloadFor\(\$room\);\n\+.*\n\+\t\t\$roomData\['plinthScreening'\] = ScreeningRooms::isScreening\(\$room\);/)
+  assert.match(h, /\+\t\t\t'commonsScreening' => false,/)
+  assert.match(h, /\$roomData\['commonsEventRooms'\] = EventRooms::payloadFor\(\$room\);\n\+.*\n\+\t\t\$roomData\['commonsScreening'\] = ScreeningRooms::isScreening\(\$room\);/)
 })
 
 test('client wiring: capture, SDP, sender, advertised cap, cameras, flag', () => {
@@ -231,9 +231,9 @@ test('client wiring: capture, SDP, sender, advertised cap, cameras, flag', () =>
   assert.match(peer, /applyScreenSenderParameters\(this\.pc, maxBitrate\)/)
   assert.match(hunk('src/utils/signaling.js'), /setAdvertisedScreenBitrate\(data\?\.room\?\.bandwidth\?\.maxscreenbitrate\)/)
   const view = hunk('src/components/CallView/CallView.vue')
-  assert.match(view, /cameraLayersDuringScreening\(\{ spatial: plinthSpatialFor\(this\.plinthReceiveLevel, isMain, SIMULCAST\), temporal: SIMULCAST\.HIGH \}, this\.plinthScreeningShareActive, SIMULCAST\)/)
+  assert.match(view, /cameraLayersDuringScreening\(\{ spatial: commonsSpatialFor\(this\.commonsReceiveLevel, isMain, SIMULCAST\), temporal: SIMULCAST\.HIGH \}, this\.commonsScreeningShareActive, SIMULCAST\)/)
   assert.match(view, /setScreeningRoom\(this\.token, value\)/)
-  assert.doesNotMatch(view, /^-.*startGovernor|^-.*plinthStartReceiveGovernor/m, '0045 governor wiring untouched')
+  assert.doesNotMatch(view, /^-.*startGovernor|^-.*commonsStartReceiveGovernor/m, '0045 governor wiring untouched')
   assert.match(hunk('src/utils/webrtc/index.js'), /setScreeningRoom\(token, isScreeningConversation\(store\.getters\.conversation\(token\)\)\)/)
   const thr = hunk('src/utils/webrtc/SentVideoQualityThrottler.js')
   assert.match(thr, /cappedSentCameraQuality\(this\._getQualityForState\(\), this\._isScreeningShareActive\(\), QUALITY\.LOW\)/)
@@ -245,7 +245,7 @@ test('the governor module itself is not changed by 0046', () => {
 })
 
 // --- PHP parser ---------------------------------------------------------------------------------
-const required = Boolean(process.env.CI || process.env.PLINTH_REQUIRE_PHP)
+const required = Boolean(process.env.CI || process.env.COMMONS_REQUIRE_PHP)
 function runHarness() {
   const args = ['tests/php/screening-rooms.php']
   let result = spawnSync('php', args, { cwd: root, encoding: 'utf8' })

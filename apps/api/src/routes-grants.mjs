@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 /**
  * Admin routes for AI grants. Authenticated by the admin bearer token only; the acting admin's id
- * for the audit log comes from the X-Plinth-Actor header (a short label, not a credential).
+ * for the audit log comes from the X-Commons-Actor header (a short label, not a credential).
  *
  *   GET /api/admin/ai-grants[?groupId=]   current grants
  *   PUT /api/admin/ai-grants              { groupId, capability, enabled, hardwarePolicy? }
@@ -53,7 +53,7 @@ export function createGrantRoutes({ governance, adminToken = null, readBody }) {
       send(res, 200, { grants: governance.listGrants(groupId) });
       return true;
     }
-    const label = req.headers?.['x-plinth-actor'];
+    const label = req.headers?.['x-commons-actor'];
     const actorId = typeof label === 'string' && ACTOR_LABEL.test(label) ? label : 'admin-token';
     const body = await readBody(req);
     try {

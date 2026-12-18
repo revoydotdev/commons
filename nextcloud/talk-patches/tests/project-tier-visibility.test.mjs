@@ -6,7 +6,7 @@ import {
 	sidebarVisible,
 } from '../overlay/src/utils/projectTierVisibility.js'
 
-const mk = (attendeeId, plinthTier, inCall) => ({ attendeeId, plinthTier, inCall })
+const mk = (attendeeId, commonsTier, inCall) => ({ attendeeId, commonsTier, inCall })
 const list = [
 	mk(1, 'admin', 0),
 	mk(2, 'chair', 0),
@@ -26,16 +26,16 @@ test('undefined conversation yields an empty list', () => {
 })
 
 test('non-project room or missing flag returns the same array', () => {
-	assert.equal(filterSidebarParticipants({ plinthProjectRoom: false }, list), list)
+	assert.equal(filterSidebarParticipants({ commonsProjectRoom: false }, list), list)
 	assert.equal(filterSidebarParticipants({}, list), list)
-	assert.equal(filterSidebarParticipants({ plinthProjectRoom: 'true' }, list), list)
+	assert.equal(filterSidebarParticipants({ commonsProjectRoom: 'true' }, list), list)
 })
 
 test('project room keeps admin/chair/active and anyone in call', () => {
-	assert.deepEqual(ids(filterSidebarParticipants({ plinthProjectRoom: true }, list)), [1, 2, 3, 7, 8])
+	assert.deepEqual(ids(filterSidebarParticipants({ commonsProjectRoom: true }, list)), [1, 2, 3, 7, 8])
 })
 
-test('missing plinthTier is hidden unless in call', () => {
+test('missing commonsTier is hidden unless in call', () => {
 	assert.equal(sidebarVisible(mk(1, undefined, 0)), false)
 	assert.equal(sidebarVisible(mk(1, null, undefined)), false)
 	assert.equal(sidebarVisible(mk(1, undefined, 4)), true)
@@ -50,6 +50,6 @@ test('observer becomes visible once in call, and tier list is fixed', () => {
 
 test('does not mutate input', () => {
 	const copy = JSON.stringify(list)
-	filterSidebarParticipants({ plinthProjectRoom: true }, list)
+	filterSidebarParticipants({ commonsProjectRoom: true }, list)
 	assert.equal(JSON.stringify(list), copy)
 })

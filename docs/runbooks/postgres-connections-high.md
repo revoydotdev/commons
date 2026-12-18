@@ -5,8 +5,8 @@ Total backends > 80% of `max_connections` (100) for ≥ 5m. The portal pool caps
 
 ## First look
 ```
-${PLINTH_HOST} "sudo -u postgres psql -c \"SELECT datname, usename, state, count(*) FROM pg_stat_activity GROUP BY 1,2,3 ORDER BY 4 DESC;\""
-${PLINTH_HOST} "sudo -u postgres psql -c \"SELECT count(*), max(now()-state_change) FROM pg_stat_activity WHERE state='idle in transaction';\""
+${COMMONS_HOST} "sudo -u postgres psql -c \"SELECT datname, usename, state, count(*) FROM pg_stat_activity GROUP BY 1,2,3 ORDER BY 4 DESC;\""
+${COMMONS_HOST} "sudo -u postgres psql -c \"SELECT count(*), max(now()-state_change) FROM pg_stat_activity WHERE state='idle in transaction';\""
 ```
 
 ## Common causes

@@ -3,9 +3,9 @@ declare(strict_types=1);
 
 // Runs the real overlay GuestIdentity sign/verify and prints JSON for tests/guest-identity.test.mjs.
 // No Nextcloud classes are needed: the `use` imports are never resolved by these static calls.
-require __DIR__ . '/../../overlay/lib/Plinth/GuestIdentity.php';
+require __DIR__ . '/../../overlay/lib/Commons/GuestIdentity.php';
 
-use OCA\Talk\Plinth\GuestIdentity as G;
+use OCA\Talk\Commons\GuestIdentity as G;
 
 $secret = 'instance-secret';
 $actor = sha1('session-1');

@@ -14,11 +14,11 @@ index 9075547..8eca07b 100644
  const store = useStore()
  const groupwareStore = useGroupwareStore()
  const isMobile = useIsMobile()
--// Plinth: in project rooms the trigger carries a visible "Set Up a Meeting" label
+-// Commons: in project rooms the trigger carries a visible "Set Up a Meeting" label
 -const projectRoom = useProjectRoom()
 -const showScheduleLabel = computed(() => projectRoom.value && !isMobile.value && !upcomingEvents.value[0])
 -const triggerLabel = computed(() => showScheduleLabel.value ? t('spreed', 'Set Up a Meeting') : t('spreed', 'Upcoming meetings'))
-+// Plinth 0063: Set Up a Meeting and Next Meeting are two separate buttons. The Next Meeting button
++// Commons 0063: Set Up a Meeting and Next Meeting are two separate buttons. The Next Meeting button
 +// shows its label on non-mobile when nothing is upcoming; when an event is upcoming it shows "Meeting <time>".
 +const showNextMeetingLabel = computed(() => !isMobile.value && !upcomingEvents.value[0])
 +const nextMeetingTitle = computed(() => upcomingEvents.value[0] ? t('spreed', 'Upcoming meetings') : t('spreed', 'Next Meeting'))
@@ -31,7 +31,7 @@ index 9075547..8eca07b 100644
  <template>
 -	<div v-if="conversation">
 +	<div v-if="conversation" class="calendar-events-triggers">
-+		<!-- Plinth 0063: Set Up a Meeting opens the config directly; it is its own button. -->
++		<!-- Commons 0063: Set Up a Meeting opens the config directly; it is its own button. -->
 +		<NcButton
 +			v-if="canScheduleMeeting"
 +			class="upcoming-meeting"
@@ -53,8 +53,8 @@ index 9075547..8eca07b 100644
 +			:noFocusTrap="upcomingEvents.length === 0"
  			popupRole="dialog">
  			<template #trigger>
--				<!-- Plinth 0055: primary (purple, white text) like Start Call and Public Link -->
-+				<!-- Plinth 0055/0063: the Next Meeting button; primary like Start Call and Public Link. -->
+-				<!-- Commons 0055: primary (purple, white text) like Start Call and Public Link -->
++				<!-- Commons 0055/0063: the Next Meeting button; primary like Start Call and Public Link. -->
  				<NcButton
  					class="upcoming-meeting"
  					variant="primary"
@@ -94,7 +94,7 @@ index 9075547..8eca07b 100644
  	text-align: center;
  }
  
-+// Plinth 0063: Set Up a Meeting and Next Meeting sit side by side.
++// Commons 0063: Set Up a Meeting and Next Meeting sit side by side.
 +.calendar-events-triggers {
 +	display: flex;
 +	align-items: center;

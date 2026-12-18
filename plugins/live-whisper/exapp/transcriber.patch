@@ -4,7 +4,7 @@
  
  LOGGER = logging.getLogger("lt.transcriber")
  
-+# Plinth patch: browsers all but stop sending audio when a speaker goes quiet (Opus DTX;
++# Commons patch: browsers all but stop sending audio when a speaker goes quiet (Opus DTX;
 +# measured ~15% of real-time on a live call), so collecting MAX_AUDIO_FRAMES before sending held the
 +# end of every sentence for seconds, until enough sparse frames trickled in. When no frame arrives for
 +# DTX_GAP_SEC, send what is buffered plus that much silence, so the recogniser sees the pause in real time.
@@ -42,7 +42,7 @@
  					dataframes_len = new_len
  
  				frames.clear()
-+				if gap:  # Plinth: no audio for DTX_GAP_SEC: the gap is silence
++				if gap:  # Commons: no audio for DTX_GAP_SEC: the gap is silence
 +					new_len = dataframes_len + len(_DTX_SILENCE)
 +					if new_len > len(dataframes):
 +						dataframes.extend(b"\x00" * (new_len - len(dataframes)))

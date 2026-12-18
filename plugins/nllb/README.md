@@ -1,10 +1,10 @@
-# Plinth NLLB translation sidecar
+# Commons NLLB translation sidecar
 
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- Copyright SL Revoy / Plinth contributors -->
+<!-- Copyright SL Revoy / Commons contributors -->
 
 Self-hosted NLLB-200 (Meta's 200-language translation model) HTTP service for
-Plinth. It is intentionally lazy-loading and single-flight so it can share a
+Commons. It is intentionally lazy-loading and single-flight so it can share a
 CUDA GPU with other work, or run on CPU when no GPU is available.
 
 ## Contract
@@ -22,7 +22,7 @@ CUDA GPU with other work, or run on CPU when no GPU is available.
 | --- | --- |
 | `app.py` | FastAPI application: lazy load, idle unload, serialized inference. |
 | `requirements.txt` | Pinned Python dependencies. |
-| `plinth-nllb.service` | Hardened systemd unit listening on `127.0.0.1:8084`. |
+| `commons-nllb.service` | Hardened systemd unit listening on `127.0.0.1:8084`. |
 | `README.md` | This guide. |
 
 ## Behaviour
@@ -42,7 +42,7 @@ CUDA GPU with other work, or run on CPU when no GPU is available.
   | `NLLB_MAX_LENGTH` | `512` | Maximum generated tokens |
   | `HF_HOME` | set by the unit | Writable model cache |
 
-  Put optional overrides in `/etc/plinth/nllb.env` (root-owned, mode `0600`).
+  Put optional overrides in `/etc/commons/nllb.env` (root-owned, mode `0600`).
 
 ## Install
 
@@ -50,15 +50,15 @@ Create the service account if it does not exist, then install the code and
 unit:
 
 ```bash
-sudo useradd --system --home /opt/plinth-nllb --shell /usr/sbin/nologin plinth
-sudo install -d -m 0755 /opt/plinth-nllb
-sudo cp app.py requirements.txt /opt/plinth-nllb/
-sudo python3 -m venv /opt/plinth-nllb/.venv
-sudo /opt/plinth-nllb/.venv/bin/pip install -r /opt/plinth-nllb/requirements.txt
+sudo useradd --system --home /opt/commons-nllb --shell /usr/sbin/nologin commons
+sudo install -d -m 0755 /opt/commons-nllb
+sudo cp app.py requirements.txt /opt/commons-nllb/
+sudo python3 -m venv /opt/commons-nllb/.venv
+sudo /opt/commons-nllb/.venv/bin/pip install -r /opt/commons-nllb/requirements.txt
 
-sudo install -m 0644 plinth-nllb.service /etc/systemd/system/
+sudo install -m 0644 commons-nllb.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now plinth-nllb.service
+sudo systemctl enable --now commons-nllb.service
 ```
 
 Install a PyTorch build matching your CUDA runtime before starting the service
@@ -76,9 +76,9 @@ curl -s http://127.0.0.1:8084/translate \
 
 ## Remote portal use
 
-Plinth can reach the sidecar through a private tunnel or private network. If
+Commons can reach the sidecar through a private tunnel or private network. If
 the API host is separate from the GPU host, forward the loopback port over SSH
-(for example `autossh -R 127.0.0.1:8084:127.0.0.1:8084 plinth@${PLINTH_HOST}`)
-or set the Plinth translation upstream URL to the reachable endpoint (for
-example `http://${PLINTH_HOST}:8084`). Keep the sidecar bound to loopback and do
+(for example `autossh -R 127.0.0.1:8084:127.0.0.1:8084 commons@${COMMONS_HOST}`)
+or set the Commons translation upstream URL to the reachable endpoint (for
+example `http://${COMMONS_HOST}:8084`). Keep the sidecar bound to loopback and do
 not expose port 8084 to the public internet; the service has no authentication.

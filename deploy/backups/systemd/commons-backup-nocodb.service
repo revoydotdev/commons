@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Commons contributors
+#
+# Install as /etc/systemd/system/commons-backup-nocodb.service.
+# Configuration is read by the script from /etc/commons/backup.env.
+
+[Unit]
+Description=Commons NocoDB database backup
+Documentation=file:/usr/local/lib/commons/README.md
+Wants=postgresql.service
+After=postgresql.service
+StartLimitIntervalSec=3600
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+# Dump contains the application database.
+UMask=0077
+ExecStart=/usr/local/lib/commons/backup-nocodb.sh
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=1h
+StandardOutput=journal
+StandardError=journal

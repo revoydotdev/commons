@@ -1,6 +1,6 @@
-# Runbook: host patch upgrade (${PLINTH_HOST})
+# Runbook: host patch upgrade (${COMMONS_HOST})
 
-Use this before any `pacman -Syu` on `${PLINTH_HOST}`. It is a checklist, not an
+Use this before any `pacman -Syu` on `${COMMONS_HOST}`. It is a checklist, not an
 automation. Record the pre-upgrade state locally (pending package count, watched
 package versions, last full upgrade, running kernel, uptime) rather than
 committing host-specific snapshots here.
@@ -15,30 +15,30 @@ committing host-specific snapshots here.
 ## Steps
 
 1. Check what is pending, read-only:
-   `${PLINTH_HOST} "checkupdates | wc -l; checkupdates | grep -E '^(linux|nodejs|openssl|nginx|php-legacy|postgresql|redis|authelia) '"`
+   `${COMMONS_HOST} "checkupdates | wc -l; checkupdates | grep -E '^(linux|nodejs|openssl|nginx|php-legacy|postgresql|redis|authelia) '"`
 2. Soname check for AUR and foreign binaries before any soname bump, such as
    OpenSSL 4:
    For each foreign package's binaries, run `ldd` and look for `libssl.so.3`
    or `not found`. Use `pacman -Qm` for the list, then `pacman -Ql <pkg>` to find
    the binaries under `/usr/bin` and `/usr/lib`. Run the check through
-   `${PLINTH_HOST}` and read only the output lines.
+   `${COMMONS_HOST}` and read only the output lines.
    Each line that names `libssl.so.3` needs `openssl-3` present. Each `not found`
    line must be fixed before the upgrade.
-3. Take a backup check. Confirm `plinth-backup-postgres.timer` and
-   `plinth-offsite-backup.timer` have run in the last 24 h. Do not upgrade on a
+3. Take a backup check. Confirm `commons-backup-postgres.timer` and
+   `commons-offsite-backup.timer` have run in the last 24 h. Do not upgrade on a
    stale backup.
 4. Confirm the Nextcloud pin is still in place and that no blocking app has
    moved (`IgnorePkg`, then the weekly app compatibility check in the
    repository's Nextcloud advisory).
 5. Upgrade with `sudo pacman -Syu`, run interactively. Never run `-Sy` alone.
 6. After the upgrade:
-   - `nodejs`: `sudo systemctl restart plinth-api plinth-job-worker`
+   - `nodejs`: `sudo systemctl restart commons-api commons-job-worker`
      (both read `server/.env.production`).
    - `openssl`: check `ldd` on the Authelia and redis binaries as in step 2.
    - `linux`: reboot in a quiet window, then check `uname -r` and
      `systemctl --failed`. Services are `Restart=on-failure`, so most return on
      their own.
-7. Verify. `systemctl --failed` is empty. `plinth_systemd_failed_units` is 0.
+7. Verify. `systemctl --failed` is empty. `commons_systemd_failed_units` is 0.
    `/api/healthz` returns 200. A portal tile opens Nextcloud through SSO.
    `redis-cli ping` returns PONG. `journalctl -p err -b --no-pager | tail`
    shows nothing new.

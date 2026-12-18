@@ -69,9 +69,9 @@ test('all expected portal files exist', async () => {
   }
 });
 
-test('package.json declares @plinth/web with React 18, Vite, and required scripts', async () => {
+test('package.json declares @commons/web with React 18, Vite, and required scripts', async () => {
   const pkg = JSON.parse(await readSource('package.json'));
-  assert.equal(pkg.name, '@plinth/web');
+  assert.equal(pkg.name, '@commons/web');
   assert.equal(pkg.type, 'module');
   assert.equal(pkg.license, 'AGPL-3.0-or-later');
   assert.equal(pkg.private, true);

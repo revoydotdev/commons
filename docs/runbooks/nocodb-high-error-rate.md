@@ -5,9 +5,9 @@ Portal→NocoDB error rate > 5% of timed requests for ≥ 10m (`nocodb_request_e
 
 ## First look
 ```
-${PLINTH_HOST} "curl -s http://127.0.0.1:5000/metrics | grep nocodb_request_errors_total"
-${PLINTH_HOST} "sudo tail -n 100 /var/www/${ORG_DOMAIN}/server/logs/error.log | grep -i nocodb"
-${PLINTH_HOST} "sudo systemctl status nocodb --no-pager | head"
+${COMMONS_HOST} "curl -s http://127.0.0.1:5000/metrics | grep nocodb_request_errors_total"
+${COMMONS_HOST} "sudo tail -n 100 /var/www/${ORG_DOMAIN}/server/logs/error.log | grep -i nocodb"
+${COMMONS_HOST} "sudo systemctl status nocodb --no-pager | head"
 ```
 The `error_class` label tells you the failure mode: `422` (bad where/sort/fields), `redirect` (wrong NOCODB_BASE_URL — see NocoDBIntegrationRedirect), `5xx`/`4xx`, `timeout`, `json-parse`, `network`.
 

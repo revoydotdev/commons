@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Commons contributors
+#
+# Install as /etc/systemd/system/commons-collective-parity.service.
+# Configuration comes from /etc/commons/commons.env (ORG_DOMAIN, COMMONS_ROOT,
+# TEXTFILE_DIR, plus optional NEXTCLOUD_DB / NEXTCLOUD_DB_USER).
+[Unit]
+Description=Commons groupfolder/Collective group-parity probe (textfile metric)
+After=postgresql.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/commons/commons.env
+# Root: needs runuser -> postgres for the DB read and write access to the
+# node_exporter textfile collector directory.
+ExecStart=/bin/bash ${COMMONS_ROOT}/deploy/monitoring/probes/check-collective-parity.sh

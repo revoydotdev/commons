@@ -1,9 +1,9 @@
 /**
- * Plugin contract shared by Plinth integrations.
+ * Plugin contract shared by Commons integrations.
  * @license AGPL-3.0-or-later
  */
 
-import type { DriftReport, HealthReport, MemberProfile } from '@plinth/contracts';
+import type { DriftReport, HealthReport, MemberProfile } from '@commons/contracts';
 
 export type MaybePromise<T> = T | Promise<T>;
 

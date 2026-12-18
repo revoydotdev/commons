@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 
 /*
- * Plinth member account settings.
+ * Commons member account settings.
  * License: AGPL-3.0-or-later
- * Copyright SL Revoy / Plinth contributors
+ * Copyright SL Revoy / Commons contributors
  */
 
 function normalizeSession(payload) {

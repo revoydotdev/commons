@@ -1,8 +1,8 @@
 /**
- * Plinth project-room sidebar visibility. Pure ESM, no imports.
+ * Commons project-room sidebar visibility. Pure ESM, no imports.
  *
- * In a project room the server tags the room payload with `plinthProjectRoom`
- * and each participant with `plinthTier` (admin|chair|active|observer|null).
+ * In a project room the server tags the room payload with `commonsProjectRoom`
+ * and each participant with `commonsTier` (admin|chair|active|observer|null).
  * Observers are hidden from the sidebar unless they are currently in the call.
  */
 
@@ -13,7 +13,7 @@ export const VISIBLE_TIERS = ['admin', 'chair', 'active']
  * @return {boolean}
  */
 export function sidebarVisible(p) {
-	return (p?.inCall ?? 0) !== 0 || VISIBLE_TIERS.includes(p?.plinthTier)
+	return (p?.inCall ?? 0) !== 0 || VISIBLE_TIERS.includes(p?.commonsTier)
 }
 
 /**
@@ -26,10 +26,10 @@ export function filterSidebarParticipants(conversation, participants) {
 		// nothing known yet for this token
 		return []
 	}
-	if (conversation.plinthProjectRoom !== true) {
+	if (conversation.commonsProjectRoom !== true) {
 		// non-project room, or enforcement switch off
 		return participants
 	}
-	// missing plinthTier => hidden unless in call
+	// missing commonsTier => hidden unless in call
 	return participants.filter(sidebarVisible)
 }

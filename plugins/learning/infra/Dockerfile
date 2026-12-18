@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
 # Moodle 5.3 LTS on PHP 8.3 + Apache. Every source is pinned by tag AND by commit; the build
 # fails if a tag has moved. Update a pin deliberately (see ../README.md "Upgrade notes").
@@ -37,9 +37,9 @@ RUN set -eu; \
     clone_pinned https://github.com/willianmano/moodle-theme_moove.git "" "${MOOVE_SHA}" /var/www/html/public/theme/moove; \
     chown -R www-data:www-data /var/www/html
 
-COPY --chown=www-data:www-data theme/plinth /var/www/html/public/theme/plinth
-COPY --chown=www-data:www-data cli /var/www/html/plinth-cli
-COPY --chown=www-data:www-data seed /var/www/html/plinth-seed
+COPY --chown=www-data:www-data theme/commons /var/www/html/public/theme/commons
+COPY --chown=www-data:www-data cli /var/www/html/commons-cli
+COPY --chown=www-data:www-data seed /var/www/html/commons-seed
 
 COPY apache-moodle.conf /etc/apache2/sites-available/000-default.conf
 COPY php.ini /usr/local/etc/php/conf.d/zz-moodle.ini

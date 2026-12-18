@@ -21,7 +21,7 @@ committed.
 
 | Variable | Default | Used for |
 |---|---|---|
-| `THEME_NAME` | `plinth` | theme name and file name (`[a-z0-9-]+`) |
+| `THEME_NAME` | `commons` | theme name and file name (`[a-z0-9-]+`) |
 | `THEME_ACCENT` | `#1f5fbf` | links, buttons, focus rings |
 | `THEME_TEXT` | `#1a1a1a` | body text and headings |
 | `THEME_BG` | `#ffffff` | page background |

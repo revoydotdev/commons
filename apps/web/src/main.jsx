@@ -7,7 +7,7 @@ import './styles/app.css';
 
 const container = document.getElementById('root');
 if (!container) {
-  throw new Error('Plinth portal root element #root is missing.');
+  throw new Error('Commons portal root element #root is missing.');
 }
 
 createRoot(container).render(

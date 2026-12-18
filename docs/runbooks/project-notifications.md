@@ -2,11 +2,11 @@
 
 **Alerts:** `MemberDigestSchedulerStale`, `MemberDigestNoRecentSuccess`,
 `MemberDigestNeverSucceeded`, `MemberDigestDeadLettered`
-(group `plinth-member-digest` in `docs/infra/monitoring/prometheus/rules/plinth.yml`).
+(group `commons-member-digest` in `docs/infra/monitoring/prometheus/rules/commons.yml`).
 **Spec:** `docs/plans/project-notifications-spec.md` section 4. The first half of this file is
 slice 1 (the digest); "Message Board email and reply by email" at the end covers slices 2 and 3
 (alerts `BoardMailPollerStale`, `BoardMailPollFailing`, `BoardMailCircuitOpen`, `BoardMailDeadLettered`,
-`BoardReplyNextcloudUnavailable`, group `plinth-board-mail`).
+`BoardReplyNextcloudUnavailable`, group `commons-board-mail`).
 
 ## What sends what
 
@@ -14,10 +14,10 @@ One email a day, 07:00 America/New_York, from `digest@`, summarising board posts
 comments, mentions, Deck and calendar changes in the member's projects. Nothing else
 in slice 1 sends mail; Nextcloud's own mail is locked down separately (spec section 3).
 
-Flow: `plinth-api` cron `5 * * * *` (NY time) -> `POST .../internal/notify/digest/recipients`
--> one durable job `member.digest {uid, date}` per recipient -> `plinth-job-worker` calls
+Flow: `commons-api` cron `5 * * * *` (NY time) -> `POST .../internal/notify/digest/recipients`
+-> one durable job `member.digest {uid, date}` per recipient -> `commons-job-worker` calls
 `.../internal/notify/digest/collect`, renders, sends through the Mailgun HTTP API (tag
-`plinth-digest`) and records the row in `pn_digest_sends`. Replies to `digest@` and `board@` are
+`commons-digest`) and records the row in `pn_digest_sends`. Replies to `digest@` and `board@` are
 dropped by the inbound webhook.
 
 ## Switches
@@ -29,7 +29,7 @@ dropped by the inbound webhook.
 | portal | `MEMBER_DIGEST_DRYRUN_DIR`, `MEMBER_DIGEST_MAX_PER_RUN`, `MEMBER_DIGEST_HOUR`, `MEMBER_DIGEST_FROM` | optional; defaults in `memberDigest.service.ts` |
 | Nextcloud | app config `projecthub email_mode` | unset or `off` makes every internal call answer 503 |
 
-After any env change restart **both** `plinth-api` and `plinth-job-worker`
+After any env change restart **both** `commons-api` and `commons-job-worker`
 (the worker loads the env at its own boot). Pause everything: set `MEMBER_DIGEST_MODE=off`
 and restart both; or set `email_mode` to `off` in Nextcloud (jobs then finish as `skipped`).
 
@@ -43,22 +43,22 @@ and restart both; or set `email_mode` to `off` in Nextcloud (jobs then finish as
    `MEMBER_DIGEST_MODE=dryrun`, `MEMBER_DIGEST_PILOT_UIDS=<uids>`. Optional:
    `PN_PUBLIC_BASE_URL` (apex, default `https://${ORG_DOMAIN}`),
    `PROJECTHUB_INTERNAL_URL`, `PROJECTHUB_INTERNAL_HOST`. Never use a `www` URL.
-4. Create the dry-run directory writable by the `http` user (default `/var/lib/plinth-digest/dryrun`).
+4. Create the dry-run directory writable by the `http` user (default `/var/lib/commons-digest/dryrun`).
 5. Apply the project-notifications digest migration under `server/migrations/` (creates `pn_digest_sends`).
 6. Install the nginx config with `./deploy.sh --nginx-only` (adds the loopback-only rule and
    the port 80 loopback pass-through).
 7. Nextcloud: `occ config:app:set projecthub email_mode --value digest`.
-8. Check the API (below), restart `plinth-api` and `plinth-job-worker`, read the dry-run files,
+8. Check the API (below), restart `commons-api` and `commons-job-worker`, read the dry-run files,
    then move to `pilot`, then `on`.
 9. Mailgun: add the existing event webhook for `complained` and `failed` if it is not already
-   sending them (same endpoint as the listserv; the tag `plinth-digest` routes them).
+   sending them (same endpoint as the listserv; the tag `commons-digest` routes them).
 
 ## Health check
 
 ```bash
 # Unsigned: must answer 401 (or 503 when email_mode is off). A 301 means the port 80 rule is missing;
 # a 404 means the loopback exception is not matching.
-${PLINTH_HOST} "curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: ${ORG_DOMAIN}' http://127.0.0.1/cloud/index.php/apps/projecthub/internal/notify/health"
+${COMMONS_HOST} "curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: ${ORG_DOMAIN}' http://127.0.0.1/cloud/index.php/apps/projecthub/internal/notify/health"
 # From outside: must be 404
 curl -s -o /dev/null -w '%{http_code}\n' https://${ORG_DOMAIN}/cloud/index.php/apps/projecthub/internal/notify/health
 ```
@@ -67,15 +67,15 @@ A signed `health` call from the portal side returns `{ok, mode, collectives, ann
 
 ## Triage
 
-**Scheduler stale.** `journalctl -u plinth-api | grep -i member-digest`. The tick logs at
+**Scheduler stale.** `journalctl -u commons-api | grep -i member-digest`. The tick logs at
 info only when it enqueues; a tick with mode `off` is silent. `member_digest_scheduler_last_run_timestamp_seconds`
 on `/metrics` says when it last ran.
 
 **Dead letter or no success.**
 
 ```bash
-${PLINTH_HOST} "psql 'postgresql://plinth@127.0.0.1:5432/plinth_portal?sslmode=disable' -c \"SELECT id, status, attempts, left(last_error,160) FROM background_jobs WHERE job_type='member.digest' ORDER BY id DESC LIMIT 10\""
-${PLINTH_HOST} "psql '...' -c \"SELECT outcome, count(*) FROM pn_digest_sends WHERE digest_date > current_date - 7 GROUP BY 1\""
+${COMMONS_HOST} "psql 'postgresql://commons@127.0.0.1:5432/commons_portal?sslmode=disable' -c \"SELECT id, status, attempts, left(last_error,160) FROM background_jobs WHERE job_type='member.digest' ORDER BY id DESC LIMIT 10\""
+${COMMONS_HOST} "psql '...' -c \"SELECT outcome, count(*) FROM pn_digest_sends WHERE digest_date > current_date - 7 GROUP BY 1\""
 ```
 
 Common causes: 401 `unauthorized` (secret differs between portal and Nextcloud, or the clock
@@ -94,15 +94,15 @@ commit). **Never resend an `unknown`**: look the message up in Mailgun by `mailg
 effective level and global setting in ProjectHub. Observers get a digest only when
 at least one of their projects is at digest level.
 
-**Complaints and bounces.** A `complained` event for tag `plinth-digest` turns all group email off for
+**Complaints and bounces.** A `complained` event for tag `commons-digest` turns all group email off for
 that member in Nextcloud. A permanent `failed` marks their last row `bounced`; the job then skips
 that address until the portal email changes.
 
 ## Metrics note
 
 `member_digest_*` counters are recorded by whichever process runs the job. The job runs in
-`plinth-job-worker`, which Prometheus does not scrape, so alerts use the scheduler gauges from
-`plinth-api` plus the background-job probe (`plinth_background_job_*`). The ledger table is the
+`commons-job-worker`, which Prometheus does not scrape, so alerts use the scheduler gauges from
+`commons-api` plus the background-job probe (`commons_background_job_*`). The ledger table is the
 per-run source of truth.
 
 # Message Board email and reply by email
@@ -113,10 +113,10 @@ Immediate email for new Message Board posts and comments, and posting a Board co
 to that email. **Nextcloud decides who is mailed** (level, mentions, picks, global off, tier); the
 portal never re-interprets levels, it only mails the recipients Nextcloud returns.
 
-Flow: `plinth-api` cron `* * * * *` -> `POST .../internal/notify/events` (cursors in `pn_event_cursor`,
+Flow: `commons-api` cron `* * * * *` -> `POST .../internal/notify/events` (cursors in `pn_event_cursor`,
 a missing cursor means "start from now") -> rows in `pn_events` -> durable job `projecthub.board-fanout
 {eventKey}` (comments are delayed `PN_COALESCE_SECONDS`, default 120, and merged per post) ->
-`plinth-job-worker` calls `.../notify/collect`, renders, sends through Mailgun (tag `plinth-board`, from
+`commons-job-worker` calls `.../notify/collect`, renders, sends through Mailgun (tag `commons-board`, from
 `board@`) and writes one `pn_deliveries` row per recipient **before** the Mailgun call.
 
 Reply: the mail's `Reply-To` is `post+<token>@${ORG_DOMAIN}`. Mailgun posts it to the
@@ -137,7 +137,7 @@ outcome in `email_reply_posts`.
 | Nextcloud | app config `projecthub email_mode` | off makes notify calls answer 503 |
 | Nextcloud | app config `projecthub email_reply_mode` | off makes the email-reply call answer 503 (members then get a one-a-day notice) |
 
-Restart **both** `plinth-api` and `plinth-job-worker` after any env change.
+Restart **both** `commons-api` and `commons-job-worker` after any env change.
 
 ## First-time setup (names only)
 
@@ -148,20 +148,20 @@ Restart **both** `plinth-api` and `plinth-job-worker` after any env change.
    `PROJECTHUB_EMAIL_REPLY_SECRET`, then `PROJECT_NOTIFY_MODE=dryrun` and `PROJECT_NOTIFY_PILOT_UIDS`.
 4. Nextcloud: `email_mode` must include board mail; set `email_reply_mode` last.
 5. Restart both services; read the dry-run files; move to `pilot`, then `on`.
-6. Mailgun: the existing event webhook must receive `complained` and `failed` for tag `plinth-board` too
+6. Mailgun: the existing event webhook must receive `complained` and `failed` for tag `commons-board` too
    (same endpoint). Inbound route already forwards `*@${ORG_DOMAIN}`.
 7. Only after mail is live, set `EMAIL_REPLY_POSTING=on` and `email_reply_mode`.
 
 ## Triage
 
-**Poller stale / failing.** `journalctl -u plinth-api | grep project-notify`. A repeating failure is
+**Poller stale / failing.** `journalctl -u commons-api | grep project-notify`. A repeating failure is
 logged once. 503 = `email_mode` off in Nextcloud, 401 = secret mismatch or clock skew over 120 s,
 403 = not loopback / `www` URL.
 
 **Circuit breaker open.** More than `PN_CIRCUIT_MAX_EVENTS` real events in the window (a bulk import or
 a loop). Sending is held and cursors do not move. Look at `SELECT kind, author_uid, count(*) FROM
 pn_events WHERE created_at > now() - interval '30 minutes' GROUP BY 1,2`. If the burst is legitimate
-or junk, set `PN_CIRCUIT_RESET=1`, restart `plinth-api`, then **remove it again**: events up to the
+or junk, set `PN_CIRCUIT_RESET=1`, restart `commons-api`, then **remove it again**: events up to the
 reset moment are skipped (`skip_reason = circuit_reset`), never mailed late.
 
 **Dead letter.** `SELECT id, attempts, left(last_error,160) FROM background_jobs WHERE
@@ -193,14 +193,14 @@ a ProjectHub-owned comment reader and core's DAV/Comments UI would still fail on
 `EMAIL_REPLY_MAX_CHARS` can only lower it. Over the limit, the portal asks Nextcloud with an empty
 text (which runs every check and posts nothing) to get the links for the notice.
 
-**Complaints and bounces.** `complained` for tag `plinth-board` turns all group email off for that member
+**Complaints and bounces.** `complained` for tag `commons-board` turns all group email off for that member
 (matched by address hash against `pn_deliveries`); a permanent `failed` marks the row `bounced` and
-the fanout skips that address until the portal email changes. Notices use tag `plinth-board-notice`,
+the fanout skips that address until the portal email changes. Notices use tag `commons-board-notice`,
 which is deliberately ignored here.
 
 ## Metrics note
 
 `project_notify_poll_*`, `project_notify_mode`, `project_notify_circuit_open` and
-`email_reply_outcomes_total` come from `plinth-api` (scraped). `project_notify_deliveries_total` and
-`project_notify_events_total{outcome}` for fanout are recorded in `plinth-job-worker` (not scraped); use
+`email_reply_outcomes_total` come from `commons-api` (scraped). `project_notify_deliveries_total` and
+`project_notify_events_total{outcome}` for fanout are recorded in `commons-job-worker` (not scraped); use
 the background-job probe and `pn_deliveries`.

@@ -5,9 +5,9 @@
 
 ## First look
 ```
-${PLINTH_HOST} "curl -s -o /dev/null -w '%{http_code}\n' https://${ORG_DOMAIN}/"
-${PLINTH_HOST} "curl -s https://${ORG_DOMAIN}/api/healthz | python3 -m json.tool"
-${PLINTH_HOST} "sudo systemctl status nginx --no-pager | head"
+${COMMONS_HOST} "curl -s -o /dev/null -w '%{http_code}\n' https://${ORG_DOMAIN}/"
+${COMMONS_HOST} "curl -s https://${ORG_DOMAIN}/api/healthz | python3 -m json.tool"
+${COMMONS_HOST} "sudo systemctl status nginx --no-pager | head"
 ```
 Check the `instance` label to see which target.
 

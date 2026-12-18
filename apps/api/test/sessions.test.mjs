@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 
 /**
  * Portal sign-in through the composed app: login -> cookies -> /api/auth/session and /graphql,
@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createPlinthApp } from '../src/app.mjs';
+import { createCommonsApp } from '../src/app.mjs';
 import { loadAuthOptionsFromEnv, loadSecretsFromEnv } from '../src/server.mjs';
 import { createAddressMatcher } from '../src/sessions.mjs';
 import { signJwt } from '../../../modules/auth/jwt.mjs';
@@ -37,7 +37,7 @@ function identity() {
 }
 
 async function start({ trustedProxy } = {}) {
-  const app = createPlinthApp({
+  const app = createCommonsApp({
     config,
     enabledPlugins: ['tables-native'],
     query: createMemoryQuery(),
@@ -239,7 +239,7 @@ test('webmail and listserv routes are admin-only; forum status needs a session',
 });
 
 test('without a session secret there is no sign-in, but static bearer tokens still work', async () => {
-  const app = createPlinthApp({
+  const app = createCommonsApp({
     config, enabledPlugins: ['tables-native'], query: createMemoryQuery(), identity: identity(),
     secrets: { viewerTokens: { editor: STATIC } },
   });
@@ -252,19 +252,19 @@ test('without a session secret there is no sign-in, but static bearer tokens sti
   } finally {
     await app.close();
   }
-  assert.throws(() => createPlinthApp({ config, enabledPlugins: [], secrets: { sessionSecret: 'short' } }), /32 characters/);
+  assert.throws(() => createCommonsApp({ config, enabledPlugins: [], secrets: { sessionSecret: 'short' } }), /32 characters/);
 });
 
 test('env loading: session secret, viewer tokens, trusted proxy settings', async () => {
-  const s = await loadSecretsFromEnv({ PLINTH_SESSION_SECRET: SECRET, PLINTH_VIEWER_TOKENS: '{"editor":"0123456789abcdef"}' });
+  const s = await loadSecretsFromEnv({ COMMONS_SESSION_SECRET: SECRET, COMMONS_VIEWER_TOKENS: '{"editor":"0123456789abcdef"}' });
   assert.equal(s.sessionSecret, SECRET);
   assert.deepEqual(s.viewerTokens, { editor: '0123456789abcdef' });
-  await assert.rejects(() => loadSecretsFromEnv({ PLINTH_VIEWER_TOKENS: '{"a":"short"}' }), /16\+ characters/);
-  await assert.rejects(() => loadSecretsFromEnv({ PLINTH_SESSION_SECRET: 'short' }), /32 characters/);
+  await assert.rejects(() => loadSecretsFromEnv({ COMMONS_VIEWER_TOKENS: '{"a":"short"}' }), /16\+ characters/);
+  await assert.rejects(() => loadSecretsFromEnv({ COMMONS_SESSION_SECRET: 'short' }), /32 characters/);
   assert.deepEqual(loadAuthOptionsFromEnv({}).trustedProxy, { enabled: false, addresses: [] });
-  const on = loadAuthOptionsFromEnv({ PLINTH_TRUST_FORWARD_AUTH: 'true', PLINTH_TRUSTED_PROXIES: '127.0.0.1, 198.51.100.0/24', PLINTH_COOKIE_SECURE: 'false', PLINTH_COOKIE_DOMAIN: 'example.org' });
+  const on = loadAuthOptionsFromEnv({ COMMONS_TRUST_FORWARD_AUTH: 'true', COMMONS_TRUSTED_PROXIES: '127.0.0.1, 198.51.100.0/24', COMMONS_COOKIE_SECURE: 'false', COMMONS_COOKIE_DOMAIN: 'example.org' });
   assert.deepEqual(on, { cookie: { domain: 'example.org', secure: false }, trustedProxy: { enabled: true, addresses: ['127.0.0.1', '198.51.100.0/24'] } });
-  assert.throws(() => loadAuthOptionsFromEnv({ PLINTH_TRUST_FORWARD_AUTH: 'true' }), /TRUSTED_PROXIES/);
+  assert.throws(() => loadAuthOptionsFromEnv({ COMMONS_TRUST_FORWARD_AUTH: 'true' }), /TRUSTED_PROXIES/);
 });
 
 test('address matcher handles IPv4-mapped IPv6, CIDR and exact entries', () => {

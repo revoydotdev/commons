@@ -78,7 +78,7 @@ function renderProjectCard(array $c): void {
             <?php if ($logoUrl !== '') { ?>
             <img class="ph-welcome-logo" src="<?php p($logoUrl); ?>" alt="" width="144" height="144">
             <?php } ?>
-            <p class="ph-welcome-title">Welcome to Plinth's <span class="ph-welcome-subtitle">Workflow Management Platform</span></p>
+            <p class="ph-welcome-title">Welcome to Commons's <span class="ph-welcome-subtitle">Workflow Management Platform</span></p>
         </div>
 
         <?php if (!empty($_['showNotifyIntro'])) {

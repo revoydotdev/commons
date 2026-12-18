@@ -1,5 +1,5 @@
 /**
- * Shared contracts for Plinth plugins and services.
+ * Shared contracts for Commons plugins and services.
  * @license AGPL-3.0-or-later
  */
 

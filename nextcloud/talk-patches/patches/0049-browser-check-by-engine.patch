@@ -16,7 +16,7 @@ index 069f95b..3638693 100644
 +	|| isIE
 +
 +/**
-+ * Plinth 0049: judge support by engine and WebRTC, not by brand name.
++ * Commons 0049: judge support by engine and WebRTC, not by brand name.
 + * Upstream only trusted a fixed list of names, so modern browsers built on
 + * Blink, WebKit or Gecko (Ecosia and other iOS browsers, Samsung Internet,
 + * Vivaldi, Arc, DuckDuckGo, in-app browsers) got a permanent "not fully

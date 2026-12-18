@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 import json
 import os
 import sys
@@ -14,9 +14,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 INSTALLER = os.path.dirname(HERE)
 ROOT = os.path.dirname(INSTALLER)
 sys.path.insert(0, INSTALLER)
-sys.path.insert(0, os.path.join(INSTALLER, "plinth_setup"))
+sys.path.insert(0, os.path.join(INSTALLER, "commons_setup"))
 from gui import server as S  # noqa: E402
-from plinth_setup import resolve as R  # noqa: E402
+from commons_setup import resolve as R  # noqa: E402
 from test_apply import running_host  # noqa: E402
 
 CATALOG = R.load_catalog()
@@ -72,7 +72,7 @@ class TokenGateTests(unittest.TestCase):
     def test_token_accepted_as_query_header_and_bearer(self):
         with Live() as s:
             self.assertEqual(s.req("GET", f"/?token={s.token}")[0], 200)
-            self.assertEqual(s.req("GET", "/api/catalog", headers={"X-Plinth-Token": s.token})[0], 200)
+            self.assertEqual(s.req("GET", "/api/catalog", headers={"X-Commons-Token": s.token})[0], 200)
             self.assertEqual(s.req("GET", "/api/catalog", headers={"Authorization": "Bearer " + s.token})[0], 200)
 
     def test_compare_is_constant_time(self):
@@ -122,7 +122,7 @@ class PlanTests(unittest.TestCase):
     def test_plan_endpoint_matches_resolve(self):
         with Live() as s:
             code, body = s.req("POST", "/api/plan", body={"select": ["nocodb", "compute"], "domain": "example.org", "admin_email": "a@example.org"},
-                               headers={"X-Plinth-Token": s.token})
+                               headers={"X-Commons-Token": s.token})
             self.assertEqual(code, 200)
             got = json.loads(body)
             want = R.resolve(CATALOG, ["nocodb", "compute"], domain="example.org", admin_email="a@example.org").to_dict()
@@ -131,7 +131,7 @@ class PlanTests(unittest.TestCase):
     def test_conflict_is_a_400_with_detail(self):
         with Live() as s:
             code, body = s.req("POST", "/api/plan", body={"select": ["nocodb", "tables-native"], "domain": "example.org"},
-                               headers={"X-Plinth-Token": s.token})
+                               headers={"X-Commons-Token": s.token})
             self.assertEqual(code, 400)
             self.assertEqual(json.loads(body)["conflicts"][0]["key"], "tables/v1")
 
@@ -146,7 +146,7 @@ class PlanTests(unittest.TestCase):
 
     def test_missing_domain_rejected(self):
         with Live() as s:
-            code, _ = s.req("POST", "/api/plan", body={"select": []}, headers={"X-Plinth-Token": s.token})
+            code, _ = s.req("POST", "/api/plan", body={"select": []}, headers={"X-Commons-Token": s.token})
             self.assertEqual(code, 400)
 
 
@@ -163,13 +163,13 @@ class ApplyTests(unittest.TestCase):
                                                       "admin_email": "a@example.org", "select": ["nocodb"]})
             self.assertEqual(code, 200)
             self.assertIn("[postgres]", text)
-            self.assertIn("Plinth portal: https://example.org", text)
+            self.assertIn("Commons portal: https://example.org", text)
             self.assertIn("Done.", text)
             s.thread.join(5)
             self.assertFalse(s.thread.is_alive())
             self.assertIs(s.httpd.state["result"], True)
-            self.assertIn("/etc/plinth/org.config.json", s.fake.files)
-            secrets = json.loads(s.fake.files["/etc/plinth/secrets.json"])
+            self.assertIn("/etc/commons/org.config.json", s.fake.files)
+            secrets = json.loads(s.fake.files["/etc/commons/secrets.json"])
             for v in secrets.values():
                 self.assertNotIn(v, text)
 

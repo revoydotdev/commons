@@ -1,10 +1,10 @@
 /**
- * Three-cookie session serialization for Plinth forward-auth SSO.
+ * Three-cookie session serialization for Commons forward-auth SSO.
  *   <slug>.sid     HttpOnly access token cookie
  *   <slug>.refresh HttpOnly refresh token cookie
  *   <slug>.csrf    JS-readable CSRF token cookie
  * @license AGPL-3.0-or-later
- * @copyright SL Revoy / Plinth contributors
+ * @copyright SL Revoy / Commons contributors
  */
 
 const SLUG_PATTERN = /^[A-Za-z0-9_-]+$/;

@@ -291,6 +291,6 @@ test('the node follows the noise-suppression setting and the screening room, and
 	assert.match(node, /getItem\('noiseSuppression'\)/)
 	assert.match(node, /isScreeningRoom/)
 	assert.match(node, /_setOutputTrack\('default', track\)/)
-	assert.match(node, /plinth-noise-gate/)
+	assert.match(node, /commons-noise-gate/)
 	assert.doesNotMatch(node, /getDisplayMedia|getScreenMedia/)
 })

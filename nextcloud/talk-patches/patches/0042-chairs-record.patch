@@ -6,7 +6,7 @@ index ea29575..d43b47f 100644
  use OCA\Talk\Exceptions\RoomNotFoundException;
  use OCA\Talk\Exceptions\UnauthorizedException;
  use OCA\Talk\Manager;
-+use OCA\Talk\Plinth\ProjectTierResolver;
++use OCA\Talk\Commons\ProjectTierResolver;
  use OCA\Talk\Middleware\Attribute\RequireLoggedInModeratorParticipant;
 +use OCA\Talk\Middleware\Attribute\RequireLoggedInParticipant;
  use OCA\Talk\Middleware\Attribute\RequireModeratorParticipant;
@@ -17,7 +17,7 @@ index ea29575..d43b47f 100644
  	 */
  	#[NoAdminRequired]
 -	#[RequireLoggedInModeratorParticipant]
-+	// Plinth 0042: chairs are not room moderators, so the may-record check below replaces the moderator gate.
++	// Commons 0042: chairs are not room moderators, so the may-record check below replaces the moderator gate.
 +	#[RequireLoggedInParticipant]
  	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/recording/{token}', requirements: [
  		'apiVersion' => '(v1)',
@@ -26,25 +26,25 @@ index ea29575..d43b47f 100644
  	public function start(int $status): DataResponse {
  		if ($this->userId === null
 -			|| !\OC::$server->get(\OCP\IGroupManager::class)->isInGroup($this->userId, 'proj-superadmin')
-+			// Plinth 0042: global admins and the room's working-group chair(s)
++			// Commons 0042: global admins and the room's working-group chair(s)
 +			|| !ProjectTierResolver::mayRecord($this->room, $this->userId)
- 			// Plinth 0026: on by default; off only where a global admin turned it off
- 			|| !RecordingService::plinthRecordingOn(\OC::$server->get(\OCP\IConfig::class), $this->room)
- 			// Plinth 0025: notice-based (Zoom-style); every participant is told when recording starts or
+ 			// Commons 0026: on by default; off only where a global admin turned it off
+ 			|| !RecordingService::commonsRecordingOn(\OC::$server->get(\OCP\IConfig::class), $this->room)
+ 			// Commons 0025: notice-based (Zoom-style); every participant is told when recording starts or
 @@ -389,15 +393,16 @@ class RecordingController extends AEnvironmentAwareOCSController {
  	 * 400: Stopping recording is not possible
  	 */
  	#[NoAdminRequired]
 -	#[RequireLoggedInModeratorParticipant]
-+	// Plinth 0042: see start()
++	// Commons 0042: see start()
 +	#[RequireLoggedInParticipant]
  	#[ApiRoute(verb: 'DELETE', url: '/api/{apiVersion}/recording/{token}', requirements: [
  		'apiVersion' => '(v1)',
  		'token' => '[a-z0-9]{4,30}',
  	])]
  	public function stop(): DataResponse {
--		// Plinth 0026: recording is on by default and only global admins may switch it off.
-+		// Plinth 0026/0042: only global admins and the room's chair(s) may stop a recording.
+-		// Commons 0026: recording is on by default and only global admins may switch it off.
++		// Commons 0026/0042: only global admins and the room's chair(s) may stop a recording.
  		if ($this->userId === null
 -			|| !\OC::$server->get(\OCP\IGroupManager::class)->isInGroup($this->userId, 'proj-superadmin')) {
 +			|| !ProjectTierResolver::mayRecord($this->room, $this->userId)) {
@@ -72,7 +72,7 @@ index 2863352..bdccd9a 100644
 - * The client cannot read group membership, so use the two signals it has: ProjectHub says the user may
 - * manage recording here, and (patch 0016) a room's only moderator is that admin, while chairs, who may
 - * also manage the setting, are not moderators.
-+ * Plinth 0042: the server (RecordingController::start/stop) accepts global admins and the room's
++ * Commons 0042: the server (RecordingController::start/stop) accepts global admins and the room's
 + * working-group chairs, the same people ProjectHub reports as canManage, so that is the only signal needed.
   */
 -const mayManage = computed(() => canManage.value

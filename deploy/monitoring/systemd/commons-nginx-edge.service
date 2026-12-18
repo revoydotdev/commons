@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Commons contributors
+#
+# Install as /etc/systemd/system/commons-nginx-edge.service.
+# Configuration comes from /etc/commons/commons.env (ORG_DOMAIN, COMMONS_ROOT,
+# TEXTFILE_DIR, plus optional NGINX_TIMING_LOG and EDGE_STATE).
+[Unit]
+Description=Commons nginx edge metrics from the timing log (textfile metric)
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/commons/commons.env
+# Root: reads /var/log/nginx (http:root 640) and writes the textfile collector
+# dir plus its own state under COMMONS_ROOT/var/monitoring.
+ExecStart=/usr/bin/node ${COMMONS_ROOT}/deploy/monitoring/probes/nginx-edge-metrics.mjs

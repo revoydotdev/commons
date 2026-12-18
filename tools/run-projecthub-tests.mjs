@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 
 // The component tests in nextcloud/projecthub/src/**/*.test.js import vitest
 // and need a Vite/Vue toolchain, so they cannot run under plain `node --test`.

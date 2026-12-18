@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build Talk (spreed) with the Plinth project-room patch series and stage the bundles in
+# Build Talk (spreed) with the Commons project-room patch series and stage the bundles in
 # ./dist/{js,css}. Does NOT deploy. Pinned to the version prod runs (Nextcloud 34 / Talk 24.0.3).
 #
 #   ./build.sh               full build into ./dist (needs git, node >= 20, npm)
@@ -80,7 +80,7 @@ cp -r js css "$HERE/dist/"
 { git diff --name-only HEAD -- lib; git ls-files --others --exclude-standard -- lib; } > "$HERE/dist/php-files.txt"
 while read -r f; do [ -n "$f" ] && install -D -m 644 "$f" "$HERE/dist/$f"; done < "$HERE/dist/php-files.txt"
 
-# --- record of what was built (deploy.sh installs it on prod as plinth-patch-series.json) ------
+# --- record of what was built (deploy.sh installs it on prod as commons-patch-series.json) ------
 REPO_COMMIT="$(git -C "$HERE" rev-parse HEAD 2>/dev/null || echo unknown)"
 if [ -n "$(git -C "$HERE" status --porcelain -- . 2>/dev/null)" ]; then REPO_DIRTY=true; else REPO_DIRTY=false; fi
 SPREED_TAG_V="$TAG" HERE_V="$HERE" REPO_COMMIT_V="$REPO_COMMIT" REPO_DIRTY_V="$REPO_DIRTY" \

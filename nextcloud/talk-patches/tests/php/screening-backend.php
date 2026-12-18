@@ -3,9 +3,9 @@ declare(strict_types=1);
 
 // Runs the pure parts of the real overlay ScreeningBackend class and prints JSON for
 // tests/screening-backend.test.mjs. No Nextcloud classes are needed: the glue is never called here.
-require __DIR__ . '/../../overlay/lib/Plinth/ScreeningBackend.php';
+require __DIR__ . '/../../overlay/lib/Commons/ScreeningBackend.php';
 
-use OCA\Talk\Plinth\ScreeningBackend as B;
+use OCA\Talk\Commons\ScreeningBackend as B;
 
 $secret = 'test-secret-0064';
 $now = 1_800_000_000;

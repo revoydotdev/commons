@@ -5,9 +5,9 @@ index e73843b..ad222c8 100644
 @@ -541,13 +541,26 @@ async function submitNewMeeting() {
  					resize="vertical"
  					labelOutside />
- 				<!-- Plinth: separate date and time fields, and a Repeat option. -->
+ 				<!-- Commons: separate date and time fields, and a Repeat option. -->
 -				<div class="calendar-meeting__flex-wrapper">
-+				<!-- Plinth: 2x2 grid. Row 1 the dates, row 2 the times; From / To label the columns. -->
++				<!-- Commons: 2x2 grid. Row 1 the dates, row 2 the times; From / To label the columns. -->
 +				<div class="calendar-meeting__grid">
 +					<h5 class="calendar-meeting__grid-head calendar-meeting__label">
 +						{{ t('spreed', 'From') }}

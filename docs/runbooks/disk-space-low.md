@@ -5,10 +5,10 @@ Root filesystem < 10% free for ≥ 15m (`node_filesystem_avail_bytes{mountpoint=
 
 ## First look
 ```
-${PLINTH_HOST} "df -h /"
-${PLINTH_HOST} "sudo du -xhd1 /var/www/${ORG_DOMAIN} 2>/dev/null | sort -h | tail"
-${PLINTH_HOST} "sudo du -xhd1 /var/log /var/lib 2>/dev/null | sort -h | tail"
-${PLINTH_HOST} "ls -lhS /var/www/${ORG_DOMAIN}/server/logs/"
+${COMMONS_HOST} "df -h /"
+${COMMONS_HOST} "sudo du -xhd1 /var/www/${ORG_DOMAIN} 2>/dev/null | sort -h | tail"
+${COMMONS_HOST} "sudo du -xhd1 /var/log /var/lib 2>/dev/null | sort -h | tail"
+${COMMONS_HOST} "ls -lhS /var/www/${ORG_DOMAIN}/server/logs/"
 ```
 
 ## Common causes

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
 # Template: install as /etc/systemd/system/collabora.service after replacing
 # ${ORG_DOMAIN} with the Nextcloud host name. Pin the image tag after validating
@@ -7,7 +7,7 @@
 
 [Unit]
 Description=Collabora Online Development Edition
-Documentation=file:/opt/plinth/plugins/nextcloud/office/README.md
+Documentation=file:/opt/commons/plugins/nextcloud/office/README.md
 After=docker.service
 Requires=docker.service
 

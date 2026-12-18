@@ -1,5 +1,5 @@
 /**
- * Plinth NocoDB integration plugin (CE / OSS only).
+ * Commons NocoDB integration plugin (CE / OSS only).
  *
  * Maps the lldap capability vocabulary (`cap-nocodb-read`,
  * `cap-nocodb-edit`) onto NocoDB organization roles, detects drift between

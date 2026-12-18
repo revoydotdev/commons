@@ -1,12 +1,12 @@
 # Runbook: Sovereignty report alerts
 
-License: AGPL-3.0-or-later, copyright SL Revoy / Plinth contributors.
+License: AGPL-3.0-or-later, copyright SL Revoy / Commons contributors.
 
 ## Alerts
 
-- `PlinthSovereigntyHostedShareHigh`: `plinth_sovereignty_hosted_share > 0.5` for 1h.
-- `PlinthSovereigntyReportUnknown`: `plinth_sovereignty_status{status="unknown"} == 1` for 6h.
-- `PlinthSovereigntyMetricsAbsent`: no `plinth_sovereignty_status` series for 15m.
+- `CommonsSovereigntyHostedShareHigh`: `commons_sovereignty_hosted_share > 0.5` for 1h.
+- `CommonsSovereigntyReportUnknown`: `commons_sovereignty_status{status="unknown"} == 1` for 6h.
+- `CommonsSovereigntyMetricsAbsent`: no `commons_sovereignty_status` series for 15m.
 
 The report follows ADR-002. Unknown hardware is never counted as owned, and a
 window with no usage data is `unknown`, not `ok`.
@@ -14,7 +14,7 @@ window with no usage data is `unknown`, not `ok`.
 ## First look
 
 ```bash
-${PLINTH_HOST} "curl -s localhost:<api-port>/api/sovereignty | jq '{status, reasons, overall, flags}'"
+${COMMONS_HOST} "curl -s localhost:<api-port>/api/sovereignty | jq '{status, reasons, overall, flags}'"
 ```
 
 `reasons` says why the status is not `ok`. The report holds no member data, so
@@ -37,7 +37,7 @@ Work through `reasons`:
 
 - **No inference usage in the window.** Either nothing ran (no calls, no captions)
   or providers are not reporting. Confirm providers were passed the usage ledger
-  as `usageSink` and that `plinth_sovereignty_window_events` moves when AI is used.
+  as `usageSink` and that `commons_sovereignty_window_events` moves when AI is used.
   If nothing ran for six hours on a quiet deployment, this alert is expected; widen
   the window or accept it. Do not "fix" it by emitting synthetic events.
 - **Hardware of unknown ownership.** Some node registered without an owner or an
@@ -48,7 +48,7 @@ Work through `reasons`:
 
 ## MetricsAbsent
 
-1. `curl -s localhost:<api-port>/api/metrics | grep plinth_sovereignty`. If empty, the
+1. `curl -s localhost:<api-port>/api/metrics | grep commons_sovereignty`. If empty, the
    report builder threw; check the API log for the error and the manifests passed to the app.
 2. If the API runs a build older than this feature, deploy a current one.
 

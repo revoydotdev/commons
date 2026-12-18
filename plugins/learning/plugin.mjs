@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 
 /**
  * learning-moodle: the learning/v1 provider backed by a self-hosted Moodle (infra/).
  *
  * Config (or the matching environment variable):
- *   baseUrl  PLINTH_LEARN_BASE_URL  loopback URL of the Moodle web container
- *   token    PLINTH_LEARN_WS_TOKEN  web-service token written by infra/scripts/install.sh
+ *   baseUrl  COMMONS_LEARN_BASE_URL  loopback URL of the Moodle web container
+ *   token    COMMONS_LEARN_WS_TOKEN  web-service token written by infra/scripts/install.sh
  *   runExport                       optional course-export hook (see moodle-adapter.mjs)
  *   fetch, timeoutMs                injectable for tests
  */
@@ -52,7 +52,7 @@ export const SOVEREIGNTY = Object.freeze({
     svc('MathJax CDN', 'The MathJax text filter loads its script from a public CDN into members\' browsers', ['member IP address (from the browser)'], true, false,
       'Left off: the filter is disabled by cli/configure.php. Self-host MathJax before enabling it'),
     svc('SMTP relay', 'Moodle notification email (forum posts, grades, enrolment)', ['member email addresses', 'notification text'], true, false,
-      'Left off unless PLINTH_LEARN_SMTP_HOSTS is set; point it at your own mail server (see the mail plugin)'),
+      'Left off unless COMMONS_LEARN_SMTP_HOSTS is set; point it at your own mail server (see the mail plugin)'),
   ]),
   exitPath:
     'Course backups (.mbz, from admin/cli/backup.php via infra/scripts/export-course.sh) restore into any Moodle; pg_dump of the moodle database plus a copy of the moodledata volume is a full copy; Moodle also offers per-course export formats beyond .mbz that depend on the release (check yours)',
@@ -73,8 +73,8 @@ const SEVERITY = { ok: 0, unknown: 1, degraded: 2, down: 3 };
 
 export function createLearningMoodlePlugin(config = {}) {
   const env = config.env ?? process.env;
-  const baseUrl = config.baseUrl ?? env.PLINTH_LEARN_BASE_URL ?? '';
-  const token = config.token ?? env.PLINTH_LEARN_WS_TOKEN ?? '';
+  const baseUrl = config.baseUrl ?? env.COMMONS_LEARN_BASE_URL ?? '';
+  const token = config.token ?? env.COMMONS_LEARN_WS_TOKEN ?? '';
   const fetchImpl = config.fetch ?? globalThis.fetch;
   const timeoutMs = config.timeoutMs ?? 3000;
   const configured = Boolean(baseUrl && token);
@@ -84,7 +84,7 @@ export function createLearningMoodlePlugin(config = {}) {
     : null;
 
   // Unconfigured: every call refuses with a clear reason instead of throwing a TypeError.
-  const notConfigured = async () => { throw new LearningError('upstream', 'learning-moodle is not configured: set baseUrl and token (PLINTH_LEARN_BASE_URL, PLINTH_LEARN_WS_TOKEN)'); };
+  const notConfigured = async () => { throw new LearningError('upstream', 'learning-moodle is not configured: set baseUrl and token (COMMONS_LEARN_BASE_URL, COMMONS_LEARN_WS_TOKEN)'); };
   const learning = built?.learning ?? {
     capabilities: async () => ({ export: false, setGuestPreview: false, unsupported: { export: 'provider not configured', setGuestPreview: 'provider not configured' } }),
     listCourses: notConfigured, getCourse: notConfigured, enrol: notConfigured, unenrol: notConfigured,
@@ -98,7 +98,7 @@ export function createLearningMoodlePlugin(config = {}) {
   }
 
   async function probes() {
-    if (!baseUrl) return [{ name: 'moodle-web', status: 'unknown', message: 'PLINTH_LEARN_BASE_URL is not configured' }];
+    if (!baseUrl) return [{ name: 'moodle-web', status: 'unknown', message: 'COMMONS_LEARN_BASE_URL is not configured' }];
     const out = [];
     try {
       // A redirect is expected when the request host differs from Moodle's wwwroot; it still
@@ -111,7 +111,7 @@ export function createLearningMoodlePlugin(config = {}) {
       out.push({ name: 'moodle-web', status: 'down', message: 'no answer from the web container' });
     }
     if (!token) {
-      out.push({ name: 'moodle-webservice', status: 'unknown', message: 'PLINTH_LEARN_WS_TOKEN is not configured' });
+      out.push({ name: 'moodle-webservice', status: 'unknown', message: 'COMMONS_LEARN_WS_TOKEN is not configured' });
     } else {
       try {
         const release = await siteRelease();
@@ -134,9 +134,9 @@ export function createLearningMoodlePlugin(config = {}) {
     sovereignty: SOVEREIGNTY,
     versionPins: VERSION_PINS,
     infra: {
-      containers: ['plinth-learning-web-1', 'plinth-learning-cron-1', 'plinth-learning-db-1'],
+      containers: ['commons-learning-web-1', 'commons-learning-cron-1', 'commons-learning-db-1'],
       volumes: ['moodle-db', 'moodle-data', 'moodle-config'],
-      requiredEnv: ['PLINTH_LEARN_BASE_URL', 'PLINTH_LEARN_WS_TOKEN'],
+      requiredEnv: ['COMMONS_LEARN_BASE_URL', 'COMMONS_LEARN_WS_TOKEN'],
     },
     learning,
 

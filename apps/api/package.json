@@ -1,8 +1,8 @@
 {
-  "name": "@plinth/api",
+  "name": "@commons/api",
   "version": "0.1.0",
   "private": true,
-  "description": "Composition-only Plinth HTTP API and job worker entrypoints.",
+  "description": "Composition-only Commons HTTP API and job worker entrypoints.",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "main": "./src/app.mjs",

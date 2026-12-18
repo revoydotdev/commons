@@ -1,13 +1,13 @@
 # Governance
 
-Plinth uses a lightweight **maintainer model**: contributors propose and build
+Commons uses a lightweight **maintainer model**: contributors propose and build
 changes in public, and a small group of maintainers stewards the codebase,
 releases, security response, and project policies. Governance exists to keep
 decisions predictable and reviewable, not to add bureaucracy.
 
 ## Principles
 
-- **Open and self-hosted:** Plinth runs on infrastructure its community
+- **Open and self-hosted:** Commons runs on infrastructure its community
   controls. The project does not depend on a proprietary hosted service.
 - **AGPL-3.0-or-later:** the license is a core commitment, not a temporary
   choice. Network users must be able to obtain Corresponding Source.
@@ -110,9 +110,9 @@ AI capabilities are access grants, like the other `cap-*` grants:
 `ai-transcript-retention`.
 
 - **Groups decide.** A group (a project, working group or hub) turns a
-  capability on for its own space. Nobody else, including a Plinth maintainer
+  capability on for its own space. Nobody else, including a Commons maintainer
   or a deployment administrator acting alone, turns it on for them. How a group
-  records its decision is the group's own rule; Plinth records the grant and
+  records its decision is the group's own rule; Commons records the grant and
   who changed it in the audit trail.
 - **Default off.** A capability is off for every group until that group enables
   it. New groups start with nothing enabled.
@@ -127,7 +127,7 @@ AI capabilities are access grants, like the other `cap-*` grants:
 
 ## Who decides what for a deployment
 
-Plinth the project decides what the code can do. A deploying community decides
+Commons the project decides what the code can do. A deploying community decides
 what its deployment does. The maintainers do not hold an operator key to any
 deployment, do not receive its ledger or data, and cannot enable a capability,
 a hosted fallback or telemetry there. Specifically, the deploying community

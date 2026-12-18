@@ -42,7 +42,7 @@ test('0043: the remaining direct group checks go through isGlobalAdmin; recipien
   assert.match(added, /\$groupManager->get\('proj-admin'\)/);
   assert.doesNotMatch(added, /proj-superadmin/);
   assert.match(read('patches/series'), /^0043-global-admin-group\.patch$/m);
-  const resolver = read('overlay/lib/Plinth/ProjectTierResolver.php');
+  const resolver = read('overlay/lib/Commons/ProjectTierResolver.php');
   const fn = resolver.slice(resolver.indexOf('public static function isGlobalAdmin'), resolver.indexOf('public static function invalidateRoomMap'));
   assert.match(fn, /\$gid !== 'admin'/);
   assert.match(fn, /catch \(\\Throwable \$e\)[\s\S]*return false;/);

@@ -1,6 +1,6 @@
-# Plinth reference demo stack
+# Commons reference demo stack
 
-A local reference deployment of Plinth's supporting services:
+A local reference deployment of Commons's supporting services:
 
 | Service | Image | Purpose | Host port (loopback only) |
 |---|---|---|---|
@@ -67,7 +67,7 @@ authentication_backend:
     users_filter: '(&(objectClass=person)(|({username_attribute}={input})({mail_attribute}={input})))'
     groups_filter: '(&(objectClass=groupOfNames)(member={dn}))'
 session:
-  name: plinth_session
+  name: commons_session
   domain: example.org
   same_site: lax
   expiration: 1h
@@ -127,4 +127,4 @@ docker compose -f deploy/compose/docker-compose.yml down -v   # also deletes dat
 
 ## License
 
-AGPL-3.0-or-later, copyright SL Revoy / Plinth contributors.
+AGPL-3.0-or-later, copyright SL Revoy / Commons contributors.

@@ -54,7 +54,7 @@ test('/join sends logged-in users to the call and everyone else through the port
   assert.match(c, /linkToRouteAbsolute\('spreed\.Page\.showCall', \['token' => \$token\]\)/);
   assert.match(c, /if \(\$this->userSession->isLoggedIn\(\)\) \{\n\s+return new RedirectResponse\(\$call\);/);
   // the portal login page reads this to say "Log In to Continue to Call"
-  assert.match(c, /INTENT_COOKIE = 'plinth_login_intent'/);
+  assert.match(c, /INTENT_COOKIE = 'commons_login_intent'/);
   assert.match(c, /setcookie\(self::INTENT_COOKIE, 'call', \[[\s\S]*'path' => '\/',[\s\S]*'httponly' => false,/);
   assert.ok(c.indexOf('setcookie(') > c.indexOf('isLoggedIn()'), 'only logged-out visitors get the cookie');
   assert.match(c, /'user_oidc\.login\.login',\n\s+\['providerId' => \$provider, 'redirectUrl' => \$call\]/);

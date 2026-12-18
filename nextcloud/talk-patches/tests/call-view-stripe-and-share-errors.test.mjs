@@ -15,10 +15,10 @@ test('a screen share switches to speaker view without saving it as the room pref
 })
 
 test('the stripe leaves out the participant shown in the main view', () => {
-  assert.match(added, /plinthMainPeerId\(\) \{/)
-  assert.match(added, /:plinthMainPeerId="plinthMainPeerId"/)
-  assert.match(added, /return this\.plinthOrderedVideosAll\.filter\(\(model\) => !this\.plinthHidesFromStripe\(model\)\)/)
-  assert.match(added, /return this\.callParticipantModels\.filter\(\(model\) => !this\.plinthHidesFromStripe\(model\)\)/)
+  assert.match(added, /commonsMainPeerId\(\) \{/)
+  assert.match(added, /:commonsMainPeerId="commonsMainPeerId"/)
+  assert.match(added, /return this\.commonsOrderedVideosAll\.filter\(\(model\) => !this\.commonsHidesFromStripe\(model\)\)/)
+  assert.match(added, /return this\.callParticipantModels\.filter\(\(model\) => !this\.commonsHidesFromStripe\(model\)\)/)
   // screens or the local camera in the main view hide nobody
   assert.match(added, /if \(this\.showLocalVideo \|\| this\.showLocalScreen/)
 })
@@ -32,5 +32,5 @@ test('screen share failures name their cause and are logged', () => {
     assert.match(added, new RegExp(`case '${name}':`))
   }
   assert.match(added, /\(err\.name \? ' \(' \+ err\.name \+ '\)' : ''\)/)
-  assert.match(added, /console\.error\('\[Plinth\] screen share failed:'/)
+  assert.match(added, /console\.error\('\[Commons\] screen share failed:'/)
 })

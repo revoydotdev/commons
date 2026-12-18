@@ -1,7 +1,7 @@
 # compute: AI inference from hardware the network owns
 
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- Copyright SL Revoy / Plinth contributors -->
+<!-- Copyright SL Revoy / Commons contributors -->
 
 Provider of `ai-inference/v1` (contract v2, `kind: 'bespoke'`). Jobs run on member and organisation
 machines that register with the pool. A hosted API is used only when a group's grant says

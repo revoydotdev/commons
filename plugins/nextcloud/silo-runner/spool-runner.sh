@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
-# spool-runner.sh - drain the Plinth project-creation request spool.
+# spool-runner.sh - drain the Commons project-creation request spool.
 #
-# Invoked by plinth-project-create-runner.service as the nextcloud user. Each
-# file in $PLINTH_SPOOL_ROOT/requests is processed once and moved to done/ or
+# Invoked by commons-project-create-runner.service as the nextcloud user. Each
+# file in $COMMONS_SPOOL_ROOT/requests is processed once and moved to done/ or
 # failed/ so a broken request cannot retrigger the path unit forever.
 #
 # Request file format (blank lines and lines starting with # are ignored):
@@ -22,12 +22,12 @@ export LC_ALL=C
 umask 022
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SPOOL_ROOT="${PLINTH_SPOOL_ROOT:-/var/spool/plinth-project-create}"
+SPOOL_ROOT="${COMMONS_SPOOL_ROOT:-/var/spool/commons-project-create}"
 REQUEST_DIR="$SPOOL_ROOT/requests"
 PROCESSING_DIR="$SPOOL_ROOT/processing"
 DONE_DIR="$SPOOL_ROOT/done"
 FAILED_DIR="$SPOOL_ROOT/failed"
-CREATE_PROJECT="${PLINTH_CREATE_PROJECT_SCRIPT:-$SCRIPT_DIR/create-project.sh}"
+CREATE_PROJECT="${COMMONS_CREATE_PROJECT_SCRIPT:-$SCRIPT_DIR/create-project.sh}"
 
 [[ -x "$CREATE_PROJECT" ]] || {
     echo "spool-runner: ERROR: create-project.sh not executable: $CREATE_PROJECT" >&2

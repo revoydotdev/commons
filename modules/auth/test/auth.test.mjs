@@ -1,7 +1,7 @@
 /**
- * Unit tests for the Plinth auth module, JWT helpers and 3-cookie sessions.
+ * Unit tests for the Commons auth module, JWT helpers and 3-cookie sessions.
  * @license AGPL-3.0-or-later
- * @copyright SL Revoy / Plinth contributors
+ * @copyright SL Revoy / Commons contributors
  */
 
 import test from 'node:test';

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Plinth deployment acceptance runner.
+ * Commons deployment acceptance runner.
  *
- * Executes the five Phase-1/Phase-7 acceptance checks against a live Plinth
+ * Executes the five Phase-1/Phase-7 acceptance checks against a live Commons
  * API base URL:
  *   1. public config is exposed without private settings
  *   2. membership application signup -> approval provisions a directory member
@@ -11,7 +11,7 @@
  *   5. /api/healthz is never green when any probe is unknown/down/degraded
  *
  * @license AGPL-3.0-or-later
- * Copyright SL Revoy / Plinth contributors
+ * Copyright SL Revoy / Commons contributors
  */
 
 import { randomUUID } from 'node:crypto';
@@ -56,7 +56,7 @@ function findPrivateKeys(value, path = '$', found = []) {
 }
 
 /**
- * Run all acceptance checks against a live Plinth API.
+ * Run all acceptance checks against a live Commons API.
  * @param {{ baseUrl: string, fetchImpl?: typeof fetch }} options
  * @returns {Promise<{
  *   ok: boolean,
@@ -183,7 +183,7 @@ export async function runAcceptance({ baseUrl, fetchImpl = globalThis.fetch } = 
   });
 
   await runCheck('cms-draft-publish', async () => {
-    const marker = `Plinth acceptance ${runId}`;
+    const marker = `Commons acceptance ${runId}`;
     const html = `<h1>${marker}</h1>`;
     const draftRes = await request('/api/cms/blocks/home/draft', {
       method: 'PUT',
@@ -276,7 +276,7 @@ const isMain =
 
 if (isMain) {
   const baseUrl =
-    process.argv[2] ?? process.env.PLINTH_ACCEPTANCE_BASE_URL ?? 'http://127.0.0.1:5000';
+    process.argv[2] ?? process.env.COMMONS_ACCEPTANCE_BASE_URL ?? 'http://127.0.0.1:5000';
   const report = await runAcceptance({ baseUrl });
   console.log(JSON.stringify(report, null, 2));
   process.exitCode = report.ok ? 0 : 1;

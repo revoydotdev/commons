@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 /**
  * nginx edge metrics — per-status-code and latency, from the timing log.
  *
@@ -28,9 +28,9 @@
  * file is lost the counters restart at zero — which `rate()` handles as a
  * counter reset.
  *
- * Paths and domain come from /etc/plinth/plinth.env via the systemd unit:
- * ORG_DOMAIN, PLINTH_ROOT, TEXTFILE_DIR (plus optional NGINX_TIMING_LOG and
- * EDGE_STATE overrides). Run by plinth-nginx-edge.timer, scraped via
+ * Paths and domain come from /etc/commons/commons.env via the systemd unit:
+ * ORG_DOMAIN, COMMONS_ROOT, TEXTFILE_DIR (plus optional NGINX_TIMING_LOG and
+ * EDGE_STATE overrides). Run by commons-nginx-edge.timer, scraped via
  * node_exporter's textfile collector.
  */
 import fs from 'node:fs';
@@ -38,11 +38,11 @@ import path from 'node:path';
 import readline from 'node:readline';
 
 const ORG_DOMAIN = process.env.ORG_DOMAIN || 'example.org';
-const PLINTH_ROOT = process.env.PLINTH_ROOT || '/opt/plinth';
+const COMMONS_ROOT = process.env.COMMONS_ROOT || '/opt/commons';
 const TEXTFILE_DIR = process.env.TEXTFILE_DIR || '/var/lib/node_exporter/textfile_collector';
 const LOG = process.env.NGINX_TIMING_LOG || `/var/log/nginx/${ORG_DOMAIN}-timing.json`;
-const STATE = process.env.EDGE_STATE || path.join(PLINTH_ROOT, 'var', 'monitoring', 'nginx-edge-state.json');
-const OUT = path.join(TEXTFILE_DIR, 'plinth_nginx_edge.prom');
+const STATE = process.env.EDGE_STATE || path.join(COMMONS_ROOT, 'var', 'monitoring', 'nginx-edge-state.json');
+const OUT = path.join(TEXTFILE_DIR, 'commons_nginx_edge.prom');
 
 // Latency buckets in seconds. Deliberately weighted toward the fast end: the
 // portal's own p95 target is sub-second, so wide buckets would hide exactly
@@ -129,35 +129,35 @@ async function main() {
 
 function write(state, ok) {
   const L = [];
-  L.push('# HELP plinth_nginx_responses_total Responses served by nginx, by status class (includes responses nginx answered without reaching the app)');
-  L.push('# TYPE plinth_nginx_responses_total counter');
+  L.push('# HELP commons_nginx_responses_total Responses served by nginx, by status class (includes responses nginx answered without reaching the app)');
+  L.push('# TYPE commons_nginx_responses_total counter');
   for (const [cls, n] of Object.entries(state.byClass)) {
-    L.push(`plinth_nginx_responses_total{class="${cls}"} ${n}`);
+    L.push(`commons_nginx_responses_total{class="${cls}"} ${n}`);
   }
-  L.push('# HELP plinth_nginx_responses_by_status_total Responses for individually alertable status codes');
-  L.push('# TYPE plinth_nginx_responses_by_status_total counter');
+  L.push('# HELP commons_nginx_responses_by_status_total Responses for individually alertable status codes');
+  L.push('# TYPE commons_nginx_responses_by_status_total counter');
   for (const [code, n] of Object.entries(state.byStatus)) {
-    L.push(`plinth_nginx_responses_by_status_total{status="${code}"} ${n}`);
+    L.push(`commons_nginx_responses_by_status_total{status="${code}"} ${n}`);
   }
-  L.push('# HELP plinth_nginx_request_duration_seconds Edge request duration as measured by nginx');
-  L.push('# TYPE plinth_nginx_request_duration_seconds histogram');
+  L.push('# HELP commons_nginx_request_duration_seconds Edge request duration as measured by nginx');
+  L.push('# TYPE commons_nginx_request_duration_seconds histogram');
   // state.buckets[b] already counts every request with d <= b, so these are
   // cumulative by construction, as the histogram format requires.
   for (const b of BUCKETS) {
-    L.push(`plinth_nginx_request_duration_seconds_bucket{le="${b}"} ${state.buckets[String(b)]}`);
+    L.push(`commons_nginx_request_duration_seconds_bucket{le="${b}"} ${state.buckets[String(b)]}`);
   }
-  L.push(`plinth_nginx_request_duration_seconds_bucket{le="+Inf"} ${state.durCount}`);
-  L.push(`plinth_nginx_request_duration_seconds_sum ${state.durSum.toFixed(3)}`);
-  L.push(`plinth_nginx_request_duration_seconds_count ${state.durCount}`);
-  L.push('# HELP plinth_nginx_edge_check_timestamp_seconds Unix time of the last edge-metrics run');
-  L.push('# TYPE plinth_nginx_edge_check_timestamp_seconds gauge');
-  L.push(`plinth_nginx_edge_check_timestamp_seconds ${Math.floor(Date.now() / 1000)}`);
-  L.push('# HELP plinth_nginx_edge_read_ok 1 if the timing log was readable on the last run');
-  L.push('# TYPE plinth_nginx_edge_read_ok gauge');
-  L.push(`plinth_nginx_edge_read_ok ${ok}`);
+  L.push(`commons_nginx_request_duration_seconds_bucket{le="+Inf"} ${state.durCount}`);
+  L.push(`commons_nginx_request_duration_seconds_sum ${state.durSum.toFixed(3)}`);
+  L.push(`commons_nginx_request_duration_seconds_count ${state.durCount}`);
+  L.push('# HELP commons_nginx_edge_check_timestamp_seconds Unix time of the last edge-metrics run');
+  L.push('# TYPE commons_nginx_edge_check_timestamp_seconds gauge');
+  L.push(`commons_nginx_edge_check_timestamp_seconds ${Math.floor(Date.now() / 1000)}`);
+  L.push('# HELP commons_nginx_edge_read_ok 1 if the timing log was readable on the last run');
+  L.push('# TYPE commons_nginx_edge_read_ok gauge');
+  L.push(`commons_nginx_edge_read_ok ${ok}`);
 
   fs.mkdirSync(TEXTFILE_DIR, { recursive: true });
-  const tmp = path.join(TEXTFILE_DIR, `.plinth_nginx_edge.${process.pid}`);
+  const tmp = path.join(TEXTFILE_DIR, `.commons_nginx_edge.${process.pid}`);
   fs.writeFileSync(tmp, L.join('\n') + '\n', { mode: 0o644 });
   fs.renameSync(tmp, OUT);
 }

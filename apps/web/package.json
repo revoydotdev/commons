@@ -1,8 +1,8 @@
 {
-  "name": "@plinth/web",
+  "name": "@commons/web",
   "version": "0.1.0",
   "private": true,
-  "description": "Brand-agnostic Plinth web portal: member directory, editable CMS blocks, and operations console.",
+  "description": "Brand-agnostic Commons web portal: member directory, editable CMS blocks, and operations console.",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {

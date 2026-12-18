@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 //
 // Builds installer/catalog.json from the plugin manifests plus
 // installer/catalog-overrides.json (install facts manifests do not carry).

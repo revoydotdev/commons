@@ -29,7 +29,7 @@
         }
       ],
       "databases": [
-        "plinth"
+        "commons"
       ],
       "files": [],
       "envFiles": [],
@@ -73,7 +73,7 @@
           "image": "lldap/lldap",
           "pin": "v0.6.4",
           "unit": true,
-          "envFile": "/etc/plinth/lldap.env",
+          "envFile": "/etc/commons/lldap.env",
           "volumes": [],
           "dirs": []
         },
@@ -82,13 +82,13 @@
           "image": "authelia/authelia",
           "pin": "4.38.19",
           "unit": true,
-          "envFile": "/etc/plinth/authelia.env",
+          "envFile": "/etc/commons/authelia.env",
           "volumes": [
             "/etc/authelia:/config:ro",
-            "/var/lib/plinth/authelia:/var/lib/authelia"
+            "/var/lib/commons/authelia:/var/lib/authelia"
           ],
           "dirs": [
-            "/var/lib/plinth/authelia"
+            "/var/lib/commons/authelia"
           ]
         }
       ],
@@ -124,7 +124,7 @@
       ],
       "files": [
         {
-          "src": "installer/plinth_setup/templates/valkey.conf.tmpl",
+          "src": "installer/commons_setup/templates/valkey.conf.tmpl",
           "dest": "/etc/valkey/valkey.conf",
           "mode": "0640",
           "group": "valkey",
@@ -138,7 +138,7 @@
       ],
       "envFiles": [
         {
-          "path": "/etc/plinth/lldap.env",
+          "path": "/etc/commons/lldap.env",
           "entries": {
             "LLDAP_LDAP_BASE_DN": "${LLDAP_BASE_DN}",
             "LLDAP_LDAP_USER_PASS": "${LLDAP_ADMIN_PASSWORD}",
@@ -149,7 +149,7 @@
           }
         },
         {
-          "path": "/etc/plinth/authelia.env",
+          "path": "/etc/commons/authelia.env",
           "entries": {
             "AUTHELIA_SESSION_REDIS_PASSWORD": "${REDIS_PASSWORD}",
             "AUTHELIA_AUTHENTICATION_BACKEND_LDAP_PASSWORD": "${LLDAP_ADMIN_PASSWORD}"
@@ -176,7 +176,7 @@
       "sovereignty": {
         "runsOn": "self-hosted",
         "upstream": null,
-        "dataLocation": "lldap database in this host's PostgreSQL; Authelia sqlite under /var/lib/plinth/authelia",
+        "dataLocation": "lldap database in this host's PostgreSQL; Authelia sqlite under /var/lib/commons/authelia",
         "exitPath": "LDAP export from lldap; all data is on this host",
         "note": "Both run as pinned containers on this host. Nothing is sent outside.",
         "externalServices": []
@@ -188,7 +188,7 @@
     {
       "id": "portal",
       "title": "Portal API and worker",
-      "summary": "The Plinth API, job worker and gateway.",
+      "summary": "The Commons API, job worker and gateway.",
       "interfaces": [],
       "providers": {},
       "kinds": {},
@@ -206,26 +206,26 @@
       "compose": null,
       "commands": [],
       "units": [
-        "plinth-api.service",
-        "plinth-worker.service"
+        "commons-api.service",
+        "commons-worker.service"
       ],
       "ports": [
         {
           "port": 5000,
           "bind": "127.0.0.1",
-          "purpose": "Plinth API"
+          "purpose": "Commons API"
         }
       ],
       "databases": [],
       "files": [
         {
-          "src": "deploy/bare-metal/plinth-api.service",
-          "dest": "/etc/systemd/system/plinth-api.service",
+          "src": "deploy/bare-metal/commons-api.service",
+          "dest": "/etc/systemd/system/commons-api.service",
           "mode": "0644"
         },
         {
-          "src": "deploy/bare-metal/plinth-worker.service",
-          "dest": "/etc/systemd/system/plinth-worker.service",
+          "src": "deploy/bare-metal/commons-worker.service",
+          "dest": "/etc/systemd/system/commons-worker.service",
           "mode": "0644"
         }
       ],
@@ -233,15 +233,15 @@
       "env": {},
       "vars": {},
       "secrets": [
-        "PLINTH_ADMIN_TOKEN"
+        "COMMONS_ADMIN_TOKEN"
       ],
       "requiredEnv": [],
       "externalEnv": [],
       "sovereignty": {
         "runsOn": "self-hosted",
         "upstream": null,
-        "dataLocation": "PostgreSQL database plinth on this host",
-        "exitPath": "pg_dump of the plinth database",
+        "dataLocation": "PostgreSQL database commons on this host",
+        "exitPath": "pg_dump of the commons database",
         "note": "Runs on this host. No external services.",
         "externalServices": []
       },
@@ -286,19 +286,19 @@
       "databases": [],
       "files": [
         {
-          "src": "installer/plinth_setup/templates/nginx.conf.tmpl",
+          "src": "installer/commons_setup/templates/nginx.conf.tmpl",
           "dest": "/etc/nginx/nginx.conf",
           "mode": "0644",
           "backup": true
         },
         {
           "src": "deploy/bare-metal/nginx-vhost.conf.tmpl",
-          "dest": "/etc/nginx/conf.d/plinth.conf",
+          "dest": "/etc/nginx/conf.d/commons.conf",
           "mode": "0644"
         },
         {
-          "src": "installer/plinth_setup/templates/auth-proxy.conf.tmpl",
-          "dest": "/etc/nginx/conf.d/plinth-auth.conf",
+          "src": "installer/commons_setup/templates/auth-proxy.conf.tmpl",
+          "dest": "/etc/nginx/conf.d/commons-auth.conf",
           "mode": "0644"
         }
       ],
@@ -323,7 +323,7 @@
     {
       "id": "tables-native",
       "title": "Tables (native)",
-      "summary": "Plinth's own table store in the deployment's PostgreSQL.",
+      "summary": "Commons's own table store in the deployment's PostgreSQL.",
       "interfaces": [
         "tables/v1"
       ],
@@ -360,8 +360,8 @@
       "sovereignty": {
         "runsOn": "self-hosted",
         "upstream": null,
-        "dataLocation": "deployment-postgres (schema plinth_tables)",
-        "exitPath": "pg_dump --schema=plinth_tables, or CSV export per table (exportCsv); no proprietary format",
+        "dataLocation": "deployment-postgres (schema commons_tables)",
+        "exitPath": "pg_dump --schema=commons_tables, or CSV export per table (exportCsv); no proprietary format",
         "note": "",
         "externalServices": []
       },
@@ -400,12 +400,12 @@
           "image": "nocodb/nocodb",
           "pin": "2026.10.2",
           "unit": true,
-          "envFile": "/etc/plinth/nocodb.env",
+          "envFile": "/etc/commons/nocodb.env",
           "volumes": [
-            "/var/lib/plinth/nocodb:/usr/app/data"
+            "/var/lib/commons/nocodb:/usr/app/data"
           ],
           "dirs": [
-            "/var/lib/plinth/nocodb"
+            "/var/lib/commons/nocodb"
           ]
         }
       ],
@@ -425,10 +425,10 @@
       "files": [],
       "envFiles": [
         {
-          "path": "/etc/plinth/nocodb.env",
+          "path": "/etc/commons/nocodb.env",
           "entries": {
             "PORT": "8081",
-            "NC_DB": "pg://127.0.0.1:5432?u=plinth&p=${POSTGRES_PASSWORD}&d=nocodb",
+            "NC_DB": "pg://127.0.0.1:5432?u=commons&p=${POSTGRES_PASSWORD}&d=nocodb",
             "NC_AUTH_JWT_SECRET": "${NOCODB_JWT_SECRET}"
           }
         }
@@ -493,14 +493,14 @@
           "image": "nextcloud",
           "pin": "34.0.7-apache",
           "unit": true,
-          "envFile": "/etc/plinth/nextcloud.env",
+          "envFile": "/etc/commons/nextcloud.env",
           "volumes": [
-            "/var/lib/plinth/nextcloud:/var/www/html",
-            "/etc/plinth/nextcloud/ports.conf:/etc/apache2/ports.conf:ro",
-            "/etc/plinth/nextcloud/000-default.conf:/etc/apache2/sites-enabled/000-default.conf:ro"
+            "/var/lib/commons/nextcloud:/var/www/html",
+            "/etc/commons/nextcloud/ports.conf:/etc/apache2/ports.conf:ro",
+            "/etc/commons/nextcloud/000-default.conf:/etc/apache2/sites-enabled/000-default.conf:ro"
           ],
           "dirs": [
-            "/var/lib/plinth/nextcloud"
+            "/var/lib/commons/nextcloud"
           ]
         }
       ],
@@ -519,28 +519,28 @@
       ],
       "files": [
         {
-          "src": "installer/plinth_setup/templates/cloud-proxy.conf.tmpl",
-          "dest": "/etc/nginx/conf.d/plinth-cloud.conf",
+          "src": "installer/commons_setup/templates/cloud-proxy.conf.tmpl",
+          "dest": "/etc/nginx/conf.d/commons-cloud.conf",
           "mode": "0644"
         },
         {
-          "src": "installer/plinth_setup/templates/nextcloud-ports.conf",
-          "dest": "/etc/plinth/nextcloud/ports.conf",
+          "src": "installer/commons_setup/templates/nextcloud-ports.conf",
+          "dest": "/etc/commons/nextcloud/ports.conf",
           "mode": "0644"
         },
         {
-          "src": "installer/plinth_setup/templates/nextcloud-vhost.conf",
-          "dest": "/etc/plinth/nextcloud/000-default.conf",
+          "src": "installer/commons_setup/templates/nextcloud-vhost.conf",
+          "dest": "/etc/commons/nextcloud/000-default.conf",
           "mode": "0644"
         }
       ],
       "envFiles": [
         {
-          "path": "/etc/plinth/nextcloud.env",
+          "path": "/etc/commons/nextcloud.env",
           "entries": {
             "POSTGRES_HOST": "127.0.0.1",
             "POSTGRES_DB": "nextcloud",
-            "POSTGRES_USER": "plinth",
+            "POSTGRES_USER": "commons",
             "POSTGRES_PASSWORD": "${POSTGRES_PASSWORD}",
             "NEXTCLOUD_ADMIN_USER": "admin",
             "NEXTCLOUD_ADMIN_PASSWORD": "${NEXTCLOUD_ADMIN_PASSWORD}",
@@ -598,7 +598,7 @@
           "image": "stalwartlabs/stalwart",
           "pin": "v0.15.5",
           "unit": true,
-          "envFile": "/etc/plinth/stalwart.env",
+          "envFile": "/etc/commons/stalwart.env",
           "volumes": [
             "/etc/stalwart-mail:/opt/stalwart/etc",
             "/var/lib/stalwart-mail:/opt/stalwart/data"
@@ -649,7 +649,7 @@
       ],
       "envFiles": [
         {
-          "path": "/etc/plinth/stalwart.env",
+          "path": "/etc/commons/stalwart.env",
           "entries": {
             "STALWART_PATH": "/opt/stalwart"
           }
@@ -749,9 +749,9 @@
       "compose": null,
       "commands": [],
       "units": [
-        "plinth-lemmy.service",
-        "plinth-lemmy-admin-mods.timer",
-        "plinth-forum-sso.service"
+        "commons-lemmy.service",
+        "commons-lemmy-admin-mods.timer",
+        "commons-forum-sso.service"
       ],
       "ports": [
         {
@@ -791,8 +791,8 @@
           "owner": "1000"
         },
         {
-          "src": "plugins/forum/infra/plinth-lemmy.service",
-          "dest": "/etc/systemd/system/plinth-lemmy.service",
+          "src": "plugins/forum/infra/commons-lemmy.service",
+          "dest": "/etc/systemd/system/commons-lemmy.service",
           "mode": "0644"
         },
         {
@@ -806,23 +806,23 @@
           "mode": "0755"
         },
         {
-          "src": "plugins/forum/infra/plinth-lemmy-admin-mods.service",
-          "dest": "/etc/systemd/system/plinth-lemmy-admin-mods.service",
+          "src": "plugins/forum/infra/commons-lemmy-admin-mods.service",
+          "dest": "/etc/systemd/system/commons-lemmy-admin-mods.service",
           "mode": "0644"
         },
         {
-          "src": "plugins/forum/infra/plinth-lemmy-admin-mods.timer",
-          "dest": "/etc/systemd/system/plinth-lemmy-admin-mods.timer",
+          "src": "plugins/forum/infra/commons-lemmy-admin-mods.timer",
+          "dest": "/etc/systemd/system/commons-lemmy-admin-mods.timer",
           "mode": "0644"
         },
         {
-          "src": "installer/plinth_setup/templates/plinth-forum-sso.service",
-          "dest": "/etc/systemd/system/plinth-forum-sso.service",
+          "src": "installer/commons_setup/templates/commons-forum-sso.service",
+          "dest": "/etc/systemd/system/commons-forum-sso.service",
           "mode": "0644"
         },
         {
           "src": "deploy/bare-metal/nginx/forum.conf.tmpl",
-          "dest": "/etc/nginx/conf.d/plinth-forum.conf",
+          "dest": "/etc/nginx/conf.d/commons-forum.conf",
           "mode": "0644"
         }
       ],
@@ -830,19 +830,19 @@
         {
           "path": "/etc/lemmy/lemmy.env",
           "entries": {
-            "LEMMY_DATABASE_URL": "postgres://plinth:${POSTGRES_PASSWORD}@127.0.0.1:5432/lemmy",
+            "LEMMY_DATABASE_URL": "postgres://commons:${POSTGRES_PASSWORD}@127.0.0.1:5432/lemmy",
             "PICTRS__SERVER__API_KEY": "${PICTRS_API_KEY}"
           }
         },
         {
           "path": "/etc/lemmy/admin.env",
           "entries": {
-            "LEMMY_ADMIN_USER": "plinth_breakglass",
+            "LEMMY_ADMIN_USER": "commons_breakglass",
             "LEMMY_ADMIN_PASSWORD": "${LEMMY_ADMIN_PASSWORD}"
           }
         },
         {
-          "path": "/etc/plinth/forum-sso.env",
+          "path": "/etc/commons/forum-sso.env",
           "entries": {
             "ORG_DOMAIN": "${ORG_DOMAIN}",
             "LEMMY_SSO_SHARED_SECRET": "${LEMMY_SSO_SHARED_SECRET}",
@@ -855,7 +855,7 @@
       "vars": {
         "LEMMY_VERSION": "0.19.22",
         "LEMMY_UI_IMAGE": "dessalines/lemmy-ui:0.19.22",
-        "LEMMY_ADMIN_USER": "plinth_breakglass",
+        "LEMMY_ADMIN_USER": "commons_breakglass",
         "LEMMY_ADMIN_EMAIL": "${ADMIN_EMAIL}"
       },
       "secrets": [
@@ -966,11 +966,11 @@
           "cwd": "plugins/learning/infra",
           "creates": "plugins/learning/infra/.env",
           "env": {
-            "PLINTH_LEARN_URL": "https://${ORG_DOMAIN}/learn",
-            "PLINTH_LDAP_URL": "ldap://host.docker.internal:3890",
-            "PLINTH_LDAP_BASE_DN": "ou=people,${LLDAP_BASE_DN}",
-            "PLINTH_LDAP_BIND_DN": "uid=admin,ou=people,${LLDAP_BASE_DN}",
-            "PLINTH_LDAP_BIND_PASSWORD": "${LLDAP_ADMIN_PASSWORD}"
+            "COMMONS_LEARN_URL": "https://${ORG_DOMAIN}/learn",
+            "COMMONS_LDAP_URL": "ldap://host.docker.internal:3890",
+            "COMMONS_LDAP_BASE_DN": "ou=people,${LLDAP_BASE_DN}",
+            "COMMONS_LDAP_BIND_DN": "uid=admin,ou=people,${LLDAP_BASE_DN}",
+            "COMMONS_LDAP_BIND_PASSWORD": "${LLDAP_ADMIN_PASSWORD}"
           }
         },
         {
@@ -1001,16 +1001,16 @@
       "files": [],
       "envFiles": [],
       "env": {
-        "PLINTH_LEARN_BASE_URL": "http://127.0.0.1:8094"
+        "COMMONS_LEARN_BASE_URL": "http://127.0.0.1:8094"
       },
       "vars": {},
       "secrets": [],
       "requiredEnv": [
-        "PLINTH_LEARN_BASE_URL",
-        "PLINTH_LEARN_WS_TOKEN"
+        "COMMONS_LEARN_BASE_URL",
+        "COMMONS_LEARN_WS_TOKEN"
       ],
       "externalEnv": [
-        "PLINTH_LEARN_WS_TOKEN"
+        "COMMONS_LEARN_WS_TOKEN"
       ],
       "sovereignty": {
         "runsOn": "self-hosted",
@@ -1099,11 +1099,11 @@
             ],
             "optional": true,
             "defaultEnabled": false,
-            "exitPath": "Left off unless PLINTH_LEARN_SMTP_HOSTS is set; point it at your own mail server (see the mail plugin)"
+            "exitPath": "Left off unless COMMONS_LEARN_SMTP_HOSTS is set; point it at your own mail server (see the mail plugin)"
           }
         ]
       },
-      "note": "Build step downloads pinned sources from GitHub and base images from Docker Hub; the WS token is minted by install.sh and must be copied into /etc/plinth/plinth.env.",
+      "note": "Build step downloads pinned sources from GitHub and base images from Docker Hub; the WS token is minted by install.sh and must be copied into /etc/commons/commons.env.",
       "default": false,
       "core": false
     },
@@ -1143,7 +1143,7 @@
       "env": {},
       "vars": {},
       "secrets": [
-        "PLINTH_COMPUTE_SERVICE_TOKEN"
+        "COMMONS_COMPUTE_SERVICE_TOKEN"
       ],
       "requiredEnv": [],
       "externalEnv": [],

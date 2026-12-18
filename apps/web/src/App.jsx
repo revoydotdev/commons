@@ -32,7 +32,7 @@ export function App() {
             <span className="ph-brand-mark" aria-hidden="true">
               P
             </span>
-            <span>Plinth</span>
+            <span>Commons</span>
           </a>
           <div className="ph-tabs" role="tablist" aria-label="Portal sections">
             {TABS.map((tab) => (
@@ -88,7 +88,7 @@ export function App() {
         </div>
       </main>
 
-      <footer className="ph-footer">Plinth · AGPL-3.0-or-later</footer>
+      <footer className="ph-footer">Commons · AGPL-3.0-or-later</footer>
     </div>
   );
 }

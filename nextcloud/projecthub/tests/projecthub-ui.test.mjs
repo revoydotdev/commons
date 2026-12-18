@@ -590,7 +590,7 @@ test('home puts the member-portal calendar above the group list and fails soft',
   assert.match(js, /refreshPortalSession\(\)\.then\(function\(ok\) \{ return ok \? fetch\(url, opts\) : r; \}\)/);
   assert.match(js, /Sign in again to see upcoming meetings/);
   assert.doesNotMatch(js, /a\.href = '\/member'/); // /member is the portal home, not a way back to this page
-  assert.match(js, /plinth_sso_return=' \+ encodeURIComponent\(here\)/);
+  assert.match(js, /commons_sso_return=' \+ encodeURIComponent\(here\)/);
   assert.match(js, /a\.href = '\/login\?resume=sso'/);
   assert.match(template, /<h2 class="ph-cal-label" id="ph-calendar-title">Calendar<\/h2>/);
   assert.ok(template.indexOf('id="ph-calendar-title"') < template.indexOf('<div class="ph-calendar">'), 'title sits outside the calendar card');

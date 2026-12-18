@@ -36,7 +36,7 @@ the affected installation's values before use.
 ## Deploy
 
 1. Apply the two file changes from `server-files/` upstream on the dev box.
-2. Build + deploy the new `server-builds/` bundle to `${PLINTH_HOST}` as usual.
+2. Build + deploy the new `server-builds/` bundle to `${COMMONS_HOST}` as usual.
 3. No DB migration needed — `email_history.metadata` is JSONB, new key is
    additive; `admin_email_assignments` is unchanged.
 4. The backfill SQL is one-shot; run it only when recovering a stranded reply.

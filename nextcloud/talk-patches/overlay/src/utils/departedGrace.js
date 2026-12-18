@@ -1,5 +1,5 @@
 /**
- * Plinth 0084: a participant whose signalling connection drops (a phone switching apps or locking the
+ * Commons 0084: a participant whose signalling connection drops (a phone switching apps or locking the
  * screen) stays listed for a grace period after we last saw them present, so they do not flicker out of
  * and back into the Participants list. A participant never seen present in this page's lifetime gets no
  * grace, so a fresh page load hides old departed guests exactly as before. Pure ESM, no imports.

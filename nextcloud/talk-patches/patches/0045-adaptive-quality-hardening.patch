@@ -6,34 +6,34 @@ index 9d0797b..10eca0d 100644
  import { useCallViewStore } from '../../stores/callView.ts'
  import { useSettingsStore } from '../../stores/settings.ts'
  import { callParticipantCollection, localCallParticipantModel, localMediaModel } from '../../utils/webrtc/index.js'
--import { initialLevel as plinthInitialReceiveLevel, startGovernor as plinthStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
-+import { initialLevel as plinthInitialReceiveLevel, spatialFor as plinthSpatialFor, startGovernor as plinthStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
+-import { initialLevel as commonsInitialReceiveLevel, startGovernor as commonsStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
++import { initialLevel as commonsInitialReceiveLevel, spatialFor as commonsSpatialFor, startGovernor as commonsStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
  import RemoteVideoBlocker from '../../utils/webrtc/RemoteVideoBlocker.js'
  import { placeholderImage, placeholderModel, placeholderName, placeholderSharedData } from './Grid/gridPlaceholders.ts'
  import { useWakeLock } from './useWakeLock.ts'
 @@ -579,11 +579,14 @@ export default {
  		subscribe('switch-screen-to-id', this._switchScreenToId)
  
- 		// Plinth 0031: adapt received layers to this viewer's connection and device.
--		this.plinthReceiveLevel = plinthInitialReceiveLevel(this.callParticipantModels.length, navigator.connection)
-+		// Plinth 0045: the governor is keyed by the call, so a remount resumes its level and backoff;
+ 		// Commons 0031: adapt received layers to this viewer's connection and device.
+-		this.commonsReceiveLevel = commonsInitialReceiveLevel(this.callParticipantModels.length, navigator.connection)
++		// Commons 0045: the governor is keyed by the call, so a remount resumes its level and backoff;
 +		// our own publishing connection is sampled too (its outbound stats show CPU saturation).
- 		this.plinthReceiveGovernor = plinthStartReceiveGovernor({
--			level: this.plinthReceiveLevel,
+ 		this.commonsReceiveGovernor = commonsStartReceiveGovernor({
+-			level: this.commonsReceiveLevel,
 +			key: this.token,
-+			level: plinthInitialReceiveLevel(this.callParticipantModels.length, navigator.connection),
++			level: commonsInitialReceiveLevel(this.callParticipantModels.length, navigator.connection),
  			getPeerConnections: () => this.callParticipantModels
  				.map((model) => model.get('peer')?.pc)
 +				.concat([localCallParticipantModel.get('peer')?.pc])
  				.filter(Boolean),
  			onLevelChange: (level, reason, sample) => {
- 				console.info('[Plinth] received video level ' + this.plinthReceiveLevel + ' -> ' + level + ' (' + reason + ')', sample)
+ 				console.info('[Commons] received video level ' + this.commonsReceiveLevel + ' -> ' + level + ' (' + reason + ')', sample)
 @@ -591,6 +594,8 @@ export default {
  				this.adjustSimulcastQuality()
  			},
  		})
-+		this.plinthReceiveLevel = this.plinthReceiveGovernor.level
-+		console.info('[Plinth] received video level ' + this.plinthReceiveLevel + (this.plinthReceiveGovernor.resumed ? ' (resumed)' : ' (start)'))
++		this.commonsReceiveLevel = this.commonsReceiveGovernor.level
++		console.info('[Commons] received video level ' + this.commonsReceiveLevel + (this.commonsReceiveGovernor.resumed ? ' (resumed)' : ' (start)'))
  		this.adjustSimulcastQuality()
  	},
  
@@ -41,7 +41,7 @@ index 9d0797b..10eca0d 100644
  			// stretched low layer showed for 5-10 s). The receive governor steps this viewer down when
  			// their own stats show trouble: 1 = other tiles medium, 2 = other tiles low, 3 = main medium too.
  			// Always use the high temporal layer, as a low frame rate looks bad.
--			const level = this.plinthReceiveLevel
+-			const level = this.commonsReceiveLevel
 +			// Camera layers only: screen shares (screenPeer) are never stepped down.
  			const peerId = callParticipantModel.attributes.peerId
  			const isMain = !this.isGrid && (this.sharedDatas[peerId]?.promoted || this.selectedVideoPeerId === peerId)
@@ -54,7 +54,7 @@ index 9d0797b..10eca0d 100644
 -				spatial = level === 1 ? SIMULCAST.MEDIUM : SIMULCAST.LOW
 -			}
 -			callParticipantModel.setSimulcastVideoQuality(spatial, SIMULCAST.HIGH)
-+			callParticipantModel.setSimulcastVideoQuality(plinthSpatialFor(this.plinthReceiveLevel, isMain, SIMULCAST), SIMULCAST.HIGH)
++			callParticipantModel.setSimulcastVideoQuality(commonsSpatialFor(this.commonsReceiveLevel, isMain, SIMULCAST), SIMULCAST.HIGH)
  		},
  
  		isModelWithVideo(callParticipantModel) {
@@ -66,7 +66,7 @@ index a0fdc91..0929068 100644
   *   2  main tile top, other tiles low
   *   3  main tile medium, other tiles low
   *
-+ * Plinth 0045: the state lives in a module-level registry keyed by the call (room token), so a
++ * Commons 0045: the state lives in a module-level registry keyed by the call (room token), so a
 + * CallView remount (signaling reconnect, MainView <-> floating overlay) resumes the level and the
 + * oscillation backoff instead of jumping back to the top layer. The sample also reads the
 + * viewer-side stutter signals (freezes, jitter-buffer delay, frames received but never decoded) and
@@ -263,7 +263,7 @@ index a0fdc91..0929068 100644
 +
 +function publish(readout) {
 +	if (typeof window !== 'undefined') {
-+		window.__plinthVideoLevel = readout
++		window.__commonsVideoLevel = readout
  	}
  }
  

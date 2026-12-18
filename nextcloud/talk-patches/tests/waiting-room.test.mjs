@@ -6,11 +6,11 @@ const patch = readFileSync(new URL('../patches/0037-waiting-room.patch', import.
 const added = patch.split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++')).join('\n')
 
 test('signed-in participants skip the Waiting Room; guests do not', () => {
-  assert.match(added, /private function plinthWaitingRoom\(int \$permissions\): int \{/)
+  assert.match(added, /private function commonsWaitingRoom\(int \$permissions\): int \{/)
   assert.match(added, /getActorType\(\) === Attendee::ACTOR_USERS\) \{\s*\+\s*return \$permissions \| Attendee::PERMISSIONS_LOBBY_IGNORE;/)
   // Both the tier-policy path and the upstream path go through it.
-  assert.match(added, /return \$this->plinthWaitingRoom\(\$d\['permissions'\]\);/)
-  assert.match(added, /return \$this->plinthWaitingRoom\(\$permissions\);/)
+  assert.match(added, /return \$this->commonsWaitingRoom\(\$d\['permissions'\]\);/)
+  assert.match(added, /return \$this->commonsWaitingRoom\(\$permissions\);/)
 })
 
 test('a guest names themselves before the Waiting Room, and nameless guests are not listed', () => {

@@ -6,8 +6,8 @@ index c3c9555..ab17be2 100644
  					</div>
  				</div>
  			</NcAppSidebarTab>
--			<!-- Plinth 0078: with a Chat tab, Shared items is a button beside the microphone (TopBarSharedItems), not a tab. -->
-+			<!-- Plinth 0078/0081: with a Chat tab, Shared items is a drawer in it (ChatParticipantsDrawer), not a tab. -->
+-			<!-- Commons 0078: with a Chat tab, Shared items is a button beside the microphone (TopBarSharedItems), not a tab. -->
++			<!-- Commons 0078/0081: with a Chat tab, Shared items is a drawer in it (ChatParticipantsDrawer), not a tab. -->
  			<NcAppSidebarTab
  				v-if="showSharedItemsTab && !chatTabShown"
  				id="shared-items"
@@ -16,10 +16,10 @@ index d6b313f..5eab299 100644
 --- a/src/components/TopBar/TopBar.vue
 +++ b/src/components/TopBar/TopBar.vue
 @@ -134,9 +134,6 @@
- 			<!-- Plinth 0053: Public Link sits beside Set Up a Meeting (global admins only; renders nothing otherwise) -->
+ 			<!-- Commons 0053: Public Link sits beside Set Up a Meeting (global admins only; renders nothing otherwise) -->
  			<PublicLinkButton v-if="!isSidebar && projectChat && !isInCall" :token="token" />
  
--			<!-- Plinth 0078: out of a call, a project room's sidebar holds the chat and has no Shared items tab;
+-			<!-- Commons 0078: out of a call, a project room's sidebar holds the chat and has no Shared items tab;
 -				the pop-up button sits here instead (in a call it is beside the microphone). -->
 -			<TopBarSharedItems v-if="!isSidebar && !isInCall && sidebarChatShownHere" :token="token" />
  
@@ -46,14 +46,14 @@ index d6b313f..5eab299 100644
  import { toggleFullscreen, useDocumentFullscreen } from '../../composables/useDocumentFullscreen.ts'
  import { useGetThreadId } from '../../composables/useGetThreadId.ts'
  import { useGetToken } from '../../composables/useGetToken.ts'
- import { usePlinthChatSections } from '../../composables/usePlinthChatSections.js'
+ import { useCommonsChatSections } from '../../composables/useCommonsChatSections.js'
 -import { useProjectRoom } from '../../composables/useProjectRoom.js'
  import { AVATAR, CONVERSATION, PARTICIPANT } from '../../constants.ts'
  import { getTalkConfig, hasTalkFeature } from '../../services/CapabilitiesManager.ts'
  import { useActorStore } from '../../stores/actor.ts'
 @@ -261,7 +254,6 @@ export default {
  		CalendarEventsDialog,
- 		PlinthDrawerStrip,
+ 		CommonsDrawerStrip,
  		CallButton,
 -		TopBarSharedItems,
  		CallRecordingNotice,
@@ -63,12 +63,12 @@ index d6b313f..5eab299 100644
  	},
  
  	setup() {
--		const plinthProjectRoom = useProjectRoom()
--		const plinthIsMobile = useIsMobile()
+-		const commonsProjectRoom = useProjectRoom()
+-		const commonsIsMobile = useIsMobile()
  		return {
--			// Plinth 0078: same rule as RightSidebar's chatInSidebar
--			sidebarChatShownHere: computed(() => plinthProjectRoom.value && !plinthIsMobile.value),
- 			plinthChatSections: usePlinthChatSections(),
+-			// Commons 0078: same rule as RightSidebar's chatInSidebar
+-			sidebarChatShownHere: computed(() => commonsProjectRoom.value && !commonsIsMobile.value),
+ 			commonsChatSections: useCommonsChatSections(),
  			AVATAR,
  			PARTICIPANT,
 diff --git a/src/components/TopBar/TopBarMediaControls.vue b/src/components/TopBar/TopBarMediaControls.vue
@@ -79,7 +79,7 @@ index 6a8245e..d0dfe71 100644
  			</NcPopover>
  		</div>
  
--		<!-- Plinth 0078: Shared items, beside the microphone (was a sidebar tab) -->
+-		<!-- Commons 0078: Shared items, beside the microphone (was a sidebar tab) -->
 -		<TopBarSharedItems v-if="!isSidebar && showSharedItems" :token="token" />
  
  		<LocalAudioControlButton
@@ -87,7 +87,7 @@ index 6a8245e..d0dfe71 100644
 @@ -189,12 +187,10 @@ import IconPictureInPictureBottomRight from 'vue-material-design-icons/PictureIn
  import LocalAudioControlButton from '../CallView/shared/LocalAudioControlButton.vue'
  import LocalVideoControlButton from '../CallView/shared/LocalVideoControlButton.vue'
- import PlinthScreeningDialog from '../PlinthScreening/ScreeningDialog.vue'
+ import CommonsScreeningDialog from '../CommonsScreening/ScreeningDialog.vue'
 -import TopBarSharedItems from './TopBarSharedItems.vue'
  import IconBackground from '../../../img/material-icons/replace-background.svg?raw'
  import { useIsInCall } from '../../composables/useIsInCall.js'
@@ -103,13 +103,13 @@ index 6a8245e..d0dfe71 100644
  		LocalAudioControlButton,
 -		TopBarSharedItems,
  		LocalVideoControlButton,
- 		PlinthScreeningDialog,
+ 		CommonsScreeningDialog,
  		NcActionButton,
 @@ -278,11 +273,6 @@ export default {
  			return this.pip.supported()
  		},
  
--		// Plinth 0078: same rule as the sidebar tab it replaces (federated rooms need the capability)
+-		// Commons 0078: same rule as the sidebar tab it replaces (federated rooms need the capability)
 -		showSharedItems() {
 -			return !this.conversation.remoteServer || hasTalkFeature(this.token, 'federated-shared-items')
 -		},

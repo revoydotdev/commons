@@ -17,19 +17,19 @@ index d33db64..2273e9f 100644
 -const isSelectorOpen = ref(false)
  const loading = ref(Object.keys(groupwareStore.calendars).length === 0)
  const submitting = ref(false)
- // Plinth: what was just scheduled; shows the confirmation (MeetingScheduled) instead of closing silently.
+ // Commons: what was just scheduled; shows the confirmation (MeetingScheduled) instead of closing silently.
 @@ -689,13 +687,42 @@ async function submitNewMeeting() {
  					<NcCheckboxRadioSwitch v-model="selectAll" @update:modelValue="toggleAll">
  						{{ inviteLabel }}
  					</NcCheckboxRadioSwitch>
--					<!-- Plinth: Add attendees stays available while "invite all" is on; the selector opens with everyone checked. -->
+-					<!-- Commons: Add attendees stays available while "invite all" is on; the selector opens with everyone checked. -->
 -					<NcButton v-if="!isOneToOneConversation" variant="tertiary" @click="isSelectorOpen = true">
 -						<template #icon>
 -							<IconAccountPlusOutline :size="20" />
 -						</template>
 -						{{ t('spreed', 'Add attendees') }}
 -					</NcButton>
-+					<!-- Plinth 0051: the attendee picker sits in this dialog, everyone checked by default. -->
++					<!-- Commons 0051: the attendee picker sits in this dialog, everyone checked by default. -->
 +					<template v-if="!isOneToOneConversation">
 +						<SearchBox
 +							v-model:value="searchText"

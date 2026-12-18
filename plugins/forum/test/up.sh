@@ -7,11 +7,11 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LEMMY_DIR="$(cd "${HERE}/.." && pwd)"   # plugins/forum
-UI_IMAGE="${LEMMY_UI_IMAGE:-plinth-lemmy-ui:0.19.20-pf1}"
+UI_IMAGE="${LEMMY_UI_IMAGE:-commons-lemmy-ui:0.19.20-pf1}"
 
 # The theme is a build artifact (not committed). Build it if the mount source is missing.
-if [ ! -f "${LEMMY_DIR}/theme/dist/plinth.css" ]; then
-  echo "theme/dist/plinth.css missing, building theme"
+if [ ! -f "${LEMMY_DIR}/theme/dist/commons.css" ]; then
+  echo "theme/dist/commons.css missing, building theme"
   "${LEMMY_DIR}/theme/build.sh"
 fi
 
@@ -22,7 +22,7 @@ if ! docker image inspect "${UI_IMAGE}" >/dev/null 2>&1; then
 fi
 
 export LEMMY_UI_IMAGE="${UI_IMAGE}"
-docker compose -f "${HERE}/docker-compose.yml" -p plinth-lemmy-test up -d
+docker compose -f "${HERE}/docker-compose.yml" -p commons-lemmy-test up -d
 
 "${HERE}/seed.sh"
 echo "up: stack running at http://127.0.0.1:18536 (credentials in ${HERE}/.env.test)"

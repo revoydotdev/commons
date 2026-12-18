@@ -3,9 +3,9 @@
 Provides `learning/v1` (courses, guest preview, enrolment, completion, export) from a
 self-hosted Moodle 5.3 LTS. Kind: `upstream-adapter`. The plugin has two parts:
 
-- `plugin.mjs`, `moodle-adapter.mjs`: the Plinth adapter. It talks to Moodle's REST web
+- `plugin.mjs`, `moodle-adapter.mjs`: the Commons adapter. It talks to Moodle's REST web
   service on the loopback port and implements the interface in `interface.mjs`.
-- `infra/`: the Docker stack (Moodle, PostgreSQL, a cron container), the `theme_plinth`
+- `infra/`: the Docker stack (Moodle, PostgreSQL, a cron container), the `theme_commons`
   Boost child theme, install scripts and a synthetic demo course.
 
 `conformance.mjs` is the definition of `learning/v1`. A native provider would pass the same
@@ -15,11 +15,11 @@ suite (see `docs/BESPOKE-LEARNING.md`). `graphql.mjs` is the schema module for t
 
 ```sh
 cd plugins/learning/infra
-PLINTH_LEARN_URL=https://example.org/learn \
-PLINTH_LDAP_URL=ldap://host.docker.internal:3890 \
-PLINTH_LDAP_BASE_DN=ou=people,dc=example,dc=org \
-PLINTH_LDAP_BIND_DN=uid=moodle-bind,ou=people,dc=example,dc=org \
-PLINTH_LDAP_BIND_PASSWORD=... \
+COMMONS_LEARN_URL=https://example.org/learn \
+COMMONS_LDAP_URL=ldap://host.docker.internal:3890 \
+COMMONS_LDAP_BASE_DN=ou=people,dc=example,dc=org \
+COMMONS_LDAP_BIND_DN=uid=moodle-bind,ou=people,dc=example,dc=org \
+COMMONS_LDAP_BIND_PASSWORD=... \
   ./scripts/setup-env.sh      # writes .env (0600) with a generated DB password
 ./scripts/up.sh               # builds the image (pulls from GitHub, see below) and starts it
 ./scripts/install.sh          # first run: install DB; every run: upgrade + apply configuration
@@ -32,27 +32,27 @@ token) next to `.env`, mode 0600, gitignored, never printed. Back them up with `
 Then:
 
 1. Proxy the public URL to the loopback port. `deploy/bare-metal/nginx/portal.conf.tmpl` has a
-   `/learn` block that matches `PLINTH_LEARN_URL=https://<domain>/learn` and port 8094.
+   `/learn` block that matches `COMMONS_LEARN_URL=https://<domain>/learn` and port 8094.
 2. Enable the plugin in the org config: `enabledPlugins: ['learning-moodle']` and set
-   `PLINTH_LEARN_BASE_URL=http://127.0.0.1:8094` and `PLINTH_LEARN_WS_TOKEN=<contents of .ws-token>`
+   `COMMONS_LEARN_BASE_URL=http://127.0.0.1:8094` and `COMMONS_LEARN_WS_TOKEN=<contents of .ws-token>`
    (or pass `baseUrl` / `token` in the plugin config).
 3. Optional: `capabilityProviders: { 'learning/v1': 'learning-moodle' }` to make it required.
 4. Optional: `deploy/backups/backup-moodle.sh` and its timer (database plus `moodledata`).
 
 ## Configuration
 
-Everything is `PLINTH_*` environment in `infra/.env` (see `infra/.env.example`).
+Everything is `COMMONS_*` environment in `infra/.env` (see `infra/.env.example`).
 
 | Variable | Meaning |
 | --- | --- |
-| `PLINTH_LEARN_URL` | Public URL, including path prefix. Becomes Moodle's `wwwroot`. |
-| `PLINTH_LEARN_PORT` | Loopback port of the web container (default 8094). The compose file publishes on `127.0.0.1` only; the database has no host port. |
-| `PLINTH_LEARN_SITE_NAME`, `_SHORTNAME`, `_ADMIN_USER`, `_ADMIN_EMAIL` | Used once, at first install. |
-| `PLINTH_LEARN_BRAND_COLOUR` | `#rrggbb` brand colour (links, buttons, focus rings). |
-| `PLINTH_LEARN_WELCOME_TITLE`, `_SUBTITLE`, `_BODY` | Front page text; empty uses the theme defaults. |
-| `PLINTH_LEARN_PUBLIC_PREVIEW` | `1` auto-signs guests in so a course's public preview opens without a login screen. Default `0`. Each course still opts in to guest access. |
-| `PLINTH_LDAP_*` | Identity, below. |
-| `PLINTH_LEARN_SMTP_*`, `PLINTH_LEARN_NOREPLY_ADDRESS` | Optional outbound mail. Empty means Moodle sends no email. |
+| `COMMONS_LEARN_URL` | Public URL, including path prefix. Becomes Moodle's `wwwroot`. |
+| `COMMONS_LEARN_PORT` | Loopback port of the web container (default 8094). The compose file publishes on `127.0.0.1` only; the database has no host port. |
+| `COMMONS_LEARN_SITE_NAME`, `_SHORTNAME`, `_ADMIN_USER`, `_ADMIN_EMAIL` | Used once, at first install. |
+| `COMMONS_LEARN_BRAND_COLOUR` | `#rrggbb` brand colour (links, buttons, focus rings). |
+| `COMMONS_LEARN_WELCOME_TITLE`, `_SUBTITLE`, `_BODY` | Front page text; empty uses the theme defaults. |
+| `COMMONS_LEARN_PUBLIC_PREVIEW` | `1` auto-signs guests in so a course's public preview opens without a login screen. Default `0`. Each course still opts in to guest access. |
+| `COMMONS_LDAP_*` | Identity, below. |
+| `COMMONS_LEARN_SMTP_*`, `COMMONS_LEARN_NOREPLY_ADDRESS` | Optional outbound mail. Empty means Moodle sends no email. |
 
 The logo is Moodle's own "compact logo" (Site administration, Appearance, Logos); the theme
 shows it beside the site name when set. Colour and text are also editable under the theme's
@@ -63,7 +63,7 @@ settings page. No logo or mark ships with this plugin.
 Members sign in to Moodle with their existing directory account, through Moodle's built-in LDAP
 authentication against lldap. Moodle stores no password for them; it checks the one in the
 directory at each sign-in, and creates the Moodle account on first sign-in. Restrict who may
-sign in with `PLINTH_LDAP_USER_FILTER` (for example a `memberOf` clause for one group).
+sign in with `COMMONS_LDAP_USER_FILTER` (for example a `memberOf` clause for one group).
 
 Why LDAP and not OIDC against the SSO provider: Moodle core has no OIDC client, so OIDC would add
 a third-party plugin to pin and keep compatible. LDAP is in core and uses the same directory the
@@ -77,7 +77,7 @@ Requirements and cautions:
 - lldap must be reachable from the container. `host.docker.internal` resolves to the Docker host;
   if lldap is bound to `127.0.0.1` the container cannot reach it. Bind it to the bridge gateway
   address or a LAN address and firewall it, or put both on one Docker network.
-- Use `ldaps://` or `PLINTH_LDAP_START_TLS=1` unless the link is a local, trusted network. The
+- Use `ldaps://` or `COMMONS_LDAP_START_TLS=1` unless the link is a local, trusted network. The
   bind password is sent over this link.
 - Moodle needs a first and last name. The attribute mapping is `givenName` and `sn`. If your
   directory leaves them empty, check how the first sign-in behaves and adjust the mapping.
@@ -103,7 +103,7 @@ behaviour, not a packet capture):
 | One-click plugin install from the plugins directory | off | `disableonclickaddoninstall` |
 | Site registration with Moodle HQ | never done | an admin could do it by hand |
 | MathJax from a CDN (members' browsers) | off | text filter disabled |
-| Outbound email | off | no SMTP host unless `PLINTH_LEARN_SMTP_HOSTS` is set |
+| Outbound email | off | no SMTP host unless `COMMONS_LEARN_SMTP_HOSTS` is set |
 
 Verify, do not trust: after install, run the stack for a day with container egress logged or
 blocked (for example a firewall rule on the compose bridge) and see what is attempted. Report
@@ -151,17 +151,17 @@ capability it names to the list in `cli/configure.php`.
 
 | Item | Source | Licence | Notes |
 | --- | --- | --- | --- |
-| `infra/theme/plinth/**` (PHP, mustache, SCSS) | Original Plinth work; the forked layout and templates derive from Moodle's Boost theme (v5.3.0) | GPL-3.0-or-later | A Moodle plugin that incorporates Moodle code must be GPL-compatible; GPL-3.0 and AGPL-3.0 combine. Files carry SPDX or Moodle's own header. |
-| `infra/theme/plinth/fonts/Nunito.woff2` | Nunito, The Nunito Project Authors (<https://github.com/googlefonts/nunito>), public Google Fonts distribution | OFL-1.1 | `OFL.txt` shipped alongside, unmodified. Do not sell the font by itself. sha256 `ba344451eab25b217a165363b1982048a5e5830a0daf36577973955a04cac793`. |
+| `infra/theme/commons/**` (PHP, mustache, SCSS) | Original Commons work; the forked layout and templates derive from Moodle's Boost theme (v5.3.0) | GPL-3.0-or-later | A Moodle plugin that incorporates Moodle code must be GPL-compatible; GPL-3.0 and AGPL-3.0 combine. Files carry SPDX or Moodle's own header. |
+| `infra/theme/commons/fonts/Nunito.woff2` | Nunito, The Nunito Project Authors (<https://github.com/googlefonts/nunito>), public Google Fonts distribution | OFL-1.1 | `OFL.txt` shipped alongside, unmodified. Do not sell the font by itself. sha256 `ba344451eab25b217a165363b1982048a5e5830a0daf36577973955a04cac793`. |
 | Moodle 5.3.0 | <https://github.com/moodle/moodle>, commit `42622298fe06f9626d988d60b2bf589bd8f850e8` | GPL-3.0-or-later | Fetched at build time, not vendored. |
 | StudentQuiz 5.5.0 | <https://github.com/studentquiz/moodle-mod_studentquiz>, commit `00fee57d3c5f71ac55d089efb89359a62c72d567` | GPL-3.0-or-later | Fetched at build time. |
 | Custom Certificate 5.3.4 | <https://github.com/mdjnelson/moodle-mod_customcert>, commit `e5542659ad9c78e2b3e6d38f5e443aeb8781f8d9` | GPL-3.0-or-later | Fetched at build time. |
-| Moove theme | <https://github.com/willianmano/moodle-theme_moove>, commit `b2c44a8eb64532dbe3fa0f0d574fffcbc88e4293` | GPL-3.0-or-later | Fetched at build time; installed but not selected by the Plinth theme settings. Licence per its repository; check before redistributing an image. |
+| Moove theme | <https://github.com/willianmano/moodle-theme_moove>, commit `b2c44a8eb64532dbe3fa0f0d574fffcbc88e4293` | GPL-3.0-or-later | Fetched at build time; installed but not selected by the Commons theme settings. Licence per its repository; check before redistributing an image. |
 | Demo course (`infra/seed/`) | Invented for this repository | AGPL-3.0-or-later | No media. |
 
 No logo, favicon or other organisation mark is included. Add yours through Moodle's Logos setting.
 
-`infra/` code outside the theme and seed is AGPL-3.0-or-later like the rest of Plinth. Built Docker
+`infra/` code outside the theme and seed is AGPL-3.0-or-later like the rest of Commons. Built Docker
 images contain GPL Moodle code: if you distribute an image, you distribute the corresponding source
 (the pinned commits above are it).
 

@@ -1,16 +1,16 @@
 /**
- * Plinth 0064: screening backend, the pure parts.
+ * Commons 0064: screening backend, the pure parts.
  *
- * The `plinth-screening` service plays a pre-encoded film into the call as the screen share of its service
- * account (user id `plinth-screening` by default; the room payload `plinthScreeningBackend.serviceUid` says
+ * The `commons-screening` service plays a pre-encoded film into the call as the screen share of its service
+ * account (user id `commons-screening` by default; the room payload `commonsScreeningBackend.serviceUid` says
  * which). Viewers treat that screen as a screening in any room (stereo decode, cameras yield; see
  * screeningProfile.js) and choose its simulcast layer themselves, because Janus does not switch layers on
- * its own. The admin dialog (components/PlinthScreening) uses the formatting helpers below.
+ * its own. The admin dialog (components/CommonsScreening) uses the formatting helpers below.
  *
  * No imports on purpose: unit-tested in plain Node (tests/screening-backend.test.mjs).
  */
 
-export const DEFAULT_SERVICE_UID = 'plinth-screening'
+export const DEFAULT_SERVICE_UID = 'commons-screening'
 
 // ------------------------------------------------------------------ who is the screening publisher
 

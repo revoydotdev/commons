@@ -23,7 +23,7 @@ index 9f1cce3..1dfbfff 100644
  const isSelectorOpen = ref(false)
  const loading = ref(Object.keys(groupwareStore.calendars).length === 0)
  const submitting = ref(false)
-+// Plinth: what was just scheduled; shows the confirmation (MeetingScheduled) instead of closing silently.
++// Commons: what was just scheduled; shows the confirmation (MeetingScheduled) instead of closing silently.
 +const scheduled = ref<CalendarEvent | null>(null)
 +const isScheduledOpen = ref(false)
  

@@ -22,12 +22,12 @@ configuration correction:
 scripts/infra/manage-production-config.sh --apply
 ```
 
-The command makes a backup in `/var/backups/plinth-config/<timestamp>/`. If the
+The command makes a backup in `/var/backups/commons-config/<timestamp>/`. If the
 syntax/reload gate fails, it automatically restores the changed files. To undo
 a successful application deliberately:
 
 ```bash
-scripts/infra/manage-production-config.sh --rollback /var/backups/plinth-config/<timestamp>
+scripts/infra/manage-production-config.sh --rollback /var/backups/commons-config/<timestamp>
 ```
 
 For the NocoDB SSO bridge JavaScript itself, use `./deploy.sh

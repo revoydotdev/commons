@@ -14,9 +14,9 @@ index 651916d..80d6701 100644
  		</template>
  		<template #description>
  			<InternalSignalingHint />
-+			<!-- Plinth 0072: drag the left edge to resize; double-click resets -->
++			<!-- Commons 0072: drag the left edge to resize; double-click resets -->
 +			<SidebarResizeHandle v-if="!isMobile" :width="sidebarWidthPx" @resize="sidebarWidth = $event" />
- 			<!-- Plinth 0054: no Turn off Waiting Room / Import email participants strip; the Waiting Room switch is in Settings → Meeting. -->
+ 			<!-- Commons 0054: no Turn off Waiting Room / Import email participants strip; the Waiting Room switch is in Settings → Meeting. -->
  		</template>
  		<NcAppSidebarTab
 @@ -142,9 +145,9 @@
@@ -34,7 +34,7 @@ index 651916d..80d6701 100644
  import IconMessageTextOutline from 'vue-material-design-icons/MessageTextOutline.vue'
  import ChatView from '../ChatView.vue'
  import SetGuestUsername from '../SetGuestUsername.vue'
-+// Plinth 0072: the sidebar's width is user-resizable (NcAppSidebar has no resize support)
++// Commons 0072: the sidebar's width is user-resizable (NcAppSidebar has no resize support)
 +import SidebarResizeHandle from '../SidebarResizeHandle.vue'
  import BreakoutRoomsTab from './BreakoutRooms/BreakoutRoomsTab.vue'
  import InternalSignalingHint from './InternalSignalingHint.vue'
@@ -72,7 +72,7 @@ index 651916d..80d6701 100644
  	data() {
  		return {
  			contactsLoading: false,
-+			// Plinth 0072: the width the user chose (saved per browser); clamped to the viewport on use
++			// Commons 0072: the width the user chose (saved per browser); clamped to the viewport on use
 +			sidebarWidth: resolveSidebarWidth(window.localStorage, window.innerWidth),
 +			viewportWidth: window.innerWidth,
  			unreadNotificationHandle: null,

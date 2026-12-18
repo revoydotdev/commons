@@ -8,7 +8,7 @@ namespace OCA\ProjectHub\Service;
  * Pure mapping from a Deck board's stacks and cards to the hill chart payload.
  * No Nextcloud dependencies, so tests run it under plain PHP.
  *
- * Stack order cannot be used: plinth-project-create.sh creates every stack with
+ * Stack order cannot be used: commons-project-create.sh creates every stack with
  * order 0 and is_done_column is false on prod. The phase comes from the stack
  * TITLE (case-insensitive, trimmed). The chart is available only when all four
  * titles exist on the board; a partial set would silently drop cards.

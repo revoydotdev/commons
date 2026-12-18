@@ -15,13 +15,13 @@ The agent runs unattended with production authority. To stop it **now**:
 
 ```bash
 # 1. Stop new runs being dispatched.
-${PLINTH_HOST} "sudo systemctl stop plinth-remediation-webhook.service"
+${COMMONS_HOST} "sudo systemctl stop commons-remediation-webhook.service"
 
 # 2. Kill anything already running.
-${PLINTH_HOST} "sudo systemctl stop 'plinth-remediation-agent@*.service'"
+${COMMONS_HOST} "sudo systemctl stop 'commons-remediation-agent@*.service'"
 
 # 3. Keep it stopped across a reboot.
-${PLINTH_HOST} "sudo systemctl disable plinth-remediation-webhook.service"
+${COMMONS_HOST} "sudo systemctl disable commons-remediation-webhook.service"
 ```
 
 The status page keeps working — colours, incidents, and the Current Issues
@@ -30,7 +30,7 @@ agent-written prose (new incidents show "Investigating — description pending")
 and automatic remediation.
 
 A softer option, if you want diagnosis but no actions: set
-`REMEDIATION_DRY_RUN=1` in `/etc/plinth-remediation/env` and restart the webhook
+`REMEDIATION_DRY_RUN=1` in `/etc/commons-remediation/env` and restart the webhook
 service. The agent will still investigate and write prose, but log intended
 commands instead of running them.
 
@@ -40,11 +40,11 @@ commands instead of running them.
 
 ```
 Prometheus ──> Alertmanager ─┬─> email (unchanged)
-                             └─> plinth-remediation-webhook.service (127.0.0.1:5055)
-                                   └─> systemctl start plinth-remediation-agent@<service>
+                             └─> commons-remediation-webhook.service (127.0.0.1:5055)
+                                   └─> systemctl start commons-remediation-agent@<service>
                                          └─> claude -p --model <model>
 
-Alertmanager <── plinth-status-poller.timer (every 30s)
+Alertmanager <── commons-status-poller.timer (every 30s)
                    └─> status_current / status_transitions / status_incidents
                          └─> GET /api/admin/status/overview ──> /admin/status
 ```
@@ -61,12 +61,12 @@ failure can strand a resolved issue under "Current Issues".
 The poller has not written in over 2 minutes. In order of likelihood:
 
 ```bash
-${PLINTH_HOST} "systemctl status plinth-status-poller.timer plinth-status-poller.service"
-${PLINTH_HOST} "journalctl -u plinth-status-poller.service -n 50 --no-pager"
-${PLINTH_HOST} "curl -sS localhost:9093/api/v2/alerts | head -c 200"
+${COMMONS_HOST} "systemctl status commons-status-poller.timer commons-status-poller.service"
+${COMMONS_HOST} "journalctl -u commons-status-poller.service -n 50 --no-pager"
+${COMMONS_HOST} "curl -sS localhost:9093/api/v2/alerts | head -c 200"
 ```
 
-- **Timer not running** → `sudo systemctl enable --now plinth-status-poller.timer`.
+- **Timer not running** → `sudo systemctl enable --now commons-status-poller.timer`.
 - **Alertmanager unreachable** → this is a real incident; see
   `alertmanager-down.md`. Grey lamps are correct behaviour here, not a bug: the
   page refuses to report green from an absence of data.
@@ -81,7 +81,7 @@ lamp, so a gap of more than ~30s means the poller turned the lamp but failed to
 insert. Check for a constraint error:
 
 ```bash
-${PLINTH_HOST} "journalctl -u plinth-status-poller.service -n 30 --no-pager | grep -i error"
+${COMMONS_HOST} "journalctl -u commons-status-poller.service -n 30 --no-pager | grep -i error"
 ```
 
 A likely cause is a service in `serviceMap.js` with no row in `status_services`
@@ -92,7 +92,7 @@ adding the seed row; the migration is idempotent and safe to re-run.
 
 The alert maps to no service. That is deliberate for `Watchdog` and
 `AlertmanagerDown`, and a gap for anything else. `serviceMap.js` is hand
-maintained against `docs/infra/monitoring/prometheus/rules/plinth.yml`; a rule
+maintained against `docs/infra/monitoring/prometheus/rules/commons.yml`; a rule
 added since then paints nothing until it gets an entry.
 
 ## Symptom: an incident is stuck open after the service recovered
@@ -102,7 +102,7 @@ incident is still open, the resolve failed — check the poller journal. As a
 manual fix:
 
 ```bash
-${PLINTH_HOST} "psql \"\$DATABASE_URL\" -c \"UPDATE status_incidents SET resolved_at = now() \
+${COMMONS_HOST} "psql \"\$DATABASE_URL\" -c \"UPDATE status_incidents SET resolved_at = now() \
   WHERE service_key='<key>' AND resolved_at IS NULL\""
 ```
 
@@ -116,7 +116,7 @@ is not stuck — we simply cannot assert recovery.
 Every run has a `run_id`. Start from the audit table:
 
 ```bash
-${PLINTH_HOST} "psql \"\$DATABASE_URL\" -c \"SELECT created_at, action_type, detail \
+${COMMONS_HOST} "psql \"\$DATABASE_URL\" -c \"SELECT created_at, action_type, detail \
   FROM status_agent_actions WHERE service_key='<key>' ORDER BY created_at DESC LIMIT 40\""
 ```
 
@@ -125,7 +125,7 @@ the run is either in flight or was killed hard. The full transcript, including
 every tool call and result, is at:
 
 ```
-/var/log/plinth-remediation/<run_id>.jsonl
+/var/log/commons-remediation/<run_id>.jsonl
 ```
 
 Audit rows to expect, in order: `run_started` → `prose_written` →
@@ -134,7 +134,7 @@ zero or more `command_executed` → one terminal row.
 ## Authentication
 
 The agent signs in with **Claude Code OAuth**, not an API key. Its grant lives in
-its own HOME, `/var/lib/plinth-remediation/.claude/`, set by the unit.
+its own HOME, `/var/lib/commons-remediation/.claude/`, set by the unit.
 
 It is a **separate grant from your personal `claude` session on purpose.** One
 OAuth grant copied into two places refreshes independently, and a rotation in
@@ -144,14 +144,14 @@ CLI at the same time.
 Check it:
 
 ```bash
-${PLINTH_HOST} "sudo -u http env HOME=/var/lib/plinth-remediation claude auth status --text"
+${COMMONS_HOST} "sudo -u http env HOME=/var/lib/commons-remediation claude auth status --text"
 ```
 
 Re-establish it (interactive, needs a browser — this is the one step that cannot
 be automated):
 
 ```bash
-${PLINTH_HOST} "sudo -u http env HOME=/var/lib/plinth-remediation claude setup-token"
+${COMMONS_HOST} "sudo -u http env HOME=/var/lib/commons-remediation claude setup-token"
 ```
 
 ### Symptom: incidents open but prose never appears
@@ -185,16 +185,16 @@ Work down this list:
    is the third guard — the wrapper losing the flock race.)
 4. **Webhook not delivering.**
    ```bash
-   ${PLINTH_HOST} "journalctl -u plinth-remediation-webhook.service -n 50 --no-pager"
-   ${PLINTH_HOST} "curl -sS localhost:9093/api/v2/status | grep -i webhook"
+   ${COMMONS_HOST} "journalctl -u commons-remediation-webhook.service -n 50 --no-pager"
+   ${COMMONS_HOST} "curl -sS localhost:9093/api/v2/status | grep -i webhook"
    ```
 5. **Dispatch denied.** The receiver needs the sudoers rule in
-   `/etc/sudoers.d/plinth-remediation`; a denial shows as `dispatch failed` in its
+   `/etc/sudoers.d/commons-remediation`; a denial shows as `dispatch failed` in its
    journal and in `/var/log/auth.log`.
 
 ## Symptom: the agent tried a command and was denied
 
-Correct behaviour. `/etc/sudoers.d/plinth-remediation` is the boundary on what an
+Correct behaviour. `/etc/sudoers.d/commons-remediation` is the boundary on what an
 unattended agent may do to production, and every entry traces to a command an
 existing runbook prescribes. The skill tells the agent to escalate rather than
 route around a denial.
@@ -209,7 +209,7 @@ Prose is advisory text on an internal page; it changes no system state. Correct
 it by hand:
 
 ```bash
-${PLINTH_HOST} "cd /var/www/${ORG_DOMAIN}/server && \
+${COMMONS_HOST} "cd /var/www/${ORG_DOMAIN}/server && \
   sudo -u http env NODE_ENV=production node scripts/statusProse.mjs \
   --incident-id <id> --text 'Corrected description.'"
 ```
@@ -223,21 +223,21 @@ If it happens repeatedly, that is a signal to put the agent back into
 
 ```bash
 # Units
-cat docs/infra/systemd/plinth-status-poller.service | ${PLINTH_HOST} "sudo tee /etc/systemd/system/plinth-status-poller.service >/dev/null"
-cat docs/infra/systemd/plinth-status-poller.timer   | ${PLINTH_HOST} "sudo tee /etc/systemd/system/plinth-status-poller.timer >/dev/null"
-cat docs/infra/systemd/plinth-remediation-webhook.service | ${PLINTH_HOST} "sudo tee /etc/systemd/system/plinth-remediation-webhook.service >/dev/null"
-cat 'docs/infra/systemd/plinth-remediation-agent@.service' | ${PLINTH_HOST} "sudo tee '/etc/systemd/system/plinth-remediation-agent@.service' >/dev/null"
+cat docs/infra/systemd/commons-status-poller.service | ${COMMONS_HOST} "sudo tee /etc/systemd/system/commons-status-poller.service >/dev/null"
+cat docs/infra/systemd/commons-status-poller.timer   | ${COMMONS_HOST} "sudo tee /etc/systemd/system/commons-status-poller.timer >/dev/null"
+cat docs/infra/systemd/commons-remediation-webhook.service | ${COMMONS_HOST} "sudo tee /etc/systemd/system/commons-remediation-webhook.service >/dev/null"
+cat 'docs/infra/systemd/commons-remediation-agent@.service' | ${COMMONS_HOST} "sudo tee '/etc/systemd/system/commons-remediation-agent@.service' >/dev/null"
 
 # Agent wrapper + skill + runbook mirror
-${PLINTH_HOST} "sudo install -d -m 0755 /usr/local/lib/plinth-monitoring/{skills,runbooks}"
-cat docs/infra/plinth-scripts/remediation-agent.sh | ${PLINTH_HOST} "sudo tee /usr/local/lib/plinth-monitoring/remediation-agent.sh >/dev/null && sudo chmod 0755 /usr/local/lib/plinth-monitoring/remediation-agent.sh"
+${COMMONS_HOST} "sudo install -d -m 0755 /usr/local/lib/commons-monitoring/{skills,runbooks}"
+cat docs/infra/commons-scripts/remediation-agent.sh | ${COMMONS_HOST} "sudo tee /usr/local/lib/commons-monitoring/remediation-agent.sh >/dev/null && sudo chmod 0755 /usr/local/lib/commons-monitoring/remediation-agent.sh"
 
 # Env file (fill in the real secrets first) and sudoers
-${PLINTH_HOST} "sudo install -d -o root -g http -m 0750 /etc/plinth-remediation"
-${PLINTH_HOST} "sudo visudo -cf /etc/sudoers.d/plinth-remediation"
+${COMMONS_HOST} "sudo install -d -o root -g http -m 0750 /etc/commons-remediation"
+${COMMONS_HOST} "sudo visudo -cf /etc/sudoers.d/commons-remediation"
 
-${PLINTH_HOST} "sudo systemctl daemon-reload && \
-  sudo systemctl enable --now plinth-status-poller.timer plinth-remediation-webhook.service"
+${COMMONS_HOST} "sudo systemctl daemon-reload && \
+  sudo systemctl enable --now commons-status-poller.timer commons-remediation-webhook.service"
 ```
 
 ## Smoke test
@@ -246,7 +246,7 @@ Pushes a synthetic alert through the whole chain without touching any real
 service. It expires itself after 5 minutes.
 
 ```bash
-${PLINTH_HOST} "amtool alert add StatusPageSmokeTest severity=warning \
+${COMMONS_HOST} "amtool alert add StatusPageSmokeTest severity=warning \
   --alertmanager.url=http://127.0.0.1:9093 --end=\$(date -u -d '+5 min' +%FT%TZ)"
 ```
 

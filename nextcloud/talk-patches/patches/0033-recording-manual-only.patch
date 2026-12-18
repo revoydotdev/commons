@@ -6,7 +6,7 @@ index 86d0012..cf23041 100644
  		if (!$event instanceof CallStartedEvent) {
  			return;
  		}
-+		// Plinth 0033: no automatic start. A recording is started and stopped only from the in-call
++		// Commons 0033: no automatic start. A recording is started and stopped only from the in-call
 +		// recording button (CallRecordingToggle.vue), so whoever is in the call decides, and the button
 +		// always reflects a recording someone actually pressed for.
 +		if (true) {
@@ -14,7 +14,7 @@ index 86d0012..cf23041 100644
 +		}
  
  		$room = $event->getRoom();
- 		// Plinth 0025: notice-based recording, no pre-join consent requirement.
+ 		// Commons 0025: notice-based recording, no pre-join consent requirement.
 diff --git a/lib/Service/RecordingService.php b/lib/Service/RecordingService.php
 index f41f98c..91294a8 100644
 --- a/lib/Service/RecordingService.php
@@ -24,7 +24,7 @@ index f41f98c..91294a8 100644
  		$settings = json_decode($this->serverConfig->getAppValue('projecthub', 'recording.room.' . $room->getToken(), ''), true);
  		$groupName = is_array($settings) && is_string($settings['group'] ?? null) ? $settings['group'] : $room->getName();
 -		$groupName = preg_replace('/[\x00-\x1F\x7F\\\/]+/u', '-', trim($groupName)) ?: 'Talk room';
-+		// Plinth 0033: '#' delimiter. The old '/' pattern ended at the escaped slash ("Unknown modifier ']'"),
++		// Commons 0033: '#' delimiter. The old '/' pattern ended at the escaped slash ("Unknown modifier ']'"),
 +		// preg_replace returned null and every file was named "Talk room".
 +		$groupName = preg_replace('#[\x00-\x1F\x7F\\\\/]+#u', '-', trim($groupName)) ?: 'Talk room';
  		$groupName = trim(preg_replace('/\s+/u', ' ', $groupName) ?? $groupName, ' .-_');
@@ -41,7 +41,7 @@ index a894bc9..e44c3c3 100644
 -					{{ t('spreed', 'Automatically record') }}
 +					{{ t('spreed', 'Allow recording') }}
  				</NcCheckboxRadioSwitch>
-+				<!-- Plinth 0033: nothing records by itself; this only allows the in-call record button -->
++				<!-- Commons 0033: nothing records by itself; this only allows the in-call record button -->
 +				<p class="recording-help">
 +					{{ t('spreed', 'Calls are not recorded automatically. Start and stop a recording with the record button in the call.') }}
 +				</p>

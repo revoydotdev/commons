@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Commons contributors
+#
+# Install as /etc/systemd/system/commons-synthetic-probe.service.
+# Configuration comes from /etc/commons/commons.env (ORG_DOMAIN, COMMONS_ROOT,
+# TEXTFILE_DIR) plus optional credentials in /etc/commons/synthetic-probe.env
+# (see deploy/monitoring/probes/synthetic-probe.env.example).
+[Unit]
+Description=Commons synthetic probe (authenticated member-directory + healthz)
+After=network-online.target commons-api.service
+Wants=commons-api.service
+
+[Service]
+Type=oneshot
+User=http
+Group=http
+EnvironmentFile=/etc/commons/commons.env
+EnvironmentFile=-/etc/commons/synthetic-probe.env
+# Atomic publish helper: writes the sample whether or not the probe passed,
+# then re-raises its exit code.
+ExecStart=/bin/bash ${COMMONS_ROOT}/deploy/monitoring/probes/run-synthetic-probe.sh
+TimeoutStartSec=30
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

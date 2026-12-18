@@ -1,25 +1,25 @@
-# Plinth
+# Commons
 
-**Plinth** is open-source infrastructure for a member network that wants to own
+**Commons** is open-source infrastructure for a member network that wants to own
 the services it runs on, including the AI. It is the platform behind a
 transnational research network's day-to-day tools, extracted and scrubbed so
 other organisations can run it ([`PROVENANCE.md`](PROVENANCE.md)).
 
-- License: [AGPL-3.0-or-later](LICENSE) (`SL Revoy and Plinth contributors`)
-- Package scope: `@plinth/*`; environment prefix: `PLINTH_*`
+- License: [AGPL-3.0-or-later](LICENSE) (`SL Revoy and Commons contributors`)
+- Package scope: `@commons/*`; environment prefix: `COMMONS_*`
 - Status: pre-1.0. Parts of this README describe shipped code and parts
   describe work in progress; each is labelled below.
 
 ## What is different here
 
-Plinth is not another bundle of self-hosted apps. YunoHost, Cloudron and
-Nextcloud AIO install and update apps well, and Plinth does not try to compete
+Commons is not another bundle of self-hosted apps. YunoHost, Cloudron and
+Nextcloud AIO install and update apps well, and Commons does not try to compete
 at that. It adds four things they do not:
 
 1. **Capabilities, each owned by the network.** Tables, files, projects,
    calendar, chat, mail, forum, learning and AI inference are *interfaces*. A deployment picks
    one *provider* per interface: an adapter over an upstream project (NocoDB,
-   Nextcloud, Stalwart, Lemmy, Moodle), Plinth's own native implementation, or a hosted
+   Nextcloud, Stalwart, Lemmy, Moodle), Commons's own native implementation, or a hosted
    third-party service that must be declared and is never the default. The
    first native provider replaces NocoDB (tables); pieces of Nextcloud follow,
    capability by capability, only where the dependency costs the community
@@ -59,7 +59,7 @@ at that. It adds four things they do not:
 | Group-governed AI grants | built and wired (admin routes, audit log); grants are held in memory, not yet in production |
 | Unified GraphQL gateway (`POST /graphql`, [`docs/GATEWAY.md`](docs/GATEWAY.md)) | built and wired into the API, not yet in production |
 | Portal sign-in composed into the API (`apps/api/src/sessions.mjs`) | built and wired into the API, not yet in production |
-| Installer: `plinth-setup`, `plinth-install`, ISO profile | built and tested in pieces; no real install was run and no ISO was built (see below) |
+| Installer: `commons-setup`, `commons-install`, ISO profile | built and tested in pieces; no real install was run and no ISO was built (see below) |
 | Learning (Moodle) and forum (Lemmy) providers | built against fakes only (see the interface table) |
 | Files, projects, calendar, chat (Nextcloud) and mail (Stalwart/Mailgun) adapters | built against fakes only (see the interface table) |
 | Public sovereignty dashboard | planned |
@@ -163,7 +163,7 @@ Member browser or script
   lldap, and stores no member passwords. The API composes this in
   `apps/api/src/sessions.mjs`.
 - **Plugins and SSO bridges**: provider implementations and thin adapters that
-  map a Plinth identity onto each upstream's auth model. Upstream permissions
+  map a Commons identity onto each upstream's auth model. Upstream permissions
   remain authoritative.
 - **ProjectHub (`nextcloud/projecthub/`)**: a Nextcloud app for project work,
   built from this repository, independent of the portal runtime.
@@ -186,7 +186,7 @@ Member browser or script
 ### Repository layout
 
 ```text
-packages/                    @plinth/* core and contracts
+packages/                    @commons/* core and contracts
 modules/                     membership, directory, cms, ops, auth, webmail
 plugins/                     providers and interfaces: tables, nocodb, nextcloud
                              (adapters/), files, projects, calendar, chat, mail,
@@ -194,7 +194,7 @@ plugins/                     providers and interfaces: tables, nocodb, nextcloud
 plugins/*/sso-bridge/        per-integration SSO bridges and tests
 packages/gateway/            GraphQL gateway (composed from enabled interfaces)
 apps/                        API, worker, web portal
-installer/                   plinth-setup, plinth-install, ISO profile, catalog
+installer/                   commons-setup, commons-install, ISO profile, catalog
 nextcloud/projecthub/        ProjectHub Nextcloud app
 nextcloud/talk-patches/      90 patches on Nextcloud Talk
 deploy/, docs/runbooks/      Compose, bare-metal units, monitoring, 45 runbooks
@@ -208,16 +208,16 @@ See [`ASSETS.md`](ASSETS.md) for font, SVG, and binary provenance, and
 
 Details, flags and what is untested are in
 [`installer/README.md`](installer/README.md). Three ways in, one engine
-(`plinth-setup`, `installer/plinth_setup/`):
+(`commons-setup`, `installer/commons_setup/`):
 
 | Situation | Command |
 | --- | --- |
-| Blank machine | Boot the Plinth ISO and run `plinth-install` |
-| Existing Arch host, shell | `plinth-setup` (checklist) or `plinth-setup --select a,b,c --yes` |
-| Existing Arch host, browser | `plinth-setup --gui` (127.0.0.1 only, one-time token on the console; use an SSH tunnel) |
+| Blank machine | Boot the Commons ISO and run `commons-install` |
+| Existing Arch host, shell | `commons-setup` (checklist) or `commons-setup --select a,b,c --yes` |
+| Existing Arch host, browser | `commons-setup --gui` (127.0.0.1 only, one-time token on the console; use an SSH tunnel) |
 
 Honest state: the engine's resolver and apply steps have unit tests with a
-fake executor, and the GUI server and the `plinth-install` config generator
+fake executor, and the GUI server and the `commons-install` config generator
 have tests. **No real install has been run, no ISO has been built, and no VM
 has booted.** Treat the installer as a reviewed draft until the roadmap item
 for a first real install is closed. The installer targets Arch Linux only.
@@ -228,8 +228,8 @@ for a first real install is closed. The installer targets Arch Linux only.
 
 - A current Node.js LTS release with npm (the repository uses npm workspaces).
 - For a deployed stack: TLS reverse proxy, Authelia, lldap, and any upstream
-  apps whose plugins you enable. `deploy/compose` builds a `plinth-api` image
-  and refuses to start without `PLINTH_SESSION_SECRET` (32+ characters);
+  apps whose plugins you enable. `deploy/compose` builds a `commons-api` image
+  and refuses to start without `COMMONS_SESSION_SECRET` (32+ characters);
   deployments can also run the services directly (`deploy/bare-metal`).
 
 ### Local development
@@ -251,7 +251,7 @@ identifiers into any commit (see [`PROVENANCE.md`](PROVENANCE.md)).
 
 ### Deployment outline
 
-1. Copy `.env.example` to `.env` and set the `PLINTH_*` variables required by
+1. Copy `.env.example` to `.env` and set the `COMMONS_*` variables required by
    the modules and plugins you enable. Generate fresh secrets for your
    deployment and never commit `.env`.
 2. Provide lldap and Authelia on your private network, register the portal as
@@ -277,7 +277,7 @@ service behind TLS.
 | [`SECURITY.md`](SECURITY.md) | Private vulnerability reporting and coordinated disclosure |
 | [`GOVERNANCE.md`](GOVERNANCE.md) | Maintainer roles and decision-making |
 | [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Community standards and enforcement |
-| [`TRADEMARKS.md`](TRADEMARKS.md) | Plinth name and mark usage policy |
+| [`TRADEMARKS.md`](TRADEMARKS.md) | Commons name and mark usage policy |
 | [`ASSETS.md`](ASSETS.md) | Font, SVG, and binary provenance ledger |
 | [`ROADMAP.md`](ROADMAP.md) | Twelve-month plan, Q1-Q4 from June 2027 |
 | [`PROVENANCE.md`](PROVENANCE.md) | Where this code came from and how it was scrubbed |
@@ -290,12 +290,12 @@ service behind TLS.
 
 ## License
 
-Plinth is free software licensed under the **GNU Affero General Public License,
+Commons is free software licensed under the **GNU Affero General Public License,
 version 3 or later** (`AGPL-3.0-or-later`). Copyright (C) 2026 SL Revoy and
-Plinth contributors. See [`LICENSE`](LICENSE) for the complete license text and
+Commons contributors. See [`LICENSE`](LICENSE) for the complete license text and
 [`NOTICE`](NOTICE) for notices.
 
-The AGPL is a network copyleft license: if you modify Plinth and let members
+The AGPL is a network copyleft license: if you modify Commons and let members
 interact with it over a network, section 13 requires you to offer those users
 the Corresponding Source of the version you are running. The AGPL does not
-grant rights to the Plinth name or marks; see [`TRADEMARKS.md`](TRADEMARKS.md).
+grant rights to the Commons name or marks; see [`TRADEMARKS.md`](TRADEMARKS.md).

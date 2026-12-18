@@ -1,0 +1,22 @@
+# Declarative firewall verification contract for Commons hosts.
+# This file is intentionally not an executable script: scripts/infra compares
+# `ufw status verbose` against the lines below and fails if an unlisted public
+# port is open or a required port is missing.
+#
+# Loopback-only application ports (lemmy 8536, lemmy-ui 1236, pict-rs 8537,
+# SSO bridge 5051, Authelia 9091, lldap 3890/17170, Redis 6379, NocoDB 8080,
+# notify_push 7867, Talk HPB 8181, Stalwart admin 8443) must never appear as
+# public allows.
+#
+# Expected public rules:
+# Default: deny (incoming), allow (outgoing)
+allow 22/tcp
+allow 80/tcp
+allow 443/tcp
+allow 25/tcp
+allow 465/tcp
+allow 993/tcp
+#
+# Firewalled on purpose: Stalwart submission 587, imap 143, sieve 4190.
+# Remote administrative access, if enabled, is restricted to a VPN interface
+# or an operator address (for example 198.51.100.1), never left open to all.

@@ -6,7 +6,7 @@ index edc9cfb..a744211 100644
  			:noFocusTrap="!canScheduleMeeting && upcomingEvents.length === 0"
  			popupRole="dialog">
  			<template #trigger>
-+				<!-- Plinth 0055: primary (purple, white text) like Start Call and Public Link -->
++				<!-- Commons 0055: primary (purple, white text) like Start Call and Public Link -->
  				<NcButton
  					class="upcoming-meeting"
 +					variant="primary"
@@ -19,18 +19,18 @@ index f1bbc2c..b9cfe06 100644
 +++ b/src/components/TopBar/TopBar.vue
 @@ -132,8 +132,6 @@
  
- 			<!-- Plinth 0053: Public Link sits beside Set Up a Meeting (global admins only; renders nothing otherwise) -->
+ 			<!-- Commons 0053: Public Link sits beside Set Up a Meeting (global admins only; renders nothing otherwise) -->
  			<PublicLinkButton v-if="!isSidebar && projectChat && !isInCall" :token="token" />
--			<!-- Plinth 0054: Recording beside them too (admins and working group chairs only; renders nothing otherwise) -->
+-			<!-- Commons 0054: Recording beside them too (admins and working group chairs only; renders nothing otherwise) -->
 -			<RecordingButton v-if="!isSidebar && projectChat && !isInCall" :token="token" />
  
  			<CallButton v-if="!isInCall" class="top-bar__call" shrinkOnMobile />
  
 @@ -146,6 +144,8 @@
  
- 			<!-- Plinth project room: full screen as its own icon, the menu as a labelled Settings button -->
+ 			<!-- Commons project room: full screen as its own icon, the menu as a labelled Settings button -->
  			<div v-if="!isSidebar && projectChat" class="top-bar__menu">
-+				<!-- Plinth 0055: Recording back in the trailing group (admins and working group chairs only) -->
++				<!-- Commons 0055: Recording back in the trailing group (admins and working group chairs only) -->
 +				<RecordingButton v-if="!isInCall" :token="token" />
  				<NcButton
  					v-if="!isInCall"
@@ -39,8 +39,8 @@ index f1bbc2c..b9cfe06 100644
  
  	// Full screen, Public link and Settings sit together at the trailing edge. In the flow (not
  	// absolute) so a wider group wraps to its own row instead of overlapping the centred buttons.
--	// Plinth 0054: Fullscreen and Settings flush to the trailing edge, just clear of the sidebar toggle.
-+	// Plinth 0055: Recording, Fullscreen and Settings flush to the trailing edge. The bar's own
+-	// Commons 0054: Fullscreen and Settings flush to the trailing edge, just clear of the sidebar toggle.
++	// Commons 0055: Recording, Fullscreen and Settings flush to the trailing edge. The bar's own
 +	// padding (--app-sidebar-offset) already keeps them clear of the sidebar toggle.
  	.top-bar__menu {
 -		margin-inline: auto calc(var(--default-clickable-area) + var(--default-grid-baseline));

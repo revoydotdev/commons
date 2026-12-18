@@ -5,25 +5,25 @@ index 92cf644..37f49dc 100644
 @@ -12,6 +12,7 @@ use OCA\Talk\Chat\ChatManager;
  use OCA\Talk\Chat\MessageParser;
  use OCA\Talk\Config;
- use OCA\Talk\Plinth\EventRooms;
-+use OCA\Talk\Plinth\ScreeningRooms;
- use OCA\Talk\Plinth\ProjectTierResolver;
+ use OCA\Talk\Commons\EventRooms;
++use OCA\Talk\Commons\ScreeningRooms;
+ use OCA\Talk\Commons\ProjectTierResolver;
  use OCA\Talk\Model\Attendee;
  use OCA\Talk\Model\BreakoutRoom;
 @@ -121,6 +122,7 @@ class RoomFormatter {
  			'canStartCall' => false,
- 			'plinthProjectRoom' => false,
- 			'plinthEventRooms' => [],
-+			'plinthScreening' => false,
+ 			'commonsProjectRoom' => false,
+ 			'commonsEventRooms' => [],
++			'commonsScreening' => false,
  			'lastActivity' => 0,
  			'lastReadMessage' => 0,
  			'unreadMessages' => 0,
 @@ -394,6 +396,8 @@ class RoomFormatter {
  		// Sibling tokens only for a participant who is past the lobby (the lobby branch above returns first);
  		// the reduced non-participant and listable paths return earlier and keep the default [].
- 		$roomData['plinthEventRooms'] = EventRooms::payloadFor($room);
-+		// Plinth 0046: screening profile (client-side media settings) for rooms in plinth_screening_rooms.
-+		$roomData['plinthScreening'] = ScreeningRooms::isScreening($room);
+ 		$roomData['commonsEventRooms'] = EventRooms::payloadFor($room);
++		// Commons 0046: screening profile (client-side media settings) for rooms in commons_screening_rooms.
++		$roomData['commonsScreening'] = ScreeningRooms::isScreening($room);
  		$roomData['canStartCall'] = $currentParticipant->canStartCall($this->serverConfig)
  			|| ($room->getType() === Room::TYPE_PUBLIC
  				&& $room->getObjectType() === Room::OBJECT_TYPE_VIDEO_VERIFICATION);
@@ -42,7 +42,7 @@ index 10eca0d..e0ee31e 100644
  import { t } from '@nextcloud/l10n'
 @@ -203,6 +203,7 @@ import { useSettingsStore } from '../../stores/settings.ts'
  import { callParticipantCollection, localCallParticipantModel, localMediaModel } from '../../utils/webrtc/index.js'
- import { initialLevel as plinthInitialReceiveLevel, spatialFor as plinthSpatialFor, startGovernor as plinthStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
+ import { initialLevel as commonsInitialReceiveLevel, spatialFor as commonsSpatialFor, startGovernor as commonsStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
  import RemoteVideoBlocker from '../../utils/webrtc/RemoteVideoBlocker.js'
 +import { cameraLayersDuringScreening, isScreeningConversation, micDuplicationRisk, setScreeningRoom } from '../../utils/screeningProfile.js'
  import { placeholderImage, placeholderModel, placeholderName, placeholderSharedData } from './Grid/gridPlaceholders.ts'
@@ -52,14 +52,14 @@ index 10eca0d..e0ee31e 100644
  			return !!this.localMediaModel.attributes.localScreen
  		},
  
-+		// Plinth 0046: the room is in plinth_screening_rooms.
-+		plinthScreening() {
++		// Commons 0046: the room is in commons_screening_rooms.
++		commonsScreening() {
 +			return isScreeningConversation(this.$store.getters.conversation(this.token))
 +		},
 +
-+		// Plinth 0046: a screen share (ours or anyone's) is running in a screening room.
-+		plinthScreeningShareActive() {
-+			return this.plinthScreening && (this.screenSharingActive || this.hasLocalScreen)
++		// Commons 0046: a screen share (ours or anyone's) is running in a screening room.
++		commonsScreeningShareActive() {
++			return this.commonsScreening && (this.screenSharingActive || this.hasLocalScreen)
 +		},
 +
  		hasRemoteScreen() {
@@ -69,15 +69,15 @@ index 10eca0d..e0ee31e 100644
  	},
  
  	watch: {
-+		plinthScreening: {
++		commonsScreening: {
 +			immediate: true,
 +			handler(value) {
 +				setScreeningRoom(this.token, value)
 +			},
 +		},
 +
-+		plinthScreeningShareActive(value) {
-+			console.info('[Plinth] screening: cameras ' + (value ? 'yield to the screen share' : 'back to normal'))
++		commonsScreeningShareActive(value) {
++			console.info('[Commons] screening: cameras ' + (value ? 'yield to the screen share' : 'back to normal'))
 +			this.adjustSimulcastQuality()
 +		},
 +
@@ -89,7 +89,7 @@ index 10eca0d..e0ee31e 100644
  				}
  			}
 +
-+			this._plinthWarnScreeningShare(localScreen)
++			this._commonsWarnScreeningShare(localScreen)
  		},
  
  		callParticipantModels(models) {
@@ -98,12 +98,12 @@ index 10eca0d..e0ee31e 100644
  		},
  
 +		/**
-+		 * Plinth 0046: tell the sharer in a screening room what would spoil the film's sound.
++		 * Commons 0046: tell the sharer in a screening room what would spoil the film's sound.
 +		 *
 +		 * @param {MediaStream|null} stream the local screen
 +		 */
-+		_plinthWarnScreeningShare(stream) {
-+			if (!stream || !this.plinthScreening) {
++		_commonsWarnScreeningShare(stream) {
++			if (!stream || !this.commonsScreening) {
 +				return
 +			}
 +			const shareHasAudio = stream.getAudioTracks().length > 0
@@ -121,10 +121,10 @@ index 10eca0d..e0ee31e 100644
  			// Camera layers only: screen shares (screenPeer) are never stepped down.
  			const peerId = callParticipantModel.attributes.peerId
  			const isMain = !this.isGrid && (this.sharedDatas[peerId]?.promoted || this.selectedVideoPeerId === peerId)
--			callParticipantModel.setSimulcastVideoQuality(plinthSpatialFor(this.plinthReceiveLevel, isMain, SIMULCAST), SIMULCAST.HIGH)
-+			// Plinth 0046: in a screening room, while a screen share runs, every camera drops to the low layer
+-			callParticipantModel.setSimulcastVideoQuality(commonsSpatialFor(this.commonsReceiveLevel, isMain, SIMULCAST), SIMULCAST.HIGH)
++			// Commons 0046: in a screening room, while a screen share runs, every camera drops to the low layer
 +			// at the middle frame rate so the share keeps this viewer's bandwidth and CPU.
-+			const layers = cameraLayersDuringScreening({ spatial: plinthSpatialFor(this.plinthReceiveLevel, isMain, SIMULCAST), temporal: SIMULCAST.HIGH }, this.plinthScreeningShareActive, SIMULCAST)
++			const layers = cameraLayersDuringScreening({ spatial: commonsSpatialFor(this.commonsReceiveLevel, isMain, SIMULCAST), temporal: SIMULCAST.HIGH }, this.commonsScreeningShareActive, SIMULCAST)
 +			callParticipantModel.setSimulcastVideoQuality(layers.spatial, layers.temporal)
  		},
  
@@ -145,7 +145,7 @@ index cbd039a..91dc2dd 100644
  
  	this._rejoinRoomAfterInvalidSession = null
  	this.signalingRoomJoined = token
-+	// Plinth 0046: the HPB advertises its per-stream caps; the screening profile asks for the screen cap.
++	// Commons 0046: the HPB advertises its per-stream caps; the screening profile asks for the screen cap.
 +	setAdvertisedScreenBitrate(data?.room?.bandwidth?.maxscreenbitrate)
  	if (this.pendingJoinCall && token === this.pendingJoinCall.token) {
  		const pendingJoinCallResolve = this.pendingJoinCall.resolve
@@ -166,7 +166,7 @@ index 798062c..d1ce4bd 100644
  
  	_startListeningToChanges() {
  		this._localMediaModel.on('change:videoEnabled', this._adjustVideoQualityIfNeededBound)
-+		// Plinth 0046: in a screening room a running screen share caps the sent camera.
++		// Commons 0046: in a screening room a running screen share caps the sent camera.
 +		this._localMediaModel.on('change:localScreen', this._adjustVideoQualityIfNeededBound)
 +		this._offScreeningChange?.()
 +		this._offScreeningChange = onScreeningChange(this._adjustVideoQualityIfNeededBound)
@@ -224,7 +224,7 @@ index 798062c..d1ce4bd 100644
  	},
  
 +	/**
-+	 * Plinth 0046: a screening room with a screen share running (ours or anyone's).
++	 * Commons 0046: a screening room with a screen share running (ours or anyone's).
 +	 *
 +	 * @return {boolean}
 +	 */
@@ -257,7 +257,7 @@ index 9c719bf..74deef9 100644
  
  		setupWebRtc()
  
-+		// Plinth 0046: known before any peer negotiates; CallView keeps it current afterwards.
++		// Commons 0046: known before any peer negotiates; CallView keeps it current afterwards.
 +		setScreeningRoom(token, isScreeningConversation(store.getters.conversation(token)))
 +
  		sentVideoQualityThrottler = new SentVideoQualityThrottler(localMediaModel, callParticipantCollection, webRtc.webrtc._videoTrackConstrainer)
@@ -289,7 +289,7 @@ index d36be19..5b18762 100644
  				noiseSuppression: false,
  			},
  		}
-+		// Plinth 0046: in a screening room ask for 1080p30 with stereo tab/system audio.
++		// Commons 0046: in a screening room ask for 1080p30 with stereo tab/system audio.
 +		const screening = isScreeningRoom()
 +		options = displayMediaOptions(options, screening)
  		if (controller) {
@@ -321,10 +321,10 @@ index 2f59217..ad60890 100644
  				console.debug('Simulcast can only be enabled on Chrome or Firefox')
  			}
  		}
-+		// Plinth 0046: a screening-room screen publisher offers stereo Opus (Janus then forwards it as stereo).
-+		const plinthOfferOpus = opusMungeFor(this, 'offer', isScreeningRoom())
-+		if (plinthOfferOpus) {
-+			offer = { type: offer.type, sdp: mungeOpusFmtp(offer.sdp, plinthOfferOpus) }
++		// Commons 0046: a screening-room screen publisher offers stereo Opus (Janus then forwards it as stereo).
++		const commonsOfferOpus = opusMungeFor(this, 'offer', isScreeningRoom())
++		if (commonsOfferOpus) {
++			offer = { type: offer.type, sdp: mungeOpusFmtp(offer.sdp, commonsOfferOpus) }
 +		}
  
  		this.pc.setLocalDescription(offer).then(function() {
@@ -333,10 +333,10 @@ index 2f59217..ad60890 100644
  
  Peer.prototype.answer = function() {
  	this.pc.createAnswer().then(function(answer) {
-+		// Plinth 0046: a viewer decodes a screening-room screen's audio in stereo.
-+		const plinthAnswerOpus = opusMungeFor(this, 'answer', isScreeningRoom())
-+		if (plinthAnswerOpus) {
-+			answer = { type: answer.type, sdp: mungeOpusFmtp(answer.sdp, plinthAnswerOpus) }
++		// Commons 0046: a viewer decodes a screening-room screen's audio in stereo.
++		const commonsAnswerOpus = opusMungeFor(this, 'answer', isScreeningRoom())
++		if (commonsAnswerOpus) {
++			answer = { type: answer.type, sdp: mungeOpusFmtp(answer.sdp, commonsAnswerOpus) }
 +		}
  		this.pc.setLocalDescription(answer).then(function() {
  			if (this.parent.config.nick) {
@@ -346,18 +346,18 @@ index 2f59217..ad60890 100644
  
  Peer.prototype.handleAnswer = function(answer) {
 -	this.pc.setRemoteDescription(answer).catch(function(error) {
-+	// Plinth 0046: a screening-room screen publisher sends stereo Opus at 128 kbit/s and, once
++	// Commons 0046: a screening-room screen publisher sends stereo Opus at 128 kbit/s and, once
 +	// negotiated, lifts the browser's own video bitrate cap to the HPB's screen cap.
 +	const screening = isScreeningRoom()
-+	const plinthRemoteOpus = opusMungeFor(this, 'remoteAnswer', screening)
-+	if (plinthRemoteOpus && answer && answer.sdp) {
-+		answer = { type: answer.type, sdp: mungeOpusFmtp(answer.sdp, plinthRemoteOpus) }
++	const commonsRemoteOpus = opusMungeFor(this, 'remoteAnswer', screening)
++	if (commonsRemoteOpus && answer && answer.sdp) {
++		answer = { type: answer.type, sdp: mungeOpusFmtp(answer.sdp, commonsRemoteOpus) }
 +	}
 +	this.pc.setRemoteDescription(answer).then(function() {
-+		if (plinthRemoteOpus) {
++		if (commonsRemoteOpus) {
 +			const maxBitrate = screenVideoMaxBitrate()
 +			applyScreenSenderParameters(this.pc, maxBitrate).then(function(kinds) {
-+				console.info('[Plinth] screening: screen sender set to ' + maxBitrate + ' bit/s (' + kinds.join(', ') + ')')
++				console.info('[Commons] screening: screen sender set to ' + maxBitrate + ' bit/s (' + kinds.join(', ') + ')')
 +			})
 +		}
 +	}.bind(this)).catch(function(error) {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 
 // Runs `python3 -m unittest discover` in every plugins/*/ and installer/
 // directory that contains test_*.py (searched recursively; the discovery start dir is the

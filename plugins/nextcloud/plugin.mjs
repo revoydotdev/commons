@@ -1,5 +1,5 @@
 /**
- * Plinth Nextcloud integration plugin.
+ * Commons Nextcloud integration plugin.
  *
  * Provisions Collectives and ProjectHub project metadata when a silo is
  * created, reconciles collective-to-`proj-*` circle parity, and enforces the

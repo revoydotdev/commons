@@ -1,13 +1,13 @@
 /**
- * Plinth Extended API Routes — auth/SSO, webmail, listserv fanout, and forum status.
+ * Commons Extended API Routes — auth/SSO, webmail, listserv fanout, and forum status.
  *
- * The router composes with `createPlinthApp`: it returns a callable handler that
+ * The router composes with `createCommonsApp`: it returns a callable handler that
  * answers the extended `/api/*` routes and resolves to `true` when a request was
  * handled (or `false` so the caller can delegate to the core app). The handler is
  * also exposed as `.handler`.
  *
  * @license AGPL-3.0-or-later
- * Copyright SL Revoy / Plinth contributors
+ * Copyright SL Revoy / Commons contributors
  */
 
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -346,7 +346,7 @@ export function createExtendedRouter({
 
   async function route(req, res) {
     const method = (req.method || 'GET').toUpperCase();
-    const url = new URL(req.url || '/', 'http://plinth.local');
+    const url = new URL(req.url || '/', 'http://commons.local');
     let pathname = url.pathname || '/';
     if (pathname.length > 1) pathname = pathname.replace(/\/+$/, '');
 

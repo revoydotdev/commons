@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 
 /**
  * calendar/v1 over Nextcloud CalDAV.
@@ -169,7 +169,7 @@ function attendeeLine(email, status = 'needs-action') {
 
 export function buildEvent(uid, e, organizerEmail) {
   const lines = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Plinth//calendar/v1//EN', 'BEGIN:VEVENT',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Commons//calendar/v1//EN', 'BEGIN:VEVENT',
     `UID:${uid}`, `DTSTAMP:${icsDateTime(new Date().toISOString())}`,
     whenLine('DTSTART', e.start, e.allDay), whenLine('DTEND', e.end, e.allDay),
     `SUMMARY:${escapeText(e.title)}`,

@@ -1,6 +1,6 @@
 # Runbook — signup and email silent failures
 
-**Alerts** (`docs/infra/monitoring/prometheus/rules/plinth-errors.yml`):
+**Alerts** (`docs/infra/monitoring/prometheus/rules/commons-errors.yml`):
 `SignupStepFailingCritical` (critical), `SignupStepFailing`, `LdapProvisioningBacklog`,
 `MetricsDbProbeFailing`, `EmailSendFailures`, `MemberSyncFailures` (warning)
 **Metric source:** portal `/metrics` (`signup_step_failures_total{flow,step}`,
@@ -34,20 +34,20 @@ Flows: `membership` (/become-member), `direct_signup`, `invitation`, `portal_sig
 Which step, which flow, how often:
 
 ```bash
-${PLINTH_HOST} "curl -s 127.0.0.1:5000/metrics | grep -E '^(signup_step_failures_total|portal_users_ldap_unprovisioned|metrics_db_probe_ok)' | grep -v ' 0$'"
+${COMMONS_HOST} "curl -s 127.0.0.1:5000/metrics | grep -E '^(signup_step_failures_total|portal_users_ldap_unprovisioned|metrics_db_probe_ok)' | grep -v ' 0$'"
 ```
 
 (Use the portal's actual loopback port if it is not 5000.) Log lines, error level,
 masked emails (`ab***@`):
 
 ```bash
-${PLINTH_HOST} "sudo journalctl -u plinth-api --since '2 hours ago' | grep -E 'lldap provisioning|LDAP provisioning|activation email failed|Portal account creation failed|member card|Failed to sync User ID|Member sync after'"
+${COMMONS_HOST} "sudo journalctl -u commons-api --since '2 hours ago' | grep -E 'lldap provisioning|LDAP provisioning|activation email failed|Portal account creation failed|member card|Failed to sync User ID|Member sync after'"
 ```
 
 Counts only, never row dumps:
 
 ```bash
-${PLINTH_HOST} "psql 'postgresql://plinth@127.0.0.1:5432/plinth_portal?sslmode=disable' \
+${COMMONS_HOST} "psql 'postgresql://commons@127.0.0.1:5432/commons_portal?sslmode=disable' \
   -c \"SELECT date_trunc('day', created_at) AS day, count(*) FROM users
        WHERE created_at > now() - interval '14 days' AND auth_source <> 'ldap'
        GROUP BY 1 ORDER BY 1\""
@@ -58,9 +58,9 @@ Then check the dependency: `ldapsearch`/`systemctl status lldap`, Authelia, and
 lldap down is the usual cause; after it recovers the lazy upgrade heals users on
 next login, but members who never log in stay unprovisioned.
 
-Email: `journalctl -u plinth-api | grep -i 'email'`, Mailgun status/credentials,
+Email: `journalctl -u commons-api | grep -i 'email'`, Mailgun status/credentials,
 `/api/healthz` `dependencies.email`. `emails_sent_total` only counts sends from
-`plinth-api`; emails sent by `plinth-job-worker` are not visible here.
+`commons-api`; emails sent by `commons-job-worker` are not visible here.
 
 Job worker (informational): `/api/healthz` `dependencies.jobWorker` reports
 `oldestDueSeconds` and `staleRunning`; `ok:false` when a due job is older than

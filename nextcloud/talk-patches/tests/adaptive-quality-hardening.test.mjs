@@ -24,7 +24,7 @@ function newFileFrom(patch, path) {
   }
   return body.join('\n') + '\n'
 }
-const dir = mkdtempSync(join(tmpdir(), 'plinth-gov45-'))
+const dir = mkdtempSync(join(tmpdir(), 'commons-gov45-'))
 mkdirSync(join(dir, dirname(GOV)), { recursive: true })
 writeFileSync(join(dir, GOV), newFileFrom(p0031, GOV))
 writeFileSync(join(dir, '0045.patch'), p0045)
@@ -122,20 +122,20 @@ test('camera layer mapping; screen shares never pass through it', () => {
   assert.deepEqual([0, 1, 2, 3].map((l) => spatialFor(l, true, L)), [2, 2, 2, 1])
   const callView = p0045.slice(p0045.indexOf('+++ b/src/components/CallView/CallView.vue'))
   assert.ok(!/^\+.*setSimulcastScreenQuality/m.test(callView))
-  assert.match(callView, /^\+.*setSimulcastVideoQuality\(plinthSpatialFor\(this\.plinthReceiveLevel, isMain, SIMULCAST\), SIMULCAST\.HIGH\)/m)
+  assert.match(callView, /^\+.*setSimulcastVideoQuality\(commonsSpatialFor\(this\.commonsReceiveLevel, isMain, SIMULCAST\), SIMULCAST\.HIGH\)/m)
 })
 
 test('CallView keys the governor by the call, samples the publisher and applies the resumed level', () => {
   assert.match(p0045, /^\+\t\t\tkey: this\.token,$/m)
   assert.match(p0045, /^\+\t\t\t\t\.concat\(\[localCallParticipantModel\.get\('peer'\)\?\.pc\]\)$/m)
-  assert.match(p0045, /^\+\t\tthis\.plinthReceiveLevel = this\.plinthReceiveGovernor\.level$/m)
+  assert.match(p0045, /^\+\t\tthis\.commonsReceiveLevel = this\.commonsReceiveGovernor\.level$/m)
 })
 
-test('startGovernor publishes window.__plinthVideoLevel and a takeover leaves the session to the new view', () => {
+test('startGovernor publishes window.__commonsVideoLevel and a takeover leaves the session to the new view', () => {
   globalThis.window = {}
   const g1 = startGovernor({ key: 'tokD', level: 2, getPeerConnections: () => [], onLevelChange() {} })
-  assert.equal(window.__plinthVideoLevel.level, 2)
-  assert.equal(window.__plinthVideoLevel.reason, 'start')
+  assert.equal(window.__commonsVideoLevel.level, 2)
+  assert.equal(window.__commonsVideoLevel.reason, 'start')
   const g2 = startGovernor({ key: 'tokD', level: 0, getPeerConnections: () => [], onLevelChange() {} })
   assert.equal(g2.resumed, true)
   assert.equal(g2.level, 2)
@@ -143,7 +143,7 @@ test('startGovernor publishes window.__plinthVideoLevel and a takeover leaves th
   g2.stop()
   const g3 = startGovernor({ key: 'tokD', level: 0, getPeerConnections: () => [], onLevelChange() {} })
   assert.equal(g3.resumed, true)
-  assert.equal(window.__plinthVideoLevel.reason, 'resumed')
+  assert.equal(window.__commonsVideoLevel.reason, 'resumed')
   g3.stop()
   delete globalThis.window
 })

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 """String overrides for lemmy-ui's English translations.
 
 Usage: forum-terms.py <en.json> [--config forum-ui.json] [--navbar <navbar.tsx>]

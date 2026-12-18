@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 /**
  * The pool: registry + scheduler + grant check + usage events. Every external
  * effect is injected so tests run with a fake clock and fake transports:

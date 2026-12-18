@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Commons contributors
+#
+# Install as /etc/systemd/system/commons-project-create-runner.service.
+# Triggered by commons-project-create.path; intentionally has no [Install]
+# section. Runs as the nextcloud user and does not require sudo.
+#
+# Install scripts under /usr/local/lib/commons-silo-runner/ (root:root 0755),
+# and create the spool directories owned by nextcloud:
+#   install -d -o nextcloud -g nextcloud -m 0750 \
+#     /var/spool/commons-project-create/{requests,processing,done,failed}
+
+[Unit]
+Description=Run spooled Commons Nextcloud project-creation requests
+ConditionPathIsDirectory=/var/spool/commons-project-create/requests
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=nextcloud
+Group=nextcloud
+Environment=COMMONS_REQUIRE_NEXTCLOUD_USER=1
+Environment=COMMONS_SPOOL_ROOT=/var/spool/commons-project-create
+EnvironmentFile=-/etc/commons/silo-runner.env
+ExecStart=/usr/local/lib/commons-silo-runner/spool-runner.sh
+TimeoutStartSec=1800
+
+# Sandbox: write only to the spool and Nextcloud's data/config locations.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictRealtime=yes
+ReadWritePaths=/var/spool/commons-project-create /var/lib/nextcloud /var/log/nextcloud

@@ -1,14 +1,14 @@
 /**
- * SPDX-FileCopyrightText: 2026 Plinth
+ * SPDX-FileCopyrightText: 2026 Commons
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 /**
- * Plinth 0079/0080: the sidebar chat's collapsible sections, top to bottom: Participants, Shared items, Chat.
+ * Commons 0079/0080: the sidebar chat's collapsible sections, top to bottom: Participants, Shared items, Chat.
  *
  * - Open sections share the sidebar. The last open one fills what is left; the ones above it have a height the
  *   user sets by dragging the divide under them (saved per browser).
- * - Plinth 0083: collapsing the last open section leaves all three headings collapsed at the top of the sidebar,
+ * - Commons 0083: collapsing the last open section leaves all three headings collapsed at the top of the sidebar,
  *   which keeps its place and width and is otherwise empty. Only the sidebar's own arrow folds it (0080's black
  *   top-bar strip is gone).
  */
@@ -24,7 +24,7 @@ export const SECTION_HEIGHT_MIN = 96
 // Room kept for the section that fills (its heading plus a few rows), and for each section heading
 export const SECTION_FILL_RESERVE = 160
 export const SECTION_HEADING_HEIGHT = 44
-const STORAGE_PREFIX = 'plinth.chatSection.height.'
+const STORAGE_PREFIX = 'commons.chatSection.height.'
 
 /**
  * @param {object} state the open flags

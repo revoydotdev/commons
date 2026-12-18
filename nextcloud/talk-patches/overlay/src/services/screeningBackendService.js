@@ -1,5 +1,5 @@
 /**
- * Plinth 0064: OCS calls of the "Screen a film" dialog (server: lib/Controller/PlinthScreeningController.php).
+ * Commons 0064: OCS calls of the "Screen a film" dialog (server: lib/Controller/CommonsScreeningController.php).
  * Every call resolves to the service's JSON status object; errors reject with an axios error whose
  * `response.data.ocs.data.error` is `{ code, message }`.
  */
@@ -7,7 +7,7 @@
 import axios from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
 
-const base = (token) => generateOcsUrl('apps/spreed/api/v1/plinth-screening/{token}', { token })
+const base = (token) => generateOcsUrl('apps/spreed/api/v1/commons-screening/{token}', { token })
 
 /**
  * @param {string} token conversation token

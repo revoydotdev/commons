@@ -5,8 +5,8 @@ index d5d701f..9f5f880 100644
 @@ -779,14 +779,18 @@
  					<p class="calendar-meeting__recipients">{{ attendeeHint }}</p>
  				</template>
- 				<!-- Plinth 0057/0058: a copy in my own calendar, saved with the meeting; a section of its own. -->
-+				<!-- Plinth 0060: a bold section title; the checkbox sits on the helper line under it. -->
+ 				<!-- Commons 0057/0058: a copy in my own calendar, saved with the meeting; a section of its own. -->
++				<!-- Commons 0060: a bold section title; the checkbox sits on the helper line under it. -->
  				<template v-if="personalCalendar">
 -					<NcCheckboxRadioSwitch v-model="addToMyCalendar" class="calendar-meeting__section calendar-meeting__section-check">
 +					<h5 class="calendar-meeting__label calendar-meeting__section">
@@ -30,7 +30,7 @@ index d5d701f..9f5f880 100644
  }
  
 -// The checkbox sits flush with the form's left edge and its caption reads as a bold section title.
-+// Plinth 0060: the checkbox is flush with the form's left edge, its caption is the helper text.
++// Commons 0060: the checkbox is flush with the form's left edge, its caption is the helper text.
  .calendar-meeting__section-check {
  	:deep(.checkbox-radio-switch__content) {
  		padding-inline-start: 0;

@@ -1,22 +1,22 @@
 #!/bin/bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
 # Nightly logical backup of every database on the local PostgreSQL cluster,
 # plus cluster-global roles (`pg_dumpall --globals-only`).
 #
-# Reads /etc/plinth/backup.env (override with PLINTH_BACKUP_ENV). Dumps are
+# Reads /etc/commons/backup.env (override with COMMONS_BACKUP_ENV). Dumps are
 # written in custom format, compressed, under:
 #   ${BACKUP_ROOT}/postgres/<YYYYmmdd-HHMMSS>/
 # Restore with pg_restore. Dumps contain password hashes, so directories are
 # created 0700 and files 0600. Metrics are written to the node_exporter
-# textfile collector as plinth_backup_postgres_*.
+# textfile collector as commons_backup_postgres_*.
 set -uo pipefail
 umask 077
 
-ENV_FILE="${PLINTH_BACKUP_ENV:-/etc/plinth/backup.env}"
+ENV_FILE="${COMMONS_BACKUP_ENV:-/etc/commons/backup.env}"
 if [[ ! -r "$ENV_FILE" ]]; then
-  echo "plinth-backup-postgres: cannot read $ENV_FILE" >&2
+  echo "commons-backup-postgres: cannot read $ENV_FILE" >&2
   exit 1
 fi
 set -a
@@ -24,14 +24,14 @@ set -a
 . "$ENV_FILE"
 set +a
 
-: "${BACKUP_ROOT:=/var/backups/plinth}"
+: "${BACKUP_ROOT:=/var/backups/commons}"
 : "${POSTGRES_OS_USER:=postgres}"
 : "${POSTGRES_RETENTION_DAYS:=30}"
 : "${TEXTFILE_DIR:=/var/lib/node_exporter/textfile_collector}"
 
 STAMP=$(date +%Y%m%d-%H%M%S)
 DEST="$BACKUP_ROOT/postgres/$STAMP"
-TEXTFILE="$TEXTFILE_DIR/plinth_backup_postgres.prom"
+TEXTFILE="$TEXTFILE_DIR/commons_backup_postgres.prom"
 
 install -d -m 700 "$BACKUP_ROOT" "$DEST" || exit 1
 chmod 700 "$BACKUP_ROOT" "$DEST" || exit 1
@@ -114,28 +114,28 @@ bytes=$(du -sb "$DEST" | cut -f1)
 find "$BACKUP_ROOT/postgres" -mindepth 1 -maxdepth 1 -type d -name '2*' \
   -mtime +"$POSTGRES_RETENTION_DAYS" ! -path "$DEST" -exec rm -rf -- {} +
 
-prev_ok=$(grep -h '^plinth_backup_postgres_last_success_timestamp_seconds ' "$TEXTFILE" 2>/dev/null \
+prev_ok=$(grep -h '^commons_backup_postgres_last_success_timestamp_seconds ' "$TEXTFILE" 2>/dev/null \
   | awk '{print $2}' | tail -n 1 || true)
 
 if install -d -m 755 "$TEXTFILE_DIR" 2>/dev/null; then
   {
-    echo "# HELP plinth_backup_postgres_databases_ok Databases dumped successfully in the last run."
-    echo "# TYPE plinth_backup_postgres_databases_ok gauge"
-    echo "plinth_backup_postgres_databases_ok $ok"
-    echo "# HELP plinth_backup_postgres_failures Dumps (including globals) that failed in the last run."
-    echo "# TYPE plinth_backup_postgres_failures gauge"
-    echo "plinth_backup_postgres_failures $failed"
-    echo "# HELP plinth_backup_postgres_bytes Size of the last run's dump directory."
-    echo "# TYPE plinth_backup_postgres_bytes gauge"
-    echo "plinth_backup_postgres_bytes $bytes"
-    echo "# HELP plinth_backup_postgres_last_success_timestamp_seconds Last fully successful dump run."
-    echo "# TYPE plinth_backup_postgres_last_success_timestamp_seconds gauge"
+    echo "# HELP commons_backup_postgres_databases_ok Databases dumped successfully in the last run."
+    echo "# TYPE commons_backup_postgres_databases_ok gauge"
+    echo "commons_backup_postgres_databases_ok $ok"
+    echo "# HELP commons_backup_postgres_failures Dumps (including globals) that failed in the last run."
+    echo "# TYPE commons_backup_postgres_failures gauge"
+    echo "commons_backup_postgres_failures $failed"
+    echo "# HELP commons_backup_postgres_bytes Size of the last run's dump directory."
+    echo "# TYPE commons_backup_postgres_bytes gauge"
+    echo "commons_backup_postgres_bytes $bytes"
+    echo "# HELP commons_backup_postgres_last_success_timestamp_seconds Last fully successful dump run."
+    echo "# TYPE commons_backup_postgres_last_success_timestamp_seconds gauge"
     if [[ $failed -eq 0 ]]; then
-      echo "plinth_backup_postgres_last_success_timestamp_seconds $(date +%s)"
+      echo "commons_backup_postgres_last_success_timestamp_seconds $(date +%s)"
     elif [[ -n "$prev_ok" ]]; then
       # Keep the previous success timestamp so staleness measures time since
       # the last GOOD run, not the last attempt.
-      echo "plinth_backup_postgres_last_success_timestamp_seconds $prev_ok"
+      echo "commons_backup_postgres_last_success_timestamp_seconds $prev_ok"
     fi
   } > "$TEXTFILE.$$" && mv "$TEXTFILE.$$" "$TEXTFILE" && chmod 644 "$TEXTFILE"
 else

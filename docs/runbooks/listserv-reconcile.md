@@ -2,7 +2,7 @@
 
 NocoDB Membership is the roll of record. `server/services/listservReconcile.service.ts`
 keeps `listserv_subscribers` in step with it every day at 04:20 America/New_York
-(node-cron inside `plinth-api`):
+(node-cron inside `commons-api`):
 
 | Action | What it does |
 |---|---|
@@ -22,12 +22,12 @@ catches everything edited directly in NocoDB.
 `listserv_reconcile_last_success_timestamp_seconds` has not advanced for 26h while
 the process has been up for longer than that.
 
-1. `sudo journalctl -u plinth-api --since -2d | grep listserv-reconcile`. Failures
+1. `sudo journalctl -u commons-api --since -2d | grep listserv-reconcile`. Failures
    log at error level. Successes log at info, which does not reach journald.
 2. Run it by hand, dry run first:
 
    ```bash
-   ${PLINTH_HOST} "cd /var/www/${ORG_DOMAIN}/server && sudo -u http env NODE_ENV=production node --input-type=module -e \"await import('./config/environment.js'); const m = await import('./services/listservReconcile.service.js'); console.log(await m.reconcileListserv()); process.exit(0)\""
+   ${COMMONS_HOST} "cd /var/www/${ORG_DOMAIN}/server && sudo -u http env NODE_ENV=production node --input-type=module -e \"await import('./config/environment.js'); const m = await import('./services/listservReconcile.service.js'); console.log(await m.reconcileListserv()); process.exit(0)\""
    ```
 
    Pass `{apply:true}` to write. A hand run does not move the gauge, because that

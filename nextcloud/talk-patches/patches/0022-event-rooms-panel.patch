@@ -5,7 +5,7 @@ index 0000000..e800034
 +++ b/src/components/TopBar/EventRoomsMenu.vue
 @@ -0,0 +1,199 @@
 +<!--
-+  - Plinth: "Rooms" control for event rooms (a public main room plus sibling public rooms, patch 0021).
++  - Commons: "Rooms" control for event rooms (a public main room plus sibling public rooms, patch 0021).
 +  - Mounted from TopBar.vue, so it is in the conversation top bar and, because TopBar stays mounted, during
 +  - a call too. Shown to guests and logged-in users alike whenever the conversation lists event rooms.
 +  - Switching rooms is a full page load: guests have no Talk session to move between rooms any other way.
@@ -208,15 +208,15 @@ index 0fcba11..b77ccc5 100644
 --- a/src/components/TopBar/TopBar.vue
 +++ b/src/components/TopBar/TopBar.vue
 @@ -137,6 +137,9 @@
- 			<!-- Plinth: centred notice for everyone in the call when recording starts, stops or fails -->
+ 			<!-- Commons: centred notice for everyone in the call when recording starts, stops or fails -->
  			<CallRecordingNotice v-if="isInCall" :token="token" />
  
-+			<!-- Plinth: event rooms (patch 0022), main room + siblings, for guests and users, in and out of a call -->
++			<!-- Commons: event rooms (patch 0022), main room + siblings, for guests and users, in and out of a call -->
 +			<EventRoomsMenu :token="token" :isInCall="isInCall" />
 +
- 			<!-- Plinth project room: full screen as its own icon, the menu as a labelled Settings button -->
+ 			<!-- Commons project room: full screen as its own icon, the menu as a labelled Settings button -->
  			<div v-if="!isSidebar && projectChat" class="top-bar__menu">
- 				<!-- Plinth: public link for this group (global admins only; renders nothing otherwise) -->
+ 				<!-- Commons: public link for this group (global admins only; renders nothing otherwise) -->
 @@ -199,6 +202,7 @@
  import CallRecordingNotice from './CallRecordingNotice.vue'
  import CallRecordingToggle from './CallRecordingToggle.vue'

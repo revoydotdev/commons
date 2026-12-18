@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
 # Groupfolder / Collective group-parity probe.
 #
@@ -11,23 +11,23 @@
 #
 # -1 means the probe query failed; missing data is never reported as zero.
 #
-# Run by plinth-collective-parity.timer, scraped via node_exporter's textfile
+# Run by commons-collective-parity.timer, scraped via node_exporter's textfile
 # collector. Alerts live in deploy/monitoring/alerts.yml; see docs/RUNBOOKS.md.
 set -u
 
-if [[ -r /etc/plinth/plinth.env ]]; then
+if [[ -r /etc/commons/commons.env ]]; then
   set -a
   # shellcheck disable=SC1091
-  . /etc/plinth/plinth.env
+  . /etc/commons/commons.env
   set +a
 fi
 
 : "${ORG_DOMAIN:=example.org}"
-: "${PLINTH_ROOT:=/opt/plinth}"
+: "${COMMONS_ROOT:=/opt/commons}"
 : "${TEXTFILE_DIR:=/var/lib/node_exporter/textfile_collector}"
 TEXTFILE_DIR="${TEXTFILE_DIR%/}"
 
-OUT="$TEXTFILE_DIR/plinth_collective_parity.prom"
+OUT="$TEXTFILE_DIR/commons_collective_parity.prom"
 NC_DB="${NEXTCLOUD_DB:-nextcloud}"
 NC_DB_USER="${NEXTCLOUD_DB_USER:-postgres}"
 
@@ -71,14 +71,14 @@ EOF
   )
 fi
 
-tmp=$(mktemp "$TEXTFILE_DIR/.plinth_collective_parity.XXXXXX")
+tmp=$(mktemp "$TEXTFILE_DIR/.commons_collective_parity.XXXXXX")
 {
-  echo '# HELP plinth_collective_group_parity_missing Groups attached to a groupfolder but absent from its collective circle (-1 = probe query failed)'
-  echo '# TYPE plinth_collective_group_parity_missing gauge'
-  echo "plinth_collective_group_parity_missing $missing"
-  echo '# HELP plinth_collective_parity_check_timestamp_seconds Unix time of the last parity check run'
-  echo '# TYPE plinth_collective_parity_check_timestamp_seconds gauge'
-  echo "plinth_collective_parity_check_timestamp_seconds $(date +%s)"
+  echo '# HELP commons_collective_group_parity_missing Groups attached to a groupfolder but absent from its collective circle (-1 = probe query failed)'
+  echo '# TYPE commons_collective_group_parity_missing gauge'
+  echo "commons_collective_group_parity_missing $missing"
+  echo '# HELP commons_collective_parity_check_timestamp_seconds Unix time of the last parity check run'
+  echo '# TYPE commons_collective_parity_check_timestamp_seconds gauge'
+  echo "commons_collective_parity_check_timestamp_seconds $(date +%s)"
 } > "$tmp"
 chmod 644 "$tmp"
 mv "$tmp" "$OUT"

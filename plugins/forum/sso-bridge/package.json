@@ -1,5 +1,5 @@
 {
-  "name": "@plinth/forum-sso-bridge",
+  "name": "@commons/forum-sso-bridge",
   "version": "0.1.0",
   "license": "AGPL-3.0-or-later",
   "description": "Forward-auth SSO bridge for Lemmy: deterministic login, just-in-time registration, and identity-bound session cookies.",

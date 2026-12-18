@@ -7,7 +7,7 @@ const added = patch.split('\n').filter((l) => l.startsWith('+') && !l.startsWith
 const removed = patch.split('\n').filter((l) => l.startsWith('-') && !l.startsWith('---')).join('\n')
 
 test('calls never start recording by themselves', () => {
-  assert.match(added, /Plinth 0033: no automatic start/)
+  assert.match(added, /Commons 0033: no automatic start/)
   assert.match(added, /if \(true\) \{\n\+\t+return;/)
 })
 

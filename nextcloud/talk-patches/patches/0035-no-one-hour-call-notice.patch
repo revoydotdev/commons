@@ -11,7 +11,7 @@ index ce29f38..845cd96 100644
 -				this.showCallDurationHint()
 -			}
 -		},
-+		// Plinth 0035: no "The call has been running for one hour." popup. Calls have no
++		// Commons 0035: no "The call has been running for one hour." popup. Calls have no
 +		// length limit here (max_call_duration is unset), and the notice read as a warning that
 +		// people were about to be cut off.
 +		callTime() {},

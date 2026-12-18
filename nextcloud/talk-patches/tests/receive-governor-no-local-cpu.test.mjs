@@ -1,4 +1,4 @@
-// Plinth 0065: the receive governor ignores this viewer's own encoder. Rebuilds the governor as the
+// Commons 0065: the receive governor ignores this viewer's own encoder. Rebuilds the governor as the
 // series has it after 0065 (0031, then 0045, 0047 and 0065 applied with git apply) and imports the result.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -28,7 +28,7 @@ function newFileFrom(text, path) {
 	return body.join('\n') + '\n'
 }
 
-const dir = mkdtempSync(join(tmpdir(), 'plinth-gov65-'))
+const dir = mkdtempSync(join(tmpdir(), 'commons-gov65-'))
 mkdirSync(join(dir, dirname(GOV)), { recursive: true })
 writeFileSync(join(dir, GOV), newFileFrom(p0031, GOV))
 for (const [name, text] of [['0045.patch', p0045], ['0047.patch', p0047], ['0065.patch', p0065]]) {

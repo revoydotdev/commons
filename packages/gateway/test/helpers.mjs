@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 import { createCapabilityRegistry } from '../../core/src/registry.mjs';
 import { createAiGovernance } from '../../core/src/ai-governance.mjs';
 import { resolvePolicyConfig } from '../../core/src/policy.mjs';

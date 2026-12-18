@@ -1,6 +1,6 @@
 <?php
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 //
 // Creates a non-personal local account for smoke-testing the enrolled path without LDAP.
 // The password (20+ characters) is read from stdin so it stays out of the process list.

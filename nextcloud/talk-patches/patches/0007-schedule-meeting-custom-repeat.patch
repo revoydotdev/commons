@@ -6,11 +6,11 @@ index deaff32..e26298e 100644
  	 * @param ?int $end Unix timestamp when the meeting ends, falls back to 60 minutes after start
  	 * @param ?string $title Title or summary of the event, falling back to the conversation name if none is given
  	 * @param ?string $description Description of the event, falling back to the conversation description if none is given
--	 * @param ?string $recurrence Plinth: 'daily'|'weekly'|'biweekly'|'monthly', or null for a single event
-+	 * @param ?string $recurrence Plinth: 'daily'|'weekly'|'biweekly'|'monthly'|'custom', or null for a single event
-+	 * @param ?int $recurrenceInterval Plinth: custom only, 1 to 99
-+	 * @param ?string $recurrenceUnit Plinth: custom only, 'days'|'weeks'
- 	 * @param ?int $recurrenceUntil Plinth: Unix timestamp of the last possible occurrence (inclusive), or null for no end
+-	 * @param ?string $recurrence Commons: 'daily'|'weekly'|'biweekly'|'monthly', or null for a single event
++	 * @param ?string $recurrence Commons: 'daily'|'weekly'|'biweekly'|'monthly'|'custom', or null for a single event
++	 * @param ?int $recurrenceInterval Commons: custom only, 1 to 99
++	 * @param ?string $recurrenceUnit Commons: custom only, 'days'|'weeks'
+ 	 * @param ?int $recurrenceUntil Commons: Unix timestamp of the last possible occurrence (inclusive), or null for no end
  	 * @return DataResponse<Http::STATUS_OK, null, array{}>|DataResponse<Http::STATUS_BAD_REQUEST, array{error: 'calendar'|'conversation'|'email'|'end'|'start'}, array{}>
  	 *
 @@ -3287,26 +3289,21 @@ class RoomController extends AEnvironmentAwareOCSController {
@@ -18,30 +18,30 @@ index deaff32..e26298e 100644
  		'token' => '[a-z0-9]{4,30}',
  	])]
 -	public function scheduleMeeting(string $calendarUri, int $start, ?array $attendeeIds = null, ?int $end = null, ?string $title = null, ?string $description = null, ?string $recurrence = null, ?int $recurrenceUntil = null): DataResponse {
--		// Plinth: optional recurrence. Validated before anything is built.
--		$plinthRrule = null;
+-		// Commons: optional recurrence. Validated before anything is built.
+-		$commonsRrule = null;
 -		if ($recurrence !== null && $recurrence !== '') {
--			$plinthRrule = match ($recurrence) {
+-			$commonsRrule = match ($recurrence) {
 -				'daily' => 'FREQ=DAILY',
 -				'weekly' => 'FREQ=WEEKLY',
 -				'biweekly' => 'FREQ=WEEKLY;INTERVAL=2',
 -				'monthly' => 'FREQ=MONTHLY',
 -				default => null,
 -			};
--			if ($plinthRrule === null) {
+-			if ($commonsRrule === null) {
 -				return new DataResponse(['error' => 'start'], Http::STATUS_BAD_REQUEST);
 -			}
 -			if ($recurrenceUntil !== null) {
 -				if ($recurrenceUntil < $start) {
 -					return new DataResponse(['error' => 'end'], Http::STATUS_BAD_REQUEST);
 -				}
--				$plinthRrule .= ';UNTIL=' . gmdate('Ymd\THis\Z', $recurrenceUntil);
+-				$commonsRrule .= ';UNTIL=' . gmdate('Ymd\THis\Z', $recurrenceUntil);
 -			}
 +	public function scheduleMeeting(string $calendarUri, int $start, ?array $attendeeIds = null, ?int $end = null, ?string $title = null, ?string $description = null, ?string $recurrence = null, ?int $recurrenceUntil = null, ?int $recurrenceInterval = null, ?string $recurrenceUnit = null): DataResponse {
-+		// Plinth: optional recurrence. Validated before anything is built (400 on anything unknown,
++		// Commons: optional recurrence. Validated before anything is built (400 on anything unknown,
 +		// a custom interval outside 1-99, or a custom unit other than days/weeks).
 +		try {
-+			$plinthRrule = \OCA\Talk\Plinth\MeetingRecurrence::rrule(
++			$commonsRrule = \OCA\Talk\Commons\MeetingRecurrence::rrule(
 +				$recurrence,
 +				$recurrenceInterval,
 +				$recurrenceUnit,
@@ -50,7 +50,7 @@ index deaff32..e26298e 100644
 +		} catch (\InvalidArgumentException $e) {
 +			return new DataResponse(['error' => 'start'], Http::STATUS_BAD_REQUEST);
 +		}
-+		if ($plinthRrule !== null && $recurrenceUntil !== null && $recurrenceUntil < $start) {
++		if ($commonsRrule !== null && $recurrenceUntil !== null && $recurrenceUntil < $start) {
 +			return new DataResponse(['error' => 'end'], Http::STATUS_BAD_REQUEST);
  		}
  
@@ -109,7 +109,7 @@ index ad222c8..9ffbccb 100644
  						:label="t('spreed', 'Repeat until (optional)')"
  						type="date" />
  				</div>
-+				<!-- Plinth: Custom repeat, inline: Every [number] [unit]. -->
++				<!-- Commons: Custom repeat, inline: Every [number] [unit]. -->
 +				<div v-if="recurrence === 'custom'" class="calendar-meeting__flex-wrapper calendar-meeting__custom-repeat">
 +					<label for="schedule_meeting_custom_interval" class="calendar-meeting__custom-every">{{ t('spreed', 'Every') }}</label>
 +					<input
@@ -169,10 +169,10 @@ index a51482a..79cf215 100644
 @@ -58,10 +58,12 @@ async function getMutualEvents(token: string): getMutualEventsResponse {
   * @param payload.description Description of the event, falling back to the conversation description if none is given
   * @param payload.attendeeIds List of attendee ids to invite (null - everyone, [] - only actor)
-  * @param payload.recurrence Plinth: 'daily' | 'weekly' | 'biweekly' | 'monthly', or null for one event
-+ * @param payload.recurrenceInterval Plinth: custom repeat only, 1 to 99
-+ * @param payload.recurrenceUnit Plinth: custom repeat only, 'days' | 'weeks'
-  * @param payload.recurrenceUntil Plinth: Unix timestamp of the last possible occurrence, or null for no end
+  * @param payload.recurrence Commons: 'daily' | 'weekly' | 'biweekly' | 'monthly', or null for one event
++ * @param payload.recurrenceInterval Commons: custom repeat only, 1 to 99
++ * @param payload.recurrenceUnit Commons: custom repeat only, 'days' | 'weeks'
+  * @param payload.recurrenceUntil Commons: Unix timestamp of the last possible occurrence, or null for no end
   * @param [options] Axios request options
   */
 -async function scheduleMeeting(token: string, { calendarUri, start, end, title, description, attendeeIds, recurrence, recurrenceUntil }: scheduleMeetingParams, options?: AxiosRequestConfig): scheduleMeetingResponse {
@@ -195,7 +195,7 @@ index bc992c7..90576c1 100644
 +++ b/src/types/index.ts
 @@ -594,8 +594,10 @@ export type DashboardEvent = components['schemas']['DashboardEvent']
  
- // Plinth: optional recurrence (see RoomController::scheduleMeeting patch).
+ // Commons: optional recurrence (see RoomController::scheduleMeeting patch).
  export type scheduleMeetingParams = Required<operations['room-schedule-meeting']>['requestBody']['content']['application/json'] & {
 -	recurrence?: 'daily' | 'weekly' | 'biweekly' | 'monthly' | null
 +	recurrence?: 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'custom' | null

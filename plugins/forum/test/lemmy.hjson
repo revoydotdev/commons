@@ -24,6 +24,6 @@
     admin_username: "pf_e2e_admin"
     admin_password: "E2e-Admin-Pass-2026"
     admin_email: "pf_e2e_admin@example.com"
-    site_name: "Plinth Test"
+    site_name: "Commons Test"
   }
 }

@@ -59,7 +59,7 @@ namespace {
     if (!str_contains($html, '>Pinned<') || str_contains($html, 'recent')) fail('Dock must be pinned-only, no recent');
     if (str_contains($html, 'ph-dock-empty') || str_contains($html, 'Nothing pinned yet')) fail('Pinned helper text must be gone');
     if (preg_match('/class="ph-dock" aria-labelledby="ph-dock-title" hidden/', $html)) fail('Pinned section must show when something is pinned');
-    if (!str_contains($html, 'Welcome to Plinth\'s <span class="ph-welcome-subtitle">Workflow Management Platform</span>') || !str_contains($html, 'class="ph-welcome-logo" src="/cloud/apps/theming/image/logoheader?v=1"')) fail('Welcome banner with logo missing');
+    if (!str_contains($html, 'Welcome to Commons\'s <span class="ph-welcome-subtitle">Workflow Management Platform</span>') || !str_contains($html, 'class="ph-welcome-logo" src="/cloud/apps/theming/image/logoheader?v=1"')) fail('Welcome banner with logo missing');
     if (strpos($html, 'ph-welcome') > strpos($html, 'class="ph-header"')) fail('Welcome banner must come first');
     if (!str_contains($html, 'aria-pressed="true"')) fail('Pinned state was not rendered');
 

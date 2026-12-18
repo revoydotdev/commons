@@ -6,7 +6,7 @@ index c2421ab..145659c 100644
  
    createPost() {
      const cv = this.props.community_view;
-+    // Plinth: the forum's own Create Post button, in the accent colour.
++    // Commons: the forum's own Create Post button, in the accent colour.
      return (
        <Link
 -        className={`btn btn-secondary d-block mb-2 w-100 ${

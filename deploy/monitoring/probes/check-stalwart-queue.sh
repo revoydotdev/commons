@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
 # Stalwart outbound-queue probe.
 #
@@ -13,12 +13,12 @@
 #
 # WHAT IT EXPORTS
 #
-#   * plinth_stalwart_probe_success      1 only when the queue API was read and parsed
-#   * plinth_stalwart_queue_messages     messages in the queue
-#   * plinth_stalwart_queue_oldest_message_age_seconds
-#   * plinth_stalwart_queue_recipients{status=scheduled|temp_failure|perm_failure|other}
-#   * plinth_stalwart_queue_max_retry_num
-#   * plinth_stalwart_queue_check_timestamp_seconds
+#   * commons_stalwart_probe_success      1 only when the queue API was read and parsed
+#   * commons_stalwart_queue_messages     messages in the queue
+#   * commons_stalwart_queue_oldest_message_age_seconds
+#   * commons_stalwart_queue_recipients{status=scheduled|temp_failure|perm_failure|other}
+#   * commons_stalwart_queue_max_retry_num
+#   * commons_stalwart_queue_check_timestamp_seconds
 #
 # On failure only probe_success 0 and the check timestamp are written. The other
 # metrics are deliberately omitted rather than written as zeros, because a zero
@@ -34,21 +34,21 @@
 #   check-stalwart-queue.sh --out DIR             # write into DIR, not the collector
 #   check-stalwart-queue.sh --now EPOCH           # fixed clock (tests only)
 #
-# Run by plinth-stalwart-queue.timer (5 min), scraped via node_exporter's
+# Run by commons-stalwart-queue.timer (5 min), scraped via node_exporter's
 # textfile collector. Alerts live in deploy/monitoring/alerts.yml; see
 # docs/RUNBOOKS.md.
 set -u
 umask 077
 
-if [[ -r /etc/plinth/plinth.env ]]; then
+if [[ -r /etc/commons/commons.env ]]; then
   set -a
   # shellcheck disable=SC1091
-  . /etc/plinth/plinth.env
+  . /etc/commons/commons.env
   set +a
 fi
 
 : "${ORG_DOMAIN:=example.org}"
-: "${PLINTH_ROOT:=/opt/plinth}"
+: "${COMMONS_ROOT:=/opt/commons}"
 : "${TEXTFILE_DIR:=/var/lib/node_exporter/textfile_collector}"
 TEXTFILE_DIR="${TEXTFILE_DIR%/}"
 
@@ -66,7 +66,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-OUT="$TEXTFILE_DIR/plinth_stalwart_queue.prom"
+OUT="$TEXTFILE_DIR/commons_stalwart_queue.prom"
 WORK=$(mktemp -d) || exit 1
 trap 'rm -rf "$WORK"' EXIT
 
@@ -181,25 +181,25 @@ for it in items:
             max_retry = rn
 
 out = []
-out.append("# HELP plinth_stalwart_probe_success 1 if the Stalwart queue API was read and parsed, 0 otherwise")
-out.append("# TYPE plinth_stalwart_probe_success gauge")
-out.append("plinth_stalwart_probe_success 1")
-out.append("# HELP plinth_stalwart_queue_messages Messages currently in the outbound queue")
-out.append("# TYPE plinth_stalwart_queue_messages gauge")
-out.append(f"plinth_stalwart_queue_messages {messages}")
-out.append("# HELP plinth_stalwart_queue_oldest_message_age_seconds Age of the oldest queued message (0 when empty)")
-out.append("# TYPE plinth_stalwart_queue_oldest_message_age_seconds gauge")
-out.append(f"plinth_stalwart_queue_oldest_message_age_seconds {oldest}")
-out.append("# HELP plinth_stalwart_queue_recipients Queued recipients by delivery status")
-out.append("# TYPE plinth_stalwart_queue_recipients gauge")
+out.append("# HELP commons_stalwart_probe_success 1 if the Stalwart queue API was read and parsed, 0 otherwise")
+out.append("# TYPE commons_stalwart_probe_success gauge")
+out.append("commons_stalwart_probe_success 1")
+out.append("# HELP commons_stalwart_queue_messages Messages currently in the outbound queue")
+out.append("# TYPE commons_stalwart_queue_messages gauge")
+out.append(f"commons_stalwart_queue_messages {messages}")
+out.append("# HELP commons_stalwart_queue_oldest_message_age_seconds Age of the oldest queued message (0 when empty)")
+out.append("# TYPE commons_stalwart_queue_oldest_message_age_seconds gauge")
+out.append(f"commons_stalwart_queue_oldest_message_age_seconds {oldest}")
+out.append("# HELP commons_stalwart_queue_recipients Queued recipients by delivery status")
+out.append("# TYPE commons_stalwart_queue_recipients gauge")
 for s in ("scheduled", "temp_failure", "perm_failure", "other"):
-    out.append(f'plinth_stalwart_queue_recipients{{status="{s}"}} {counts[s]}')
-out.append("# HELP plinth_stalwart_queue_max_retry_num Highest retry_num across queued recipients")
-out.append("# TYPE plinth_stalwart_queue_max_retry_num gauge")
-out.append(f"plinth_stalwart_queue_max_retry_num {max_retry}")
-out.append("# HELP plinth_stalwart_queue_check_timestamp_seconds Unix time of the last successful queue read")
-out.append("# TYPE plinth_stalwart_queue_check_timestamp_seconds gauge")
-out.append(f"plinth_stalwart_queue_check_timestamp_seconds {now}")
+    out.append(f'commons_stalwart_queue_recipients{{status="{s}"}} {counts[s]}')
+out.append("# HELP commons_stalwart_queue_max_retry_num Highest retry_num across queued recipients")
+out.append("# TYPE commons_stalwart_queue_max_retry_num gauge")
+out.append(f"commons_stalwart_queue_max_retry_num {max_retry}")
+out.append("# HELP commons_stalwart_queue_check_timestamp_seconds Unix time of the last successful queue read")
+out.append("# TYPE commons_stalwart_queue_check_timestamp_seconds gauge")
+out.append(f"commons_stalwart_queue_check_timestamp_seconds {now}")
 print("\n".join(out))
 PY
 }
@@ -254,17 +254,17 @@ else
   echo "check-stalwart-queue: probe failed: $fail_reason" >&2
   SRC="$WORK/failed.prom"
   {
-    echo '# HELP plinth_stalwart_probe_success 1 if the Stalwart queue API was read and parsed, 0 otherwise'
-    echo '# TYPE plinth_stalwart_probe_success gauge'
-    echo 'plinth_stalwart_probe_success 0'
-    echo '# HELP plinth_stalwart_queue_check_timestamp_seconds Unix time of the last successful queue read'
-    echo '# TYPE plinth_stalwart_queue_check_timestamp_seconds gauge'
-    echo "plinth_stalwart_queue_check_timestamp_seconds $NOW"
+    echo '# HELP commons_stalwart_probe_success 1 if the Stalwart queue API was read and parsed, 0 otherwise'
+    echo '# TYPE commons_stalwart_probe_success gauge'
+    echo 'commons_stalwart_probe_success 0'
+    echo '# HELP commons_stalwart_queue_check_timestamp_seconds Unix time of the last successful queue read'
+    echo '# TYPE commons_stalwart_queue_check_timestamp_seconds gauge'
+    echo "commons_stalwart_queue_check_timestamp_seconds $NOW"
   } > "$SRC"
 fi
 
 # Publish atomically: write beside the target, then rename over it.
-tmp=$(mktemp "$TEXTFILE_DIR/.plinth_stalwart_queue.XXXXXX") || exit 1
+tmp=$(mktemp "$TEXTFILE_DIR/.commons_stalwart_queue.XXXXXX") || exit 1
 if cat "$SRC" > "$tmp" && chmod 644 "$tmp" && mv -f "$tmp" "$OUT"; then
   exit 0
 fi

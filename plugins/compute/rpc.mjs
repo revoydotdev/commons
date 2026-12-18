@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 /**
  * Node-facing protocol, as plain functions so any HTTP layer can mount it.
  * Nodes only ever make outbound HTTPS requests:

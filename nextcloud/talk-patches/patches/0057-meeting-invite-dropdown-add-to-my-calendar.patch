@@ -15,7 +15,7 @@ index 2a20277..d89f961 100644
  // (ProjectHub `talk-calendars` -> `project`); without one, or if the lookup fails, to upstream's
  // default (the user's default calendar, else the first writable one). See pickMeetingCalendar.
  const projectCalendarUri = ref<string | null>(null)
-+// Plinth 0057: the group's chairs and active members (uids) from the same lookup; null outside a project room.
++// Commons 0057: the group's chairs and active members (uids) from the same lookup; null outside a project room.
 +const activeUids = ref<string[] | null>(null)
  const selectedCalendar = computed(() => pickMeetingCalendar(groupwareStore.writeableCalendars, projectCalendarUri.value, groupwareStore.defaultCalendarUri))
  /**
@@ -36,7 +36,7 @@ index 2a20277..d89f961 100644
  const selectAll = ref(true)
  const selectedAttendeeIds = ref<number[]>([])
 +
-+// Plinth 0057: who gets an invitation, as a dropdown (one-to-one rooms keep upstream's checkbox).
++// Commons 0057: who gets an invitation, as a dropdown (one-to-one rooms keep upstream's checkbox).
 +type InviteMode = 'active' | 'none' | 'select'
 +const inviteMode = ref<InviteMode>('active')
 +const inviteOptions = computed(() => [
@@ -72,7 +72,7 @@ index 2a20277..d89f961 100644
 +	}
 +}
 +
-+// Plinth 0057: also save the meeting (no attendees, so no second invitation) to my own calendar.
++// Commons 0057: also save the meeting (no attendees, so no second invitation) to my own calendar.
 +const addToMyCalendar = ref(true)
 +const personalCalendar = computed(() => {
 +	const writeable = groupwareStore.writeableCalendars
@@ -123,7 +123,7 @@ index 2a20277..d89f961 100644
  			recurrenceUnit: recurrence.value === 'custom' ? customUnit.value : null,
  			recurrenceUntil: until ? convertToUnix(until) : null,
  		})
-+		// Plinth 0057: "Add to my Calendar" saves a copy in my own calendar with no attendees,
++		// Commons 0057: "Add to my Calendar" saves a copy in my own calendar with no attendees,
 +		// so nobody is invited twice. Skipped when the meeting already went to that calendar.
 +		const mine = personalCalendar.value
 +		if (addToMyCalendar.value && mine && mine.uri !== selectedCalendar.value.uri) {
@@ -155,9 +155,9 @@ index 2a20277..d89f961 100644
 +					<NcCheckboxRadioSwitch v-if="isOneToOneConversation" v-model="selectAll" @update:modelValue="toggleAll">
  						{{ inviteLabel }}
  					</NcCheckboxRadioSwitch>
--					<!-- Plinth 0051: the attendee picker sits in this dialog, everyone checked by default. -->
+-					<!-- Commons 0051: the attendee picker sits in this dialog, everyone checked by default. -->
 -					<template v-if="!isOneToOneConversation">
-+					<!-- Plinth 0057: who to invite is a dropdown; the list appears only to pick people. -->
++					<!-- Commons 0057: who to invite is a dropdown; the list appears only to pick people. -->
 +					<div v-else class="calendar-meeting__invite">
 +						<label for="schedule_meeting_invite" class="calendar-meeting__label">{{ t('spreed', 'Invite') }}</label>
 +						<select
@@ -170,7 +170,7 @@ index 2a20277..d89f961 100644
 +							</option>
 +						</select>
 +					</div>
-+					<!-- Plinth 0051: the attendee picker sits in this dialog (0057: only for "Only the People I Select Below"). -->
++					<!-- Commons 0051: the attendee picker sits in this dialog (0057: only for "Only the People I Select Below"). -->
 +					<template v-if="!isOneToOneConversation && inviteMode === 'select'">
  						<SearchBox
  							v-model:value="searchText"
@@ -179,7 +179,7 @@ index 2a20277..d89f961 100644
  					</template>
  					<p>{{ attendeeHint }}</p>
  				</template>
-+				<!-- Plinth 0057: a copy in my own calendar, saved with the meeting. -->
++				<!-- Commons 0057: a copy in my own calendar, saved with the meeting. -->
 +				<NcCheckboxRadioSwitch v-if="personalCalendar" v-model="addToMyCalendar">
 +					{{ t('spreed', 'Add to my Calendar') }}
 +				</NcCheckboxRadioSwitch>
@@ -203,7 +203,7 @@ index 2a20277..d89f961 100644
  		flex-direction: column;
  		min-width: 0;
  
-+		// Plinth 0057: a fixed width; at auto the native time input collapsed to show only "0".
++		// Commons 0057: a fixed width; at auto the native time input collapsed to show only "0".
  		:deep(.native-datetime-picker) {
 -			width: auto;
 +			width: 9.5em;

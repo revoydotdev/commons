@@ -1,5 +1,5 @@
 /**
- * Unit tests for Plinth core modules (membership, directory, cms, ops).
+ * Unit tests for Commons core modules (membership, directory, cms, ops).
  * @license AGPL-3.0-or-later
  */
 
@@ -71,7 +71,7 @@ test('ops module never reports unknown as ok and exports Prometheus metrics', as
   assert.equal(rec.totalDrift, 2);
 
   const prom = await ops.metricsPrometheus();
-  assert.match(prom, /plinth_health_status\{status="unknown"\} 0/);
-  assert.match(prom, /plinth_plugin_drift_total 2/);
-  assert.match(prom, /plinth_durable_jobs_dead_letter_total 0/);
+  assert.match(prom, /commons_health_status\{status="unknown"\} 0/);
+  assert.match(prom, /commons_plugin_drift_total 2/);
+  assert.match(prom, /commons_durable_jobs_dead_letter_total 0/);
 });

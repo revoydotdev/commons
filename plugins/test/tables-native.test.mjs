@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -43,14 +43,14 @@ test('tables-native requires an injected query function', () => {
 });
 
 test('every statement the store defines is covered by the migration schema', async () => {
-  const sql = await readFile(new URL('../tables/migrations/001_plinth_tables.sql', import.meta.url), 'utf8');
+  const sql = await readFile(new URL('../tables/migrations/001_commons_tables.sql', import.meta.url), 'utf8');
   for (const table of ['tables', 'fields', 'records', 'audit']) {
-    assert.match(sql, new RegExp(`plinth_tables\\.${table}\\b`));
+    assert.match(sql, new RegExp(`commons_tables\\.${table}\\b`));
   }
   const used = new Set();
   for (const stmt of Object.values(SQL)) {
-    for (const m of stmt.matchAll(/plinth_tables\.(\w+)/g)) used.add(m[1]);
+    for (const m of stmt.matchAll(/commons_tables\.(\w+)/g)) used.add(m[1]);
   }
-  for (const name of used) assert.match(sql, new RegExp(`CREATE TABLE IF NOT EXISTS plinth_tables\\.${name}\\b`));
-  assert.match(sql, /CREATE SCHEMA IF NOT EXISTS plinth_tables/);
+  for (const name of used) assert.match(sql, new RegExp(`CREATE TABLE IF NOT EXISTS commons_tables\\.${name}\\b`));
+  assert.match(sql, /CREATE SCHEMA IF NOT EXISTS commons_tables/);
 });

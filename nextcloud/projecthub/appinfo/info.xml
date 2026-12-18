@@ -7,9 +7,9 @@
     <description><![CDATA[Replaces the default dashboard with a Basecamp-style cards landing page listing each user's project groups, and injects file-browser widgets into group pages.]]></description>
     <version>1.48.2</version>
     <licence>agpl</licence>
-    <author>Plinth Contributors</author>
-    <website>https://github.com/revoydotdev/plinth</website>
-    <bugs>https://github.com/revoydotdev/plinth/issues</bugs>
+    <author>Commons Contributors</author>
+    <website>https://github.com/revoydotdev/commons</website>
+    <bugs>https://github.com/revoydotdev/commons/issues</bugs>
     <namespace>ProjectHub</namespace>
     <category>customization</category>
     <dependencies>

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 
 /*
- * Plinth compose / draft modal for shared mailboxes.
+ * Commons compose / draft modal for shared mailboxes.
  * License: AGPL-3.0-or-later
- * Copyright SL Revoy / Plinth contributors
+ * Copyright SL Revoy / Commons contributors
  */
 
 const DEFAULT_SIGNATURES = [

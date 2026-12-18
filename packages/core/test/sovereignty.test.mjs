@@ -1,6 +1,6 @@
 /**
  * @license AGPL-3.0-or-later
- * Copyright SL Revoy / Plinth contributors
+ * Copyright SL Revoy / Commons contributors
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -125,12 +125,12 @@ test('hosted share above threshold degrades', () => {
 
 test('metrics omit absent shares and emit one-hot status', () => {
   const empty = renderSovereigntyMetrics(buildSovereigntyReport({ manifests: [v2()], usage: [], clock: () => T0 }));
-  assert.ok(!empty.includes('plinth_sovereignty_inference_share{'));
-  assert.ok(empty.includes('plinth_sovereignty_status{status="unknown"} 1'));
-  assert.ok(empty.includes('plinth_sovereignty_external_dependencies{optional="true"} 0'));
+  assert.ok(!empty.includes('commons_sovereignty_inference_share{'));
+  assert.ok(empty.includes('commons_sovereignty_status{status="unknown"} 1'));
+  assert.ok(empty.includes('commons_sovereignty_external_dependencies{optional="true"} 0'));
   const text = renderSovereigntyMetrics(buildSovereigntyReport({ manifests: [v2()], usage: [ev()], clock: () => T0 }));
-  assert.ok(text.includes('plinth_sovereignty_inference_share{capability="ai-captions",owner="member"} 1'));
-  assert.ok(text.includes('plinth_sovereignty_inference_share{capability="ai-captions",owner="unknown"} 0'));
+  assert.ok(text.includes('commons_sovereignty_inference_share{capability="ai-captions",owner="member"} 1'));
+  assert.ok(text.includes('commons_sovereignty_inference_share{capability="ai-captions",owner="unknown"} 0'));
 });
 
 test('summary and report carry no event-level data', () => {

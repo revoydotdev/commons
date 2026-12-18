@@ -1,11 +1,11 @@
 /**
- * Plinth 0070: the right sidebar's width is user-resizable, remembered per browser.
+ * Commons 0070: the right sidebar's width is user-resizable, remembered per browser.
  *
  * Min 280 CSS px, default 360, max 50% of the viewport (and never below the min). Pure functions,
  * unit-tested in tests/sidebar-width.test.mjs.
  */
 
-export const SIDEBAR_WIDTH_STORAGE_KEY = 'plinth.sidebarWidth'
+export const SIDEBAR_WIDTH_STORAGE_KEY = 'commons.sidebarWidth'
 export const SIDEBAR_MIN_WIDTH = 280
 export const SIDEBAR_DEFAULT_WIDTH = 360
 export const SIDEBAR_MAX_RATIO = 0.5

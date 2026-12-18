@@ -6,9 +6,9 @@ index 81859b7..1491341 100644
  				:canSearch="participantsCanSearch"
  				:canAdd="participantsCanAdd" />
  
-+			<!-- Plinth 0079: a collapsed Chat section (sidebar chat) hides the messages and the composer -->
++			<!-- Commons 0079: a collapsed Chat section (sidebar chat) hides the messages and the composer -->
  			<MessagesList
-+				v-show="plinthChatOpen"
++				v-show="commonsChatOpen"
  				v-model:isChatScrolledToBottom="isChatScrolledToBottom"
  				role="region"
  				:aria-label="t('spreed', 'Conversation messages')"
@@ -17,7 +17,7 @@ index 81859b7..1491341 100644
  		</div>
  
 -		<div class="scroll-to-bottom">
-+		<div v-show="plinthChatOpen" class="scroll-to-bottom">
++		<div v-show="commonsChatOpen" class="scroll-to-bottom">
  			<TransitionWrapper name="fade">
  				<NcButton
  					v-show="!isChatScrolledToBottom && !isLoadingChat"
@@ -26,20 +26,20 @@ index 81859b7..1491341 100644
  		</div>
  
 -		<!-- Input field -->
-+		<!-- Plinth 0079: "To: Everyone" or a private recipient (members' group and public rooms) -->
-+		<PlinthPrivateChat v-if="plinthPrivateChat" v-show="plinthChatOpen" :token="token" />
++		<!-- Commons 0079: "To: Everyone" or a private recipient (members' group and public rooms) -->
++		<CommonsPrivateChat v-if="commonsPrivateChat" v-show="commonsChatOpen" :token="token" />
 +
-+		<!-- Input field (a private recipient uses PlinthPrivateChat's composer instead) -->
++		<!-- Input field (a private recipient uses CommonsPrivateChat's composer instead) -->
  		<NewMessage
-+			v-show="plinthChatOpen && !plinthPrivateTarget"
++			v-show="commonsChatOpen && !commonsPrivateTarget"
  			role="region"
  			:token="token"
  			hasTypingIndicator
 @@ -80,6 +86,7 @@ import IconAlertOctagonOutline from 'vue-material-design-icons/AlertOctagonOutli
  import IconChevronDoubleDown from 'vue-material-design-icons/ChevronDoubleDown.vue'
- // Plinth 0071: participants drawer inside the Chat tab
+ // Commons 0071: participants drawer inside the Chat tab
  import ChatParticipantsDrawer from './ChatParticipantsDrawer.vue'
-+import PlinthPrivateChat from './PlinthPrivateChat.vue'
++import CommonsPrivateChat from './CommonsPrivateChat.vue'
  import GuestWelcomeWindow from './GuestWelcomeWindow.vue'
  import MessagesList from './MessagesList/MessagesList.vue'
  import NewMessage from './NewMessage/NewMessage.vue'
@@ -47,8 +47,8 @@ index 81859b7..1491341 100644
  import IconFileUpload from '../../img/material-icons/file-upload.svg?raw'
  import { useGetThreadId } from '../composables/useGetThreadId.ts'
  import { useGetToken } from '../composables/useGetToken.ts'
-+import { usePlinthChatSections } from '../composables/usePlinthChatSections.js'
-+import { privateChatState } from '../composables/usePlinthPrivateChat.js'
++import { useCommonsChatSections } from '../composables/useCommonsChatSections.js'
++import { privateChatState } from '../composables/useCommonsPrivateChat.js'
  import { CONVERSATION, PARTICIPANT } from '../constants.ts'
  import { getTalkConfig } from '../services/CapabilitiesManager.ts'
  import { EventBus } from '../services/EventBus.ts'
@@ -64,7 +64,7 @@ index 81859b7..1491341 100644
  
  	components: {
  		ChatParticipantsDrawer,
-+		PlinthPrivateChat,
++		CommonsPrivateChat,
  		ThreadHeader,
  		NcButton,
  		NcEmptyContent,
@@ -72,26 +72,26 @@ index 81859b7..1491341 100644
  			threadId: useGetThreadId(),
  			chatExtrasStore: useChatExtrasStore(),
  			actorStore: useActorStore(),
-+			plinthChatSections: usePlinthChatSections(),
++			commonsChatSections: useCommonsChatSections(),
  			settingsStore: useSettingsStore(),
  			uploadStore: useUploadStore(),
  		}
 @@ -170,6 +182,20 @@ export default {
  
  	computed: {
- 		// Plinth 0074: the drawer shows where chat is shown, and never in a thread
-+		// Plinth 0079: only the sidebar chat's Chat section collapses
-+		plinthChatOpen() {
-+			return !this.isSidebar || !this.showChatDrawer || this.plinthChatSections.chatOpen
+ 		// Commons 0074: the drawer shows where chat is shown, and never in a thread
++		// Commons 0079: only the sidebar chat's Chat section collapses
++		commonsChatOpen() {
++			return !this.isSidebar || !this.showChatDrawer || this.commonsChatSections.chatOpen
 +		},
 +
 +		// Private messages wherever the participants drawer is shown (one chat on screen), not in threads
-+		plinthPrivateChat() {
++		commonsPrivateChat() {
 +			return this.showChatDrawer && privateChatAvailable(this.$store.getters.conversation(this.token), this.actorStore.userId)
 +		},
 +
-+		plinthPrivateTarget() {
-+			return this.plinthPrivateChat ? privateChatState(this.token).target : null
++		commonsPrivateTarget() {
++			return this.commonsPrivateChat ? privateChatState(this.token).target : null
 +		},
 +
  		showChatDrawer() {
@@ -105,7 +105,7 @@ index 306ae8d..37a48e8 100644
  import IconTrashCanOutline from 'vue-material-design-icons/TrashCanOutline.vue'
  import MessageTranslateDialog from './MessageTranslateDialog.vue'
  import IconFileDownload from '../../../../../../img/material-icons/file-download.svg?raw'
-+import { privateChatEnabled, setPrivateTarget } from '../../../../../composables/usePlinthPrivateChat.js'
++import { privateChatEnabled, setPrivateTarget } from '../../../../../composables/useCommonsPrivateChat.js'
  import { useGetThreadId } from '../../../../../composables/useGetThreadId.ts'
  import { useMessageInfo } from '../../../../../composables/useMessageInfo.ts'
  import { ATTENDEE, CONVERSATION, MESSAGE, PARTICIPANT } from '../../../../../constants.ts'
@@ -113,7 +113,7 @@ index 306ae8d..37a48e8 100644
  		},
  
  		async handlePrivateReply() {
-+			// Plinth 0079: where the room's chat offers private messages, reply there instead of leaving the room
++			// Commons 0079: where the room's chat offers private messages, reply there instead of leaving the room
 +			if (privateChatEnabled(this.message.token)) {
 +				setPrivateTarget(this.message.token, { userId: this.message.actorId, displayName: this.message.actorDisplayName })
 +				return
@@ -130,13 +130,13 @@ index 992483f..d8818b3 100644
  		<div class="messages__content" :class="{ 'small-view': isSmallMobile || isSidebar }">
  			<li v-if="showAuthor" class="messages__author" aria-level="4">
 -				{{ actorInfo }}
-+				<!-- Plinth 0079: a member's name sends them a private message from the room's chat -->
++				<!-- Commons 0079: a member's name sends them a private message from the room's chat -->
 +				<button
-+					v-if="plinthCanMessagePrivately"
++					v-if="commonsCanMessagePrivately"
 +					type="button"
 +					class="messages__author-button"
 +					:title="t('spreed', 'Message {name} privately', { name: actorDisplayName })"
-+					@click="plinthMessagePrivately">
++					@click="commonsMessagePrivately">
 +					{{ actorInfo }}
 +				</button>
 +				<template v-else>
@@ -149,7 +149,7 @@ index 992483f..d8818b3 100644
  import { computed, inject, toRefs } from 'vue'
  import AvatarWrapper from '../../AvatarWrapper/AvatarWrapper.vue'
  import MessageItem from './Message/MessageItem.vue'
-+import { privateChatEnabled, setPrivateTarget } from '../../../composables/usePlinthPrivateChat.js'
++import { privateChatEnabled, setPrivateTarget } from '../../../composables/useCommonsPrivateChat.js'
  import { useMessageInfo } from '../../../composables/useMessageInfo.ts'
  import { ATTENDEE, AVATAR } from '../../../constants.ts'
  import { useActorStore } from '../../../stores/actor.ts'
@@ -157,7 +157,7 @@ index 992483f..d8818b3 100644
  	},
  
  	computed: {
-+		plinthCanMessagePrivately() {
++		commonsCanMessagePrivately() {
 +			return this.actorType === ATTENDEE.ACTOR_TYPE.USERS
 +				&& !this.isSelfActor
 +				&& privateChatEnabled(this.token)
@@ -170,7 +170,7 @@ index 992483f..d8818b3 100644
  	},
  
  	methods: {
-+		plinthMessagePrivately() {
++		commonsMessagePrivately() {
 +			setPrivateTarget(this.token, { userId: this.actorId, displayName: this.actorDisplayName })
 +		},
 +
@@ -181,7 +181,7 @@ index 992483f..d8818b3 100644
  <style lang="scss" scoped>
  @use '../../../assets/variables.scss' as *;
  
-+// Plinth 0079: the author's name is a button only to send a private message; it reads as the plain name
++// Commons 0079: the author's name is a button only to send a private message; it reads as the plain name
 +.messages__author-button {
 +	all: unset;
 +	cursor: pointer;
@@ -209,7 +209,7 @@ index 705d212..5ffb91e 100644
  		forceDisplayActions
 -		forceMenu>
 +		forceMenu
-+		@click="plinthOnRowClick">
++		@click="commonsOnRowClick">
  		<!-- Participant's avatar -->
  		<template #icon>
  			<AvatarWrapper
@@ -217,12 +217,12 @@ index 705d212..5ffb91e 100644
  			<component :is="actionIcon" :size="20" />
  		</template>
  		<template v-if="showParticipantActions" #actions>
-+			<!-- Plinth 0079: send this member a private message from the room's chat -->
++			<!-- Commons 0079: send this member a private message from the room's chat -->
 +			<NcActionButton
-+				v-if="plinthCanMessagePrivately"
-+				key="plinth-message-privately"
++				v-if="commonsCanMessagePrivately"
++				key="commons-message-privately"
 +				closeAfterClick
-+				@click="plinthMessagePrivately">
++				@click="commonsMessagePrivately">
 +				<template #icon>
 +					<IconLockOutline :size="20" />
 +				</template>
@@ -235,7 +235,7 @@ index 705d212..5ffb91e 100644
  import ParticipantPermissionsEditor from './ParticipantPermissionsEditor.vue'
  import IconMicrophoneOffOutline from '../../../../img/material-icons/microphone-off-outline.svg?raw'
  import { useGetToken } from '../../../composables/useGetToken.ts'
-+import { privateChatEnabled, setPrivateTarget } from '../../../composables/usePlinthPrivateChat.js'
++import { privateChatEnabled, setPrivateTarget } from '../../../composables/useCommonsPrivateChat.js'
  import { useIsInCall } from '../../../composables/useIsInCall.js'
  import { ATTENDEE, CONVERSATION, PARTICIPANT, WEBINAR } from '../../../constants.ts'
  import {
@@ -244,11 +244,11 @@ index 705d212..5ffb91e 100644
  
  		showParticipantActions() {
 -			return this.canBeModerated || this.canSendCallNotification
-+			return this.canBeModerated || this.canSendCallNotification || this.plinthCanMessagePrivately
++			return this.canBeModerated || this.canSendCallNotification || this.commonsCanMessagePrivately
 +		},
 +
-+		// Plinth 0079: signed-in members other than yourself, where the room's chat offers private messages
-+		plinthCanMessagePrivately() {
++		// Commons 0079: signed-in members other than yourself, where the room's chat offers private messages
++		commonsCanMessagePrivately() {
 +			return this.participant.actorType === ATTENDEE.ACTOR_TYPE.USERS
 +				&& !this.isSelf
 +				&& privateChatEnabled(this.token)
@@ -259,16 +259,16 @@ index 705d212..5ffb91e 100644
  	},
  
  	methods: {
-+		// Plinth 0079: clicking a member's row (not its menu) or "Message privately" picks them as the
++		// Commons 0079: clicking a member's row (not its menu) or "Message privately" picks them as the
 +		// private recipient in the room's chat
-+		plinthOnRowClick(event) {
-+			if (!this.plinthCanMessagePrivately || event?.target?.closest?.('.action-item, .list-item-content__actions, .list-item__extra-actions, button')) {
++		commonsOnRowClick(event) {
++			if (!this.commonsCanMessagePrivately || event?.target?.closest?.('.action-item, .list-item-content__actions, .list-item__extra-actions, button')) {
 +				return
 +			}
-+			this.plinthMessagePrivately()
++			this.commonsMessagePrivately()
 +		},
 +
-+		plinthMessagePrivately() {
++		commonsMessagePrivately() {
 +			setPrivateTarget(this.token, { userId: this.participant.actorId, displayName: this.computedName })
 +		},
 +
@@ -285,17 +285,17 @@ index 5e265e6..3747414 100644
  		:style="sidebarStyle"
 -		:toggleClasses="{ 'chat-button-sidebar-toggle': isInCall }"
 -		:toggleAttrs="isInCall ? inCallToggleAttrs : undefined"
-+		:toggleClasses="{ 'chat-button-sidebar-toggle': isInCall || chatTabShown, 'plinth-expand-chat-toggle': chatTabShown }"
++		:toggleClasses="{ 'chat-button-sidebar-toggle': isInCall || chatTabShown, 'commons-expand-chat-toggle': chatTabShown }"
 +		:toggleAttrs="chatTabShown ? expandChatToggleAttrs : (isInCall ? inCallToggleAttrs : undefined)"
  		@update:open="handleUpdateOpen"
  		@update:active="handleUpdateActive"
  		@closed="handleClosed">
  		<!-- Use a custom icon when sidebar is used for chat messages during the call -->
 -		<template v-if="isInCall" #toggle-icon>
-+		<!-- Plinth 0079: the folded sidebar's reopen button reads "Expand Chat" beside its arrow -->
++		<!-- Commons 0079: the folded sidebar's reopen button reads "Expand Chat" beside its arrow -->
 +		<template v-if="chatTabShown" #toggle-icon>
-+			<span class="plinth-expand-chat">
-+				<span class="plinth-expand-chat__label">{{ t('spreed', 'Expand Chat') }}</span>
++			<span class="commons-expand-chat">
++				<span class="commons-expand-chat__label">{{ t('spreed', 'Expand Chat') }}</span>
 +				<IconArrowCollapseLeft :size="20" />
 +			</span>
 +			<span v-if="unreadMessagesCounter > 0" class="chat-button-unread-marker" />
@@ -317,7 +317,7 @@ index 5e265e6..3747414 100644
  import { useActorStore } from '../../stores/actor.ts'
  import { useSidebarStore } from '../../stores/sidebar.ts'
 +import { CHAT_SECTIONS_FOLD_EVENT } from '../../utils/chatSections.js'
- import { CHAT_DRAWER_SECTION_PARTICIPANTS, CHAT_DRAWER_SECTION_SEARCH, PLINTH_SHOW_THREADS_EVENT, requestChatDrawerOpen } from '../../utils/chatDrawer.js'
+ import { CHAT_DRAWER_SECTION_PARTICIPANTS, CHAT_DRAWER_SECTION_SEARCH, COMMONS_SHOW_THREADS_EVENT, requestChatDrawerOpen } from '../../utils/chatDrawer.js'
  import { clampSidebarWidth, resolveSidebarWidth } from '../../utils/sidebarWidth.js'
  
 @@ -186,6 +196,7 @@ export default {
@@ -332,8 +332,8 @@ index 5e265e6..3747414 100644
  			viewportWidth: window.innerWidth,
  			unreadNotificationHandle: null,
  			contentState: 'default',
-+			// Plinth 0079: the user folded a project room's sidebar (it is open there by default)
-+			plinthFolded: false,
++			// Commons 0079: the user folded a project room's sidebar (it is open there by default)
++			commonsFolded: false,
  			previousActiveTab: this.isInCall ? 'chat' : 'participants',
  		}
  	},
@@ -341,11 +341,11 @@ index 5e265e6..3747414 100644
  		},
  
  		opened() {
--			// Plinth: the chat lives here in a project room, so the sidebar cannot be collapsed
+-			// Commons: the chat lives here in a project room, so the sidebar cannot be collapsed
 -			return this.isSidebarAvailable && (this.show || this.chatInSidebar)
-+			// Plinth: the chat lives here in a project room, so the sidebar is open there by default.
-+			// Plinth 0079: it can still be folded (collapse arrow, or both chat sections collapsed), as in any room.
-+			return this.isSidebarAvailable && (this.show || (this.chatInSidebar && !this.plinthFolded))
++			// Commons: the chat lives here in a project room, so the sidebar is open there by default.
++			// Commons 0079: it can still be folded (collapse arrow, or both chat sections collapsed), as in any room.
++			return this.isSidebarAvailable && (this.show || (this.chatInSidebar && !this.commonsFolded))
  		},
  
  		conversation() {
@@ -368,8 +368,8 @@ index 5e265e6..3747414 100644
  		},
  
  		isInCall(newValue) {
-+			// Plinth 0079: a project room's sidebar opens again when a call starts or ends
-+			this.plinthFolded = false
++			// Commons 0079: a project room's sidebar opens again when a call starts or ends
++			this.commonsFolded = false
  			if (newValue) {
  				// Set 'chat' tab as active, and switch to it if sidebar is open
  				this.contentState = 'default'
@@ -377,22 +377,22 @@ index 5e265e6..3747414 100644
  
  		token: {
  			handler() {
-+				// Plinth 0079: a fold applies to the room it was made in
-+				this.plinthFolded = false
++				// Commons 0079: a fold applies to the room it was made in
++				this.commonsFolded = false
  				if (this.$refs.participantsTab) {
  					this.$refs.participantsTab.$el.scrollTop = 0
  				}
 @@ -561,12 +587,14 @@ export default {
  		subscribe('spreed:select-active-sidebar-tab', this.handleUpdateActive)
- 		// Plinth 0078: "Show threads" in the Shared items pop-up opens the sidebar on the threads list
- 		window.addEventListener(PLINTH_SHOW_THREADS_EVENT, this.handleShowThreads)
+ 		// Commons 0078: "Show threads" in the Shared items pop-up opens the sidebar on the threads list
+ 		window.addEventListener(COMMONS_SHOW_THREADS_EVENT, this.handleShowThreads)
 +		window.addEventListener(CHAT_SECTIONS_FOLD_EVENT, this.handleSectionsFold)
  		window.addEventListener('resize', this.onWindowResize)
  	},
  
  	beforeUnmount() {
  		unsubscribe('spreed:select-active-sidebar-tab', this.handleUpdateActive)
- 		window.removeEventListener(PLINTH_SHOW_THREADS_EVENT, this.handleShowThreads)
+ 		window.removeEventListener(COMMONS_SHOW_THREADS_EVENT, this.handleShowThreads)
 +		window.removeEventListener(CHAT_SECTIONS_FOLD_EVENT, this.handleSectionsFold)
  		window.removeEventListener('resize', this.onWindowResize)
  	},
@@ -401,8 +401,8 @@ index 5e265e6..3747414 100644
  		t,
  
  		handleUpdateOpen(open) {
-+			// Plinth 0079: folding works in project rooms too (their sidebar is otherwise kept open)
-+			this.plinthFolded = !open
++			// Commons 0079: folding works in project rooms too (their sidebar is otherwise kept open)
++			this.commonsFolded = !open
  			if (open) {
  				// In call ('Open chat') by default
  				if (this.isInCall) {
@@ -410,7 +410,7 @@ index 5e265e6..3747414 100644
  			this.activeTab = active
  		},
  
-+		// Plinth 0079: both chat sections were collapsed, so the sidebar folds to the side
++		// Commons 0079: both chat sections were collapsed, so the sidebar folds to the side
 +		handleSectionsFold() {
 +			this.handleUpdateOpen(false)
 +		},
@@ -423,9 +423,9 @@ index 5e265e6..3747414 100644
  	overflow: visible !important;
  }
 +
-+// Plinth 0079: the folded sidebar's reopen button carries a label, "Expand Chat", beside its arrow.
++// Commons 0079: the folded sidebar's reopen button carries a label, "Expand Chat", beside its arrow.
 +// The class is ours (toggleClasses above), so these global rules touch nothing else.
-+.plinth-expand-chat-toggle.button-vue {
++.commons-expand-chat-toggle.button-vue {
 +	width: auto !important;
 +	padding-inline: 12px 8px !important;
 +
@@ -435,7 +435,7 @@ index 5e265e6..3747414 100644
 +	}
 +}
 +
-+.plinth-expand-chat {
++.commons-expand-chat {
 +	display: inline-flex;
 +	align-items: center;
 +	gap: 6px;
@@ -444,7 +444,7 @@ index 5e265e6..3747414 100644
 +}
 +
 +// Content beside the toggle keeps clear of the wider button (NcAppSidebar sets this for an icon-only toggle)
-+body:has(.app-sidebar__toggle.plinth-expand-chat-toggle) {
++body:has(.app-sidebar__toggle.commons-expand-chat-toggle) {
 +	--app-sidebar-offset: calc(var(--app-sidebar-padding, 8px) + 150px);
 +}
  </style>

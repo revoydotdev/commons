@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
 # Exports one course as a Moodle backup (.mbz), the format any Moodle can restore.
 #   ./scripts/export-course.sh <course-id> [destination-dir]

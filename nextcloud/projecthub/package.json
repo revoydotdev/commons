@@ -1,5 +1,5 @@
 {
-  "name": "@plinth/projecthub",
+  "name": "@commons/projecthub",
   "private": true,
   "version": "1.48.2",
   "type": "module",

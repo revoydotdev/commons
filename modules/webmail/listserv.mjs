@@ -1,5 +1,5 @@
 /**
- * Plinth Listserv Module — durable fan-out planning over the directory.
+ * Commons Listserv Module — durable fan-out planning over the directory.
  *
  * Resolves list subscribers for a silo, deduplicates recipient addresses, and
  * enqueues one durable `listserv.deliver` job per recipient.

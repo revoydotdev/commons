@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Commons contributors
+#
+# Install as /etc/systemd/system/commons-live-transcription.service.
+# Expects patched ExApp files in /opt/commons-live-transcription/{spreed_client.py,transcriber.py}
+# and secrets/environment in /etc/commons/live-transcription.env (root-owned, 0600).
+
+[Unit]
+Description=Commons Nextcloud live_transcription ExApp (Talk live captions; AppAPI manual install)
+Documentation=file:/opt/commons/plugins/live-whisper/README.md
+After=docker.service network-online.target commons-live-whisper-router.service
+Requires=docker.service
+Wants=commons-live-whisper-router.service
+
+[Service]
+Type=simple
+# ExApp secrets (APP_SECRET, LT_INTERNAL_SECRET) and Vosk wiring live in the env file.
+ExecStartPre=-/usr/bin/docker rm -f commons-live-transcription
+ExecStart=/usr/bin/docker run --rm --name commons-live-transcription --network host \
+  --memory 3g --memory-swap 3g \
+  -v /opt/commons-live-transcription/spreed_client.py:/ex_app/lib/spreed_client.py:ro \
+  -v /opt/commons-live-transcription/transcriber.py:/ex_app/lib/transcriber.py:ro \
+  --env-file /etc/commons/live-transcription.env \
+  -v /var/lib/commons-live-transcription:/nc_app_live_transcription_data \
+  ghcr.io/nextcloud-releases/live_transcription:2.1.3
+ExecStop=/usr/bin/docker stop -t 20 commons-live-transcription
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

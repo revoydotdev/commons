@@ -6,24 +6,24 @@ index 3747414..c3c9555 100644
  		:title="conversation.displayName"
  		:class="'active-tab-' + activeTab"
  		:style="sidebarStyle"
-+		:noToggle="plinthStripMode"
- 		:toggleClasses="{ 'chat-button-sidebar-toggle': isInCall || chatTabShown, 'plinth-expand-chat-toggle': chatTabShown }"
++		:noToggle="commonsStripMode"
+ 		:toggleClasses="{ 'chat-button-sidebar-toggle': isInCall || chatTabShown, 'commons-expand-chat-toggle': chatTabShown }"
  		:toggleAttrs="chatTabShown ? expandChatToggleAttrs : (isInCall ? inCallToggleAttrs : undefined)"
  		@update:open="handleUpdateOpen"
  		@update:active="handleUpdateActive"
  		@closed="handleClosed">
  		<!-- Use a custom icon when sidebar is used for chat messages during the call -->
--		<!-- Plinth 0079: the folded sidebar's reopen button reads "Expand Chat" beside its arrow -->
-+		<!-- Plinth 0079: the folded sidebar's reopen button reads "Expand Chat" beside its arrow.
-+			Plinth 0080: on desktop the top bar's drawer strip stands in for it (noToggle). -->
+-		<!-- Commons 0079: the folded sidebar's reopen button reads "Expand Chat" beside its arrow -->
++		<!-- Commons 0079: the folded sidebar's reopen button reads "Expand Chat" beside its arrow.
++			Commons 0080: on desktop the top bar's drawer strip stands in for it (noToggle). -->
  		<template v-if="chatTabShown" #toggle-icon>
- 			<span class="plinth-expand-chat">
- 				<span class="plinth-expand-chat__label">{{ t('spreed', 'Expand Chat') }}</span>
+ 			<span class="commons-expand-chat">
+ 				<span class="commons-expand-chat__label">{{ t('spreed', 'Expand Chat') }}</span>
 @@ -160,12 +162,13 @@ import ThreadsTab from './Threads/ThreadsTab.vue'
  import IconPermMediaOutline from '../../../img/material-icons/perm-media-outline.svg?raw'
  import { useGetParticipants } from '../../composables/useGetParticipants.ts'
  import { useGetToken } from '../../composables/useGetToken.ts'
-+import { usePlinthChatSections } from '../../composables/usePlinthChatSections.js'
++import { useCommonsChatSections } from '../../composables/useCommonsChatSections.js'
  import { useProjectRoom } from '../../composables/useProjectRoom.js'
  import { CONVERSATION, PARTICIPANT, WEBINAR } from '../../constants.ts'
  import { getTalkConfig, hasTalkFeature } from '../../services/CapabilitiesManager.ts'
@@ -31,14 +31,14 @@ index 3747414..c3c9555 100644
  import { useSidebarStore } from '../../stores/sidebar.ts'
 -import { CHAT_SECTIONS_FOLD_EVENT } from '../../utils/chatSections.js'
 +import { CHAT_SECTIONS_FOLD_EVENT, CHAT_SECTIONS_UNFOLD_EVENT } from '../../utils/chatSections.js'
- import { CHAT_DRAWER_SECTION_PARTICIPANTS, CHAT_DRAWER_SECTION_SEARCH, PLINTH_SHOW_THREADS_EVENT, requestChatDrawerOpen } from '../../utils/chatDrawer.js'
+ import { CHAT_DRAWER_SECTION_PARTICIPANTS, CHAT_DRAWER_SECTION_SEARCH, COMMONS_SHOW_THREADS_EVENT, requestChatDrawerOpen } from '../../utils/chatDrawer.js'
  import { clampSidebarWidth, resolveSidebarWidth } from '../../utils/sidebarWidth.js'
  
 @@ -263,6 +266,7 @@ export default {
  		return {
  			IconPermMediaOutline,
  			chatInSidebar,
-+			plinthChatSections: usePlinthChatSections(),
++			commonsChatSections: useCommonsChatSections(),
  			isMobile,
  			activeTab,
  			CONTENT_MODES,
@@ -46,14 +46,14 @@ index 3747414..c3c9555 100644
  			return this.isInCall || this.chatInSidebar
  		},
  
-+		// Plinth 0080: on desktop, a folded chat sidebar becomes the black drawer strip at the end of the top bar
-+		plinthStripMode() {
++		// Commons 0080: on desktop, a folded chat sidebar becomes the black drawer strip at the end of the top bar
++		commonsStripMode() {
 +			return this.chatTabShown && !this.isMobile
 +		},
 +
-+		plinthStripState() {
++		commonsStripState() {
 +			return {
-+				shown: !!this.isSidebarAvailable && this.plinthStripMode && !this.opened,
++				shown: !!this.isSidebarAvailable && this.commonsStripMode && !this.opened,
 +				width: this.sidebarWidthPx,
 +				unread: this.unreadMessagesCounter,
 +			}
@@ -66,20 +66,20 @@ index 3747414..c3c9555 100644
  	},
  
  	watch: {
-+		// Plinth 0080: the top bar's strip follows the sidebar (shown while folded, as wide as the sidebar)
-+		plinthStripState: {
++		// Commons 0080: the top bar's strip follows the sidebar (shown while folded, as wide as the sidebar)
++		commonsStripState: {
 +			handler(value) {
-+				Object.assign(this.plinthChatSections.strip, value)
++				Object.assign(this.commonsChatSections.strip, value)
 +			},
 +			immediate: true,
 +		},
 +
- 		// Plinth 0074: there is no Participants or Search tab; those requests open the chat drawer
+ 		// Commons 0074: there is no Participants or Search tab; those requests open the chat drawer
  		activeTab: {
  			immediate: true,
 @@ -588,6 +613,7 @@ export default {
- 		// Plinth 0078: "Show threads" in the Shared items pop-up opens the sidebar on the threads list
- 		window.addEventListener(PLINTH_SHOW_THREADS_EVENT, this.handleShowThreads)
+ 		// Commons 0078: "Show threads" in the Shared items pop-up opens the sidebar on the threads list
+ 		window.addEventListener(COMMONS_SHOW_THREADS_EVENT, this.handleShowThreads)
  		window.addEventListener(CHAT_SECTIONS_FOLD_EVENT, this.handleSectionsFold)
 +		window.addEventListener(CHAT_SECTIONS_UNFOLD_EVENT, this.handleSectionsUnfold)
  		window.addEventListener('resize', this.onWindowResize)
@@ -87,10 +87,10 @@ index 3747414..c3c9555 100644
  
 @@ -595,6 +621,8 @@ export default {
  		unsubscribe('spreed:select-active-sidebar-tab', this.handleUpdateActive)
- 		window.removeEventListener(PLINTH_SHOW_THREADS_EVENT, this.handleShowThreads)
+ 		window.removeEventListener(COMMONS_SHOW_THREADS_EVENT, this.handleShowThreads)
  		window.removeEventListener(CHAT_SECTIONS_FOLD_EVENT, this.handleSectionsFold)
 +		window.removeEventListener(CHAT_SECTIONS_UNFOLD_EVENT, this.handleSectionsUnfold)
-+		this.plinthChatSections.strip.shown = false
++		this.commonsChatSections.strip.shown = false
  		window.removeEventListener('resize', this.onWindowResize)
  	},
  
@@ -98,7 +98,7 @@ index 3747414..c3c9555 100644
  			this.handleUpdateOpen(false)
  		},
  
-+		// Plinth 0080: a drawer was picked from the top bar's strip (the sections are already set)
++		// Commons 0080: a drawer was picked from the top bar's strip (the sections are already set)
 +		handleSectionsUnfold() {
 +			this.handleUpdateOpen(true)
 +		},
@@ -112,12 +112,12 @@ index d5ef12d..d6b313f 100644
 +++ b/src/components/TopBar/TopBar.vue
 @@ -192,6 +192,10 @@
  				:token="token"
- 				@close="showPlinthScreening = false" />
+ 				@close="showCommonsScreening = false" />
  		</div>
 +
-+		<!-- Plinth 0080: all chat drawers collapsed: the folded sidebar waits here as a black strip, flush with the
++		<!-- Commons 0080: all chat drawers collapsed: the folded sidebar waits here as a black strip, flush with the
 +			end of the bar, with a drop-down for each drawer (RightSidebar sets strip.shown) -->
-+		<PlinthDrawerStrip v-if="!isSidebar && plinthChatSections.strip.shown" :token="token" />
++		<CommonsDrawerStrip v-if="!isSidebar && commonsChatSections.strip.shown" :token="token" />
  	</div>
  </template>
  
@@ -125,7 +125,7 @@ index d5ef12d..d6b313f 100644
  import CallRecordingNotice from './CallRecordingNotice.vue'
  import CallTime from './CallTime.vue'
  import EventRoomsMenu from './EventRoomsMenu.vue'
-+import PlinthDrawerStrip from './PlinthDrawerStrip.vue'
++import CommonsDrawerStrip from './CommonsDrawerStrip.vue'
  import PublicLinkButton from './PublicLinkButton.vue'
  import RecordingButton from './RecordingButton.vue'
  import TasksCounter from './TasksCounter.vue'
@@ -133,23 +133,23 @@ index d5ef12d..d6b313f 100644
  import { toggleFullscreen, useDocumentFullscreen } from '../../composables/useDocumentFullscreen.ts'
  import { useGetThreadId } from '../../composables/useGetThreadId.ts'
  import { useGetToken } from '../../composables/useGetToken.ts'
-+import { usePlinthChatSections } from '../../composables/usePlinthChatSections.js'
++import { useCommonsChatSections } from '../../composables/useCommonsChatSections.js'
  import { useProjectRoom } from '../../composables/useProjectRoom.js'
  import { AVATAR, CONVERSATION, PARTICIPANT } from '../../constants.ts'
  import { getTalkConfig, hasTalkFeature } from '../../services/CapabilitiesManager.ts'
 @@ -253,6 +259,7 @@ export default {
  		BreakoutRoomsEditor,
- 		PlinthScreeningDialog,
+ 		CommonsScreeningDialog,
  		CalendarEventsDialog,
-+		PlinthDrawerStrip,
++		CommonsDrawerStrip,
  		CallButton,
  		TopBarSharedItems,
  		CallRecordingNotice,
 @@ -306,6 +313,7 @@ export default {
  		return {
- 			// Plinth 0078: same rule as RightSidebar's chatInSidebar
- 			sidebarChatShownHere: computed(() => plinthProjectRoom.value && !plinthIsMobile.value),
-+			plinthChatSections: usePlinthChatSections(),
+ 			// Commons 0078: same rule as RightSidebar's chatInSidebar
+ 			sidebarChatShownHere: computed(() => commonsProjectRoom.value && !commonsIsMobile.value),
++			commonsChatSections: useCommonsChatSections(),
  			AVATAR,
  			PARTICIPANT,
  			groupwareStore: useGroupwareStore(),

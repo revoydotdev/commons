@@ -1,4 +1,4 @@
-// Plinth 0077: no personal copy of a meeting that goes to a group calendar (static checks of the patch).
+// Commons 0077: no personal copy of a meeting that goes to a group calendar (static checks of the patch).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'

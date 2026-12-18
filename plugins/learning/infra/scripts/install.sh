@@ -1,9 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
 # Idempotent. First run installs the Moodle database; every run applies plugin upgrades and
-# re-applies Plinth's configuration (cli/configure.php: theme, LDAP auth, outbound-call
+# re-applies Commons's configuration (cli/configure.php: theme, LDAP auth, outbound-call
 # hardening, web service). The admin password and web-service token are written to 0600
 # files next to .env and are never printed.
 set -eu
@@ -24,12 +24,12 @@ else
     fi
     # The password goes through stdin so it stays out of process listings and shell history.
     docker compose exec -T -u www-data web sh -c \
-      'IFS= read -r adminpass; exec php admin/cli/install_database.php --agree-license --lang=en --adminuser="$PLINTH_LEARN_ADMIN_USER" --adminpass="$adminpass" --adminemail="$PLINTH_LEARN_ADMIN_EMAIL" --fullname="$PLINTH_LEARN_SITE_NAME" --shortname="$PLINTH_LEARN_SITE_SHORTNAME"' \
+      'IFS= read -r adminpass; exec php admin/cli/install_database.php --agree-license --lang=en --adminuser="$COMMONS_LEARN_ADMIN_USER" --adminpass="$adminpass" --adminemail="$COMMONS_LEARN_ADMIN_EMAIL" --fullname="$COMMONS_LEARN_SITE_NAME" --shortname="$COMMONS_LEARN_SITE_SHORTNAME"' \
       < .admin-password
     echo "Moodle installed; the administrator password is in .admin-password."
 fi
 
-docker compose exec -T -u www-data web php /var/www/html/plinth-cli/configure.php
-docker compose exec -T -u www-data web php /var/www/html/plinth-cli/configure.php --token-only > .ws-token.new
+docker compose exec -T -u www-data web php /var/www/html/commons-cli/configure.php
+docker compose exec -T -u www-data web php /var/www/html/commons-cli/configure.php --token-only > .ws-token.new
 mv .ws-token.new .ws-token
 echo "Web-service token for the learning-moodle plugin written to .ws-token (mode 0600)."

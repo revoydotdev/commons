@@ -1,5 +1,5 @@
-# Cloud / Nextcloud stack vhost template for Plinth.
-# Render with ${ORG_DOMAIN}, ${CLOUD_HOST}, ${PLINTH_HOST} and the port/socket
+# Cloud / Nextcloud stack vhost template for Commons.
+# Render with ${ORG_DOMAIN}, ${CLOUD_HOST}, ${COMMONS_HOST} and the port/socket
 # variables below, then install under /etc/nginx/sites-enabled/.
 #
 # When Nextcloud is served under the apex /cloud prefix instead of a dedicated
@@ -61,7 +61,7 @@ server {
     limit_req_status 429;
 
     access_log /var/log/nginx/access.log main_uri;
-    access_log /var/log/nginx/plinth-timing.json plinth_timed_json;
+    access_log /var/log/nginx/commons-timing.json commons_timed_json;
     error_log /var/log/nginx/error.log;
 
     add_header Strict-Transport-Security "max-age=63072000" always;

@@ -1,12 +1,12 @@
 
-  Plinth installer
+  Commons installer
 
-  Run:   plinth-install
+  Run:   commons-install
 
   It asks for a disk (it is erased), hostname, domain, admin email,
   timezone and services, then installs a minimal Arch system. Services
   are set up on first boot of the new system.
 
-  Try it without touching a disk:   plinth-install --dry-run
+  Try it without touching a disk:   commons-install --dry-run
   Network: wired DHCP is automatic. Wi-Fi: iwctl
 

@@ -5,18 +5,18 @@ index 1ad4dcf..0073b75 100644
 @@ -113,6 +113,8 @@
  					:localMediaModel="localMediaModel"
  					:localCallParticipantModel="localCallParticipantModel"
- 					:layout="plinthLayout"
-+					:plinthTileOrder="plinthTileOrder"
-+					@reorder="plinthOnTileReorder"
- 					@mainChange="plinthLargeMainIds = $event" />
+ 					:layout="commonsLayout"
++					:commonsTileOrder="commonsTileOrder"
++					@reorder="commonsOnTileReorder"
+ 					@mainChange="commonsLargeMainIds = $event" />
  				<VideosGrid
  					v-else-if="!isSidebar"
 @@ -120,6 +122,8 @@
  					:isRecording="isRecording"
  					:token="token"
  					:hasPagination="true"
-+					:plinthTileOrder="plinthTileOrder"
-+					@reorder="plinthOnTileReorder"
++					:commonsTileOrder="commonsTileOrder"
++					@reorder="commonsOnTileReorder"
  					:isOverlap="showFullPage"
  					:callParticipantModels="callParticipantModels"
  					:screens="screens"
@@ -33,68 +33,68 @@ index 1ad4dcf..0073b75 100644
 -import { callParticipantCollection, localCallParticipantModel, localMediaModel } from '../../utils/webrtc/index.js'
 -import { FIREFOX_NOTICE_TEXT, markFirefoxNoticeShown, shouldShowFirefoxNotice } from '../../utils/firefoxNotice.js'
  import { isFirefox } from '../../utils/browserCheck.ts'
--import { initialLevel as plinthInitialReceiveLevel, spatialFor as plinthSpatialFor, startGovernor as plinthStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
- // Plinth 0068
+-import { initialLevel as commonsInitialReceiveLevel, spatialFor as commonsSpatialFor, startGovernor as commonsStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
+ // Commons 0068
  import { chooseLayout } from '../../utils/callTiling.js'
 -import RemoteVideoBlocker from '../../utils/webrtc/RemoteVideoBlocker.js'
 +import { FIREFOX_NOTICE_TEXT, markFirefoxNoticeShown, shouldShowFirefoxNotice } from '../../utils/firefoxNotice.js'
-+import { createScreenLayerGovernor, hasScreeningPublisherScreen, initialScreenLayer, isScreeningPublisherUid, GOVERNOR as PLINTH_SCREEN_GOVERNOR, screenStatsDelta, setScreeningServiceUid } from '../../utils/screeningBackend.js'
++import { createScreenLayerGovernor, hasScreeningPublisherScreen, initialScreenLayer, isScreeningPublisherUid, GOVERNOR as COMMONS_SCREEN_GOVERNOR, screenStatsDelta, setScreeningServiceUid } from '../../utils/screeningBackend.js'
  import { cameraLayersDuringScreening, isScreeningConversation, micDuplicationRisk, setScreeningRoom } from '../../utils/screeningProfile.js'
--import { createScreenLayerGovernor, GOVERNOR as PLINTH_SCREEN_GOVERNOR, hasScreeningPublisherScreen, initialScreenLayer, isScreeningPublisherUid, screenStatsDelta, setScreeningServiceUid } from '../../utils/screeningBackend.js'
+-import { createScreenLayerGovernor, GOVERNOR as COMMONS_SCREEN_GOVERNOR, hasScreeningPublisherScreen, initialScreenLayer, isScreeningPublisherUid, screenStatsDelta, setScreeningServiceUid } from '../../utils/screeningBackend.js'
 +import { callParticipantCollection, localCallParticipantModel, localMediaModel } from '../../utils/webrtc/index.js'
-+import { initialLevel as plinthInitialReceiveLevel, spatialFor as plinthSpatialFor, startGovernor as plinthStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
++import { initialLevel as commonsInitialReceiveLevel, spatialFor as commonsSpatialFor, startGovernor as commonsStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
 +import RemoteVideoBlocker from '../../utils/webrtc/RemoteVideoBlocker.js'
  import { placeholderImage, placeholderModel, placeholderName, placeholderSharedData } from './Grid/gridPlaceholders.ts'
-+// Plinth 0069: the viewer's own drag-to-swap tile order, per room token
++// Commons 0069: the viewer's own drag-to-swap tile order, per room token
 +import { loadTileOrder, saveTileOrder } from '../../utils/tileOrder.js'
  import { useWakeLock } from './useWakeLock.ts'
  
  const serverVersion = loadState('core', 'config', {}).version ?? '29.0.0.0'
 @@ -294,6 +299,8 @@ export default {
- 			plinthReceiveLevel: 0,
- 			// Plinth 0068: the call area, measured; and the peers in the 2 x 2 of a large meeting, from LargeMeetingGrid
- 			plinthStageSize: { width: 0, height: 0 },
-+			// Plinth 0069: this viewer's drag-to-swap order for this call (empty = default)
-+			plinthTileOrder: [],
- 			plinthStageObserver: null,
- 			plinthLargeMainIds: [],
+ 			commonsReceiveLevel: 0,
+ 			// Commons 0068: the call area, measured; and the peers in the 2 x 2 of a large meeting, from LargeMeetingGrid
+ 			commonsStageSize: { width: 0, height: 0 },
++			// Commons 0069: this viewer's drag-to-swap order for this call (empty = default)
++			commonsTileOrder: [],
+ 			commonsStageObserver: null,
+ 			commonsLargeMainIds: [],
  			screens: [],
 @@ -345,6 +352,7 @@ export default {
  		},
  
- 		// Plinth 0068: more participants than the grid can show at this size (see callTiling.js)
-+		// `plinthStageSize` is the measured #videos box: the area the grid fills, bars excluded.
- 		plinthLayout() {
+ 		// Commons 0068: more participants than the grid can show at this size (see callTiling.js)
++		// `commonsStageSize` is the measured #videos box: the area the grid fills, bars excluded.
+ 		commonsLayout() {
  			const dpiFactor = Math.min(2, Math.max(0.5, window.devicePixelRatio || 1))
  			return chooseLayout({
 @@ -534,6 +542,14 @@ export default {
  	},
  
  	watch: {
-+		// Plinth 0069: load this call's saved tile order when the room changes
++		// Commons 0069: load this call's saved tile order when the room changes
 +		token: {
 +			immediate: true,
 +			handler(token) {
-+				this.plinthTileOrder = token ? loadTileOrder(window.localStorage, token, Date.now()) : []
++				this.commonsTileOrder = token ? loadTileOrder(window.localStorage, token, Date.now()) : []
 +			},
 +		},
 +
- 		// Plinth 0064: before plinthScreening, so the publisher is recognised by the right uid.
- 		plinthScreeningServiceUid: {
+ 		// Commons 0064: before commonsScreening, so the publisher is recognised by the right uid.
+ 		commonsScreeningServiceUid: {
  			immediate: true,
 @@ -725,6 +741,12 @@ export default {
  	},
  
  	methods: {
-+		// Plinth 0069: a drag-swap in either grid stores the full order for this viewer and this call
-+		plinthOnTileReorder(order) {
-+			this.plinthTileOrder = order
++		// Commons 0069: a drag-swap in either grid stores the full order for this viewer and this call
++		commonsOnTileReorder(order) {
++			this.commonsTileOrder = order
 +			saveTileOrder(window.localStorage, this.token, order, Date.now())
 +		},
 +
- 		// Plinth 0068: follow the #videos box (it can be mounted later), and measure it for the layout
- 		plinthSetVideosRef(el) {
- 			this.plinthStageObserver?.disconnect()
+ 		// Commons 0068: follow the #videos box (it can be mounted later), and measure it for the layout
+ 		commonsSetVideosRef(el) {
+ 			this.commonsStageObserver?.disconnect()
 diff --git a/src/components/CallView/Grid/VideosGrid.vue b/src/components/CallView/Grid/VideosGrid.vue
 index f850a8b..d37ccd8 100644
 --- a/src/components/CallView/Grid/VideosGrid.vue
@@ -125,9 +125,9 @@ index f850a8b..d37ccd8 100644
  import { useActorStore } from '../../../stores/actor.ts'
  import { useCallViewStore } from '../../../stores/callView.ts'
 -import { placeholderImage, placeholderModel, placeholderName, placeholderSharedData } from './gridPlaceholders.ts'
- // Plinth 0067
+ // Commons 0067
  import { GRID_MAX_COLUMNS, GRID_MAX_ROWS } from '../../../utils/callTiling.js'
-+// Plinth 0069: the viewer's own drag-to-swap order (per viewer, stored by CallView)
++// Commons 0069: the viewer's own drag-to-swap order (per viewer, stored by CallView)
 +import { applyTileOrder, swapTiles } from '../../../utils/tileOrder.js'
 +import { placeholderImage, placeholderModel, placeholderName, placeholderSharedData } from './gridPlaceholders.ts'
  
@@ -136,14 +136,14 @@ index f850a8b..d37ccd8 100644
 @@ -210,6 +218,12 @@ export default {
  
  	props: {
- 		// Plinth 0032: peer shown in the main view, left out of the stripe
-+		// Plinth 0069: the viewer's saved tile order; empty means upstream's sort
-+		plinthTileOrder: {
+ 		// Commons 0032: peer shown in the main view, left out of the stripe
++		// Commons 0069: the viewer's saved tile order; empty means upstream's sort
++		commonsTileOrder: {
 +			type: Array,
 +			default: () => [],
 +		},
 +
- 		plinthMainPeerId: {
+ 		commonsMainPeerId: {
  			type: String,
  			default: null,
 @@ -282,7 +296,7 @@ export default {
@@ -159,34 +159,34 @@ index f850a8b..d37ccd8 100644
  		return {
  			gridWidth: 0,
  			gridHeight: 0,
-+			// Plinth 0069: the tile being dragged, while a drag is in progress
-+			plinthDragPeerId: null,
++			// Commons 0069: the tile being dragged, while a drag is in progress
++			commonsDragPeerId: null,
  			// Columns of the grid at any given moment
  			columns: 0,
  			// Rows of the grid at any given moment
 @@ -540,7 +556,17 @@ export default {
- 			return this.plinthOrderedVideosAll.filter((model) => !this.plinthHidesFromStripe(model))
+ 			return this.commonsOrderedVideosAll.filter((model) => !this.commonsHidesFromStripe(model))
  		},
  
-+		// Plinth 0069: a drag-swapped order replaces upstream's bucket sort for this viewer
- 		plinthOrderedVideosAll() {
-+			const natural = this.plinthOrderedVideosNatural
-+			if (!this.plinthTileOrder.length) {
++		// Commons 0069: a drag-swapped order replaces upstream's bucket sort for this viewer
+ 		commonsOrderedVideosAll() {
++			const natural = this.commonsOrderedVideosNatural
++			if (!this.commonsTileOrder.length) {
 +				return natural
 +			}
 +			const byId = new Map(natural.map((model) => [model.attributes.peerId, model]))
-+			return applyTileOrder([...byId.keys()], this.plinthTileOrder).map((id) => byId.get(id))
++			return applyTileOrder([...byId.keys()], this.commonsTileOrder).map((id) => byId.get(id))
 +		},
 +
-+		plinthOrderedVideosNatural() {
- 			// Plinth 0044: guests get the same order as members (screens, then whoever is speaking, then
++		commonsOrderedVideosNatural() {
+ 			// Commons 0044: guests get the same order as members (screens, then whoever is speaking, then
  			// cameras on). Upstream skipped this for guests because their participants store may not be
  			// initialised; that store is only read for the audio-only bucket, which is already guarded by
 @@ -904,6 +930,49 @@ export default {
  			this.$emit('selectVideo', peerId)
  		},
  
-+		// Plinth 0069: drag a grid tile onto another to swap them. Stripe tiles are not draggable.
++		// Commons 0069: drag a grid tile onto another to swap them. Stripe tiles are not draggable.
 +		tileIdFrom(event) {
 +			return event.target?.closest?.('[data-peer-id]')?.dataset.peerId ?? null
 +		},
@@ -196,7 +196,7 @@ index f850a8b..d37ccd8 100644
 +			if (!id || this.isStripe) {
 +				return
 +			}
-+			this.plinthDragPeerId = id
++			this.commonsDragPeerId = id
 +			event.dataTransfer?.setData('text/plain', id)
 +			if (event.dataTransfer) {
 +				event.dataTransfer.effectAllowed = 'move'
@@ -205,7 +205,7 @@ index f850a8b..d37ccd8 100644
 +
 +		onTileDragOver(event) {
 +			const id = this.tileIdFrom(event)
-+			if (this.plinthDragPeerId && id && id !== this.plinthDragPeerId) {
++			if (this.commonsDragPeerId && id && id !== this.commonsDragPeerId) {
 +				event.preventDefault()
 +				if (event.dataTransfer) {
 +					event.dataTransfer.dropEffect = 'move'
@@ -214,19 +214,19 @@ index f850a8b..d37ccd8 100644
 +		},
 +
 +		onTileDrop(event) {
-+			const from = this.plinthDragPeerId
++			const from = this.commonsDragPeerId
 +			const to = this.tileIdFrom(event)
-+			this.plinthDragPeerId = null
++			this.commonsDragPeerId = null
 +			if (!from || !to || from === to) {
 +				return
 +			}
 +			event.preventDefault()
-+			const ids = this.plinthOrderedVideosNatural.map((model) => model.attributes.peerId)
-+			this.$emit('reorder', swapTiles(ids, this.plinthTileOrder, from, to))
++			const ids = this.commonsOrderedVideosNatural.map((model) => model.attributes.peerId)
++			this.$emit('reorder', swapTiles(ids, this.commonsTileOrder, from, to))
 +		},
 +
 +		onTileDragEnd() {
-+			this.plinthDragPeerId = null
++			this.commonsDragPeerId = null
 +		},
 +
  		handleClickLocalVideo() {

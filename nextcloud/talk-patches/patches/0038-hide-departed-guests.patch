@@ -4,9 +4,9 @@ index 62ce886..eff5bb6 100644
 +++ b/src/components/RightSidebar/Participants/ParticipantsTab.vue
 @@ -200,6 +200,9 @@ export default {
  			const list = this.$store.getters.participantsList(this.token).slice().sort(this.sortParticipants)
- 				// Plinth 0037: a guest is listed (and can be admitted) only once they have entered a name
+ 				// Commons 0037: a guest is listed (and can be admitted) only once they have entered a name
  				.filter((participant) => !(participant.actorType === ATTENDEE.ACTOR_TYPE.GUESTS && !participant.displayName && !participant.inCall))
-+				// Plinth 0038: like Zoom, a guest is listed only while connected. Talk keeps a guest's entry after
++				// Commons 0038: like Zoom, a guest is listed only while connected. Talk keeps a guest's entry after
 +				// they leave (so their messages keep a name), and each visit through the link is a new guest.
 +				.filter((participant) => !(participant.actorType === ATTENDEE.ACTOR_TYPE.GUESTS && !participant.sessionIds?.length && !participant.inCall))
  			return filterSidebarParticipants(this.$store.getters.conversation(this.token), list)

@@ -1,13 +1,13 @@
-# Plinth plugin contract
+# Commons plugin contract
 
-Plugins connect Plinth to an upstream application (NocoDB, Nextcloud, mail or
+Plugins connect Commons to an upstream application (NocoDB, Nextcloud, mail or
 a new integration). They are pure ESM Node 20+ modules with no external npm
-dependencies, and they depend only on `@plinth/core` contracts. This guide
+dependencies, and they depend only on `@commons/core` contracts. This guide
 describes contract version 1 (still valid) and, in the final section, the
 additions in version 2: the factory shape, lifecycle hooks,
 reconciliation, repair, health, version pins, error handling and testing.
 
-License: AGPL-3.0-or-later, copyright SL Revoy / Plinth contributors.
+License: AGPL-3.0-or-later, copyright SL Revoy / Commons contributors.
 
 ## Factory and shape
 
@@ -16,7 +16,7 @@ returns a plugin object:
 
 ```js
 // plugins/example/plugin.mjs
-import { aggregateHealth } from '@plinth/core';
+import { aggregateHealth } from '@commons/core';
 
 export function createExamplePlugin(config = {}) {
   return {
@@ -102,7 +102,7 @@ Lifecycle hooks run inside request or job execution and may be async
 
 ## reconcile(context)
 
-`reconcile` observes upstream state and compares it to Plinth's desired state.
+`reconcile` observes upstream state and compares it to Commons's desired state.
 It must return a `DriftReport` (never mutate upstream here):
 
 ```js
@@ -136,10 +136,10 @@ Rules:
   `inSync: true` from missing data.
 - `kind` meanings:
   - `missing` — desired upstream resource/access does not exist.
-  - `extra` — upstream resource/access exists that Plinth does not expect.
+  - `extra` — upstream resource/access exists that Commons does not expect.
   - `mismatched` — resource exists but attributes (role, membership, group)
     differ from desired state.
-  - `unmanaged` — upstream object outside Plinth's management scope; report it
+  - `unmanaged` — upstream object outside Commons's management scope; report it
     for operator awareness but set `repairable: false` and do not delete it.
 - Only mark an item `repairable: true` when `repair()` can converge it
   automatically without data loss or human ambiguity.
@@ -176,7 +176,7 @@ Rules:
 - Do not return `repaired` entries you did not actually apply. The caller
   should re-run `reconcile` afterwards and verify `inSync: true` plus zero
   actionable items before declaring the incident resolved.
-- `repair` must not change Plinth's own source-of-truth (identity/config). If
+- `repair` must not change Commons's own source-of-truth (identity/config). If
   desired state is wrong, operators fix membership/config and then reconcile.
 
 For Nextcloud, plugin repair may also be invoked through the upgrade/reconcile
@@ -204,7 +204,7 @@ per-plugin status endpoint and Prometheus metric collection. Return a
 ```
 
 Use `aggregateHealth(probes)` (or construct with the same precedence) from
-`@plinth/core`. Rules:
+`@commons/core`. Rules:
 
 - Statuses are `ok`, `degraded`, `down`, `unknown`. Aggregate precedence is
   `down > degraded > unknown > ok`.
@@ -218,7 +218,7 @@ Use `aggregateHealth(probes)` (or construct with the same precedence) from
   health path). Never expose secrets or raw upstream responses.
 - A degraded plugin does not necessarily make the whole platform down; the
   aggregate reports the worst status. Operators alert on `down` and `unknown`
-  via `PlinthHealthDownOrUnknown`.
+  via `CommonsHealthDownOrUnknown`.
 
 ## versionPins and upgrade guards
 
@@ -266,9 +266,9 @@ Conventions:
   secrets and personal data. Prefer structured `details` with redacted values.
 - Do not swallow errors in hooks; throw so jobs retry and land in the
   dead-letter set after `maxAttempts`. Dead-lettered jobs are visible via
-  `plinth_jobs_dead_letters` and [`docs/RUNBOOKS.md`](RUNBOOKS.md).
-- Drift and health results feed `plinth_plugin_drift_items{plugin}` and
-  `plinth_health_status{status}`. Emit zero-valued series for healthy plugins
+  `commons_jobs_dead_letters` and [`docs/RUNBOOKS.md`](RUNBOOKS.md).
+- Drift and health results feed `commons_plugin_drift_items{plugin}` and
+  `commons_health_status{status}`. Emit zero-valued series for healthy plugins
   so "no data" is distinguishable from "all clear".
 - Do not add timers or background loops inside a plugin module; reconciliation
   and retries are driven by ops/jobs.
@@ -292,7 +292,7 @@ Conventions:
 
 ```js
 // plugins/example/plugin.mjs
-import { aggregateHealth } from '@plinth/core';
+import { aggregateHealth } from '@commons/core';
 
 export function createExamplePlugin(config = {}) {
   const baseUrl = config.baseUrl ?? process.env.EXAMPLE_URL ?? '';
@@ -380,7 +380,7 @@ and what it depends on outside its own hardware. See ADR-003.
     upstream: null,
     dataLocation: 'deployment-postgres',
     externalServices: [],
-    exitPath: 'pg_dump of the plinth_tables schema; CSV export per table',
+    exitPath: 'pg_dump of the commons_tables schema; CSV export per table',
   },
   // ...v1 hooks: health, reconcile, repair, onUserProvisioned, ...
 }
@@ -391,8 +391,8 @@ and what it depends on outside its own hardware. See ADR-003.
 A non-empty array of `{ interface, kind }`. `interface` is `<name>/v<major>`
 (for example `tables/v1`) and appears once per plugin. `kind` is one of:
 
-- `bespoke`: Plinth's own implementation.
-- `upstream-adapter`: Plinth wraps an open-source upstream project.
+- `bespoke`: Commons's own implementation.
+- `upstream-adapter`: Commons wraps an open-source upstream project.
 - `hosted`: a third-party service operated by someone else.
 
 `capabilities` keeps its v1 meaning (access-grant names such as
@@ -420,7 +420,7 @@ configuration, and say in `defaultEnabled` whether it does so out of the box.
 ### Validation
 
 ```js
-import { validatePluginManifest } from '@plinth/core';
+import { validatePluginManifest } from '@commons/core';
 
 const { ok, errors, warnings } = validatePluginManifest(plugin);
 ```
@@ -431,7 +431,7 @@ v1 manifests validate as before.
 ### Capability registry
 
 ```js
-import { createCapabilityRegistry } from '@plinth/core';
+import { createCapabilityRegistry } from '@commons/core';
 
 const registry = createCapabilityRegistry({
   plugins,

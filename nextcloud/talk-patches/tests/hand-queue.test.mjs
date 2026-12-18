@@ -1,9 +1,9 @@
 // 0087-raise-hand-queue.patch: Zoom-style raised-hand queue (overlay/src/utils/handQueue.js,
-// overlay/src/components/PlinthHandQueue.vue) and the moderator "lower hand" control message.
+// overlay/src/components/CommonsHandQueue.vue) and the moderator "lower hand" control message.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { buildHandQueue, isModeratorType, PLINTH_LOWER_HAND_ACTION, minutesWaiting, shouldObeyLowerHand } from '../overlay/src/utils/handQueue.js'
+import { buildHandQueue, isModeratorType, COMMONS_LOWER_HAND_ACTION, minutesWaiting, shouldObeyLowerHand } from '../overlay/src/utils/handQueue.js'
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
 const alice = { attendeeId: 1, actorType: 'users', actorId: 'alice', displayName: 'Alice', sessionIds: ['sa'], participantType: 3 }
@@ -51,9 +51,9 @@ test('moderator types are owner, moderator and guest moderator', () => {
 })
 
 test('a lower-hand request is obeyed only from a moderator, only when our hand is up, for all or our session', () => {
-	const all = { action: PLINTH_LOWER_HAND_ACTION }
-	const mine = { action: PLINTH_LOWER_HAND_ACTION, sessionIds: ['sa'] }
-	const theirs = { action: PLINTH_LOWER_HAND_ACTION, sessionIds: ['sb1'] }
+	const all = { action: COMMONS_LOWER_HAND_ACTION }
+	const mine = { action: COMMONS_LOWER_HAND_ACTION, sessionIds: ['sa'] }
+	const theirs = { action: COMMONS_LOWER_HAND_ACTION, sessionIds: ['sb1'] }
 	assert.equal(shouldObeyLowerHand({ payload: all, sender: mod, selfSessionId: 'sa', handRaised: true }), true)
 	assert.equal(shouldObeyLowerHand({ payload: mine, sender: mod, selfSessionId: 'sa', handRaised: true }), true)
 	assert.equal(shouldObeyLowerHand({ payload: theirs, sender: mod, selfSessionId: 'sa', handRaised: true }), false)
@@ -67,24 +67,24 @@ test('a lower-hand request is obeyed only from a moderator, only when our hand i
 const patch = read('patches/0087-raise-hand-queue.patch')
 
 test('the request travels as a moderator-only control message and is relayed to CallView', () => {
-	assert.match(patch, /\+\t\t\t\} else if \(message\.payload\.action === 'plinthLowerHand'\) \{/)
-	assert.match(patch, /\+\t\tthis\._webRtc\.sendToAll\('control', sessionIds \? \{ action: 'plinthLowerHand', sessionIds \} : \{ action: 'plinthLowerHand' \}\)/)
-	assert.match(patch, /\+\t\tthis\._webRtc\.on\('plinthLowerHand', this\._plinthHandleLowerHandBound\)/)
-	assert.match(patch, /\+\t\t\tthis\._webRtc\.off\('plinthLowerHand', this\._plinthHandleLowerHandBound\)/)
-	assert.equal(PLINTH_LOWER_HAND_ACTION, 'plinthLowerHand')
+	assert.match(patch, /\+\t\t\t\} else if \(message\.payload\.action === 'commonsLowerHand'\) \{/)
+	assert.match(patch, /\+\t\tthis\._webRtc\.sendToAll\('control', sessionIds \? \{ action: 'commonsLowerHand', sessionIds \} : \{ action: 'commonsLowerHand' \}\)/)
+	assert.match(patch, /\+\t\tthis\._webRtc\.on\('commonsLowerHand', this\._commonsHandleLowerHandBound\)/)
+	assert.match(patch, /\+\t\t\tthis\._webRtc\.off\('commonsLowerHand', this\._commonsHandleLowerHandBound\)/)
+	assert.equal(COMMONS_LOWER_HAND_ACTION, 'commonsLowerHand')
 })
 
 test('CallView subscribes for its lifetime, resolves the sender through the call model, and lowers via the normal path', () => {
-	assert.match(patch, /\+\t\tlocalCallParticipantModel\.on\('plinthLowerHand', this\._plinthOnLowerHand\)/)
-	assert.match(patch, /\+\t\tlocalCallParticipantModel\.off\('plinthLowerHand', this\._plinthOnLowerHand\)/)
+	assert.match(patch, /\+\t\tlocalCallParticipantModel\.on\('commonsLowerHand', this\._commonsOnLowerHand\)/)
+	assert.match(patch, /\+\t\tlocalCallParticipantModel\.off\('commonsLowerHand', this\._commonsOnLowerHand\)/)
 	assert.match(patch, /callParticipantCollection\.get\(from\)\?\.attributes\.nextcloudSessionId \?\? from/)
 	assert.match(patch, /\+\t\t\tlocalMediaModel\.toggleHandRaised\(false\)/)
 })
 
 test('the queue sits at the top of the sidebar drawer and only shows in a call', () => {
 	const drawer = read('overlay/src/components/ChatParticipantsDrawer.vue')
-	const queue = read('overlay/src/components/PlinthHandQueue.vue')
-	assert.ok(drawer.indexOf('<PlinthHandQueue :token="token" />') < drawer.indexOf('class="plinth-chat-drawer__panel"'))
+	const queue = read('overlay/src/components/CommonsHandQueue.vue')
+	assert.ok(drawer.indexOf('<CommonsHandQueue :token="token" />') < drawer.indexOf('class="commons-chat-drawer__panel"'))
 	assert.match(queue, /v-if="queue\.length"/)
 	assert.match(queue, /getters\.isInCall\(this\.token\)/)
 	assert.match(queue, /v-if="entry\.isSelf \|\| canModerate"/)

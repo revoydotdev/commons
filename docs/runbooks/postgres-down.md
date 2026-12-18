@@ -5,10 +5,10 @@
 
 ## First look
 ```
-${PLINTH_HOST} "sudo systemctl status postgresql --no-pager | head -20"
-${PLINTH_HOST} "sudo systemctl status prometheus-postgres-exporter --no-pager | head"
-${PLINTH_HOST} "sudo -u postgres psql -c 'SELECT 1'"
-${PLINTH_HOST} "sudo journalctl -u postgresql -n 60 --no-pager"
+${COMMONS_HOST} "sudo systemctl status postgresql --no-pager | head -20"
+${COMMONS_HOST} "sudo systemctl status prometheus-postgres-exporter --no-pager | head"
+${COMMONS_HOST} "sudo -u postgres psql -c 'SELECT 1'"
+${COMMONS_HOST} "sudo journalctl -u postgresql -n 60 --no-pager"
 ```
 
 ## Common causes
@@ -18,4 +18,4 @@ ${PLINTH_HOST} "sudo journalctl -u postgresql -n 60 --no-pager"
 4. **Connection exhaustion** — see PostgresConnectionsHigh.
 
 ## Fix
-Restore the cluster; the portal (`plinth-api`) reconnects via its pool automatically. Confirm `pg_up 1` and healthz `checks.postgres.ok`.
+Restore the cluster; the portal (`commons-api`) reconnects via its pool automatically. Confirm `pg_up 1` and healthz `checks.postgres.ok`.

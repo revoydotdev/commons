@@ -1,5 +1,5 @@
 /**
- * Plinth: event rooms (patch 0022). Pure helpers over the `plinthEventRooms` field patch 0021 adds to a
+ * Commons: event rooms (patch 0022). Pure helpers over the `commonsEventRooms` field patch 0021 adds to a
  * participant's conversation payload: [{ token, name, main }] for the main room and its siblings, [] when
  * the room is in no event set. No Nextcloud imports so it runs under node:test without a build; the URL
  * generator is passed in.
@@ -13,7 +13,7 @@
  * @return {Array<{token: string, name: string, main: boolean, current: boolean}>} [] when absent or empty
  */
 export function eventRoomEntries(conversation, currentToken) {
-	const raw = conversation?.plinthEventRooms
+	const raw = conversation?.commonsEventRooms
 	if (!Array.isArray(raw)) {
 		return []
 	}

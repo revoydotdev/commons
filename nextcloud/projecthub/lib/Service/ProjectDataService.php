@@ -15,7 +15,7 @@ use OCP\IURLGenerator;
  * has already passed ProjectAccessService::requireMember() and receives the
  * collective as the array that method returned.
  *
- * Resources follow the naming conventions plinth-project-create.sh establishes:
+ * Resources follow the naming conventions commons-project-create.sh establishes:
  * Deck board titled like the collective, Talk room "{name} – Chat", a shared
  * calendar named like the collective. Matching ignores punctuation and case.
  */

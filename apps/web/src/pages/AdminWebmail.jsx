@@ -3,9 +3,9 @@ import ThreadView from '../components/webmail/ThreadView.jsx';
 import ComposeModal from '../components/webmail/ComposeModal.jsx';
 
 /*
- * Plinth admin shared-mailbox webmail.
+ * Commons admin shared-mailbox webmail.
  * License: AGPL-3.0-or-later
- * Copyright SL Revoy / Plinth contributors
+ * Copyright SL Revoy / Commons contributors
  */
 
 const MAILBOXES = [
@@ -17,7 +17,7 @@ const MAILBOXES = [
 const SIGNATURES = [
   { id: 'none', label: 'No signature', text: '' },
   { id: 'team', label: 'Shared mailbox team', text: '— Shared mailbox team' },
-  { id: 'admin', label: 'Plinth administration', text: '— Plinth administration' },
+  { id: 'admin', label: 'Commons administration', text: '— Commons administration' },
 ];
 
 function normalizeInbox(payload) {

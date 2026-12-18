@@ -42,7 +42,7 @@ read -r -d '' DESIRED <<'JSON' || true
 }
 JSON
 # The theme name is the THEME_NAME the theme was built with (theme/build.sh).
-THEME="${LEMMY_DEFAULT_THEME:-plinth}"
+THEME="${LEMMY_DEFAULT_THEME:-commons}"
 [[ "$THEME" =~ ^[a-z0-9-]+$ ]] || { echo "apply-site-settings: LEMMY_DEFAULT_THEME must match [a-z0-9-]+" >&2; exit 1; }
 DESIRED="${DESIRED//__THEME__/$THEME}"
 

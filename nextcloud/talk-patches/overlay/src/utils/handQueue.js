@@ -1,5 +1,5 @@
 /**
- * Plinth 0087: Zoom-style raised-hand queue.
+ * Commons 0087: Zoom-style raised-hand queue.
  *
  * Talk keeps raised hands in the participants store keyed by Nextcloud session id ({ state, timestamp }).
  * This turns them into an ordered queue (first raised, first in line), one entry per participant even when
@@ -9,7 +9,7 @@
 
 // Control-message action; travels in a signaling "control" message, which the HPB only accepts from
 // sessions allowed to control the call (moderators).
-export const PLINTH_LOWER_HAND_ACTION = 'plinthLowerHand'
+export const COMMONS_LOWER_HAND_ACTION = 'commonsLowerHand'
 
 // PARTICIPANT.TYPE: OWNER 1, MODERATOR 2, GUEST_MODERATOR 6
 const MODERATOR_TYPES = [1, 2, 6]
@@ -92,7 +92,7 @@ export function minutesWaiting(timestamp, now) {
  * @return {boolean}
  */
 export function shouldObeyLowerHand({ payload, sender, selfSessionId, handRaised }) {
-	if (!handRaised || payload?.action !== PLINTH_LOWER_HAND_ACTION) {
+	if (!handRaised || payload?.action !== COMMONS_LOWER_HAND_ACTION) {
 		return false
 	}
 	// The HPB already refuses control messages from non-moderators; checked again for the internal signaling.

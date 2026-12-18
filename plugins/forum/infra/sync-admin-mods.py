@@ -2,7 +2,7 @@
 """Make every Lemmy site admin a moderator of every local community.
 
 Deployed to /usr/local/lib/lemmy/sync-admin-mods.py, run every 5 minutes by
-plinth-lemmy-admin-mods.timer.
+commons-lemmy-admin-mods.timer.
 
 WHY: Lemmy does not add admins to a community's moderator list, so each new
 community started with only its creator listed and the other admins had to be

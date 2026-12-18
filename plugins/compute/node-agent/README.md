@@ -1,10 +1,10 @@
-# Plinth compute node agent
+# Commons compute node agent
 
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- Copyright SL Revoy / Plinth contributors -->
+<!-- Copyright SL Revoy / Commons contributors -->
 
 A small program that lets your computer lend its AI models (live captions, translation) to your
-network's compute pool. It is one Python file, `plinth_node_agent.py`, using only the standard library.
+network's compute pool. It is one Python file, `commons_node_agent.py`, using only the standard library.
 
 Why Python and not Node: the models it fronts (the live-whisper GPU server, the NLLB sidecar) are
 Python, so any machine offering them already has Python. There is nothing to `npm install` or build, and
@@ -34,7 +34,7 @@ address you set up yourself (for example a reverse SSH tunnel you start); the ag
   you enrol, and do not offer a machine you would not be comfortable having that data on.
 
 **Your controls.** They are local, and the pool cannot override them.
-- `plinth_node_agent.py pause` stops all work within seconds. `resume` undoes it.
+- `commons_node_agent.py pause` stops all work within seconds. `resume` undoes it.
 - `[schedule] only_between` and `days` limit work to the hours you choose, in your local time.
 - While paused or outside your hours the agent does not poll for work, tells the pool you are paused,
   and refuses a job that was already on its way. If you set `on_pause`, it can also run a command such
@@ -42,18 +42,18 @@ address you set up yourself (for example a reverse SSH tunnel you start); the ag
 - The agent only fetches job input from your pool's own host. The pool cannot point it elsewhere.
 
 **How to stop.**
-- Now, temporarily: `plinth_node_agent.py pause`.
-- Permanently: `systemctl --user disable --now plinth-node-agent.service`, then delete
-  `~/.config/plinth-node/` and `~/.local/share/plinth-node/`. Tell your pool admin so the node is retired.
+- Now, temporarily: `commons_node_agent.py pause`.
+- Permanently: `systemctl --user disable --now commons-node-agent.service`, then delete
+  `~/.config/commons-node/` and `~/.local/share/commons-node/`. Tell your pool admin so the node is retired.
 - Your local model servers are separate programs; stop them the way you started them.
 
 ## Install
 
-1. Get an enrollment credential from your pool admin. Save it as `~/.config/plinth-node/credential`
+1. Get an enrollment credential from your pool admin. Save it as `~/.config/commons-node/credential`
    (`chmod 600`).
-2. Copy `config.example.toml` to `~/.config/plinth-node/config.toml` and edit it.
-3. Install and start the user unit (commands are at the top of `plinth-node-agent.service`).
-4. Check: `plinth_node_agent.py status` prints whether the agent is accepting work and why.
+2. Copy `config.example.toml` to `~/.config/commons-node/config.toml` and edit it.
+3. Install and start the user unit (commands are at the top of `commons-node-agent.service`).
+4. Check: `commons_node_agent.py status` prints whether the agent is accepting work and why.
 
 ## How it works
 

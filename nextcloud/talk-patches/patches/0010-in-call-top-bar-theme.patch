@@ -15,7 +15,7 @@ index 3428bbf..15df6b2 100644
  	justify-content: center;
  	position: relative;
  
-+	// Plinth: .top-bar--in-call makes the bar transparent for the full-bleed call stage, but in a
++	// Commons: .top-bar--in-call makes the bar transparent for the full-bleed call stage, but in a
 +	// project room the bar stays in the page flow (position: relative above). Forcing the dark theme
 +	// there put near-white text (participant count, Settings) on a white page: 1.2:1 in light mode.
 +	// Give it the page surface and let the controls use the theme's own text colour.

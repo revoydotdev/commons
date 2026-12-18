@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
-"""plinth-install against the real plinth_setup engine and catalog, not a fake.
+# Copyright SL Revoy / Commons contributors
+"""commons-install against the real commons_setup engine and catalog, not a fake.
 
 The two halves were written in parallel; each one's own tests passed while the
 adapter read the wrong catalog key, passed resolve() the wrong argument and
@@ -12,12 +12,12 @@ import unittest
 import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import plinth_install as PI  # noqa: E402
+import commons_install as PI  # noqa: E402
 
 
 class ContractTest(unittest.TestCase):
     def setUp(self):
-        self.assertIsNotNone(PI._import_setup(), "installer/plinth_setup must be importable")
+        self.assertIsNotNone(PI._import_setup(), "installer/commons_setup must be importable")
         self.catalog = PI.load_catalog()
 
     def test_catalog_entries_are_components(self):

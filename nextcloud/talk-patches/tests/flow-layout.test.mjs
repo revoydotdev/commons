@@ -1,4 +1,4 @@
-// Plinth 0073: balanced grid for small calls (overlay/src/utils/callTiling.js flowLayout).
+// Commons 0073: balanced grid for small calls (overlay/src/utils/callTiling.js flowLayout).
 // No empty cell in the middle of a row, one tile size for everyone (self included, self last).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'

@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Commons contributors
+#
+# Install as /etc/systemd/system/commons-talk-calls.service.
+# Configuration comes from /etc/commons/commons.env (ORG_DOMAIN, COMMONS_ROOT,
+# TEXTFILE_DIR, plus optional NEXTCLOUD_DB / NEXTCLOUD_DB_USER).
+[Unit]
+Description=Commons Talk active-calls probe (textfile metric; drives transcription warm-up)
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/commons/commons.env
+ExecStart=/bin/bash ${COMMONS_ROOT}/deploy/monitoring/probes/check-talk-calls.sh

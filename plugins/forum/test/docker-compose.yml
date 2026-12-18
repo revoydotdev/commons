@@ -11,7 +11,7 @@
 #   2. A bundled nginx proxy so the browser and the API share one origin, like
 #      prod's host nginx. Prod has no proxy container; this one stands in for it.
 #   3. Bridge networking with a single published port, bound to loopback.
-name: plinth-lemmy-test
+name: commons-lemmy-test
 
 services:
   postgres:
@@ -54,7 +54,7 @@ services:
         condition: service_started
 
   lemmy-ui:
-    image: ${LEMMY_UI_IMAGE:-plinth-lemmy-ui:0.19.20-pf1}
+    image: ${LEMMY_UI_IMAGE:-commons-lemmy-ui:0.19.20-pf1}
     restart: "no"
     environment:
       # Listen on all interfaces inside the bridge network; only the proxy is published.
@@ -65,7 +65,7 @@ services:
       LEMMY_UI_EXTRA_THEMES_FOLDER: "/extra_themes"
     volumes:
       # Same contract as prod's /var/lib/lemmy/extra_themes -> /extra_themes.
-      # Directory mount (not a single file) so a rebuilt plinth.css is picked up.
+      # Directory mount (not a single file) so a rebuilt commons.css is picked up.
       - ../theme/dist:/extra_themes:ro
     depends_on:
       - lemmy

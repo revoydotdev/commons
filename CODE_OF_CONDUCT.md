@@ -3,7 +3,7 @@
 ## Our pledge
 
 We as members, contributors, and maintainers pledge to make participation in
-the Plinth community a harassment-free experience for everyone, regardless of
+the Commons community a harassment-free experience for everyone, regardless of
 age, body size, visible or invisible disability, ethnicity, sex
 characteristics, gender identity and expression, level of experience,
 education, socio-economic status, nationality, personal appearance, race,
@@ -43,7 +43,7 @@ Examples of unacceptable behavior include:
 
 This Code applies in all project spaces, including repositories, issue
 trackers, pull requests, review comments, chat or discussion channels, project
-events, and any public space where an individual represents the Plinth
+events, and any public space where an individual represents the Commons
 project or its community. It also applies when someone is acting as an
 official representative of the project (for example, using an official project
 account, posting via an official channel, or speaking at an event on behalf of

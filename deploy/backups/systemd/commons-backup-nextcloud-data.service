@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Commons contributors
+#
+# Install as /etc/systemd/system/commons-backup-nextcloud-data.service.
+# Configuration is read by the script from /etc/commons/backup.env.
+
+[Unit]
+Description=Commons Nextcloud data backup (maintenance-mode rsync snapshot)
+Documentation=file:/usr/local/lib/commons/README.md
+Wants=postgresql.service
+After=postgresql.service
+StartLimitIntervalSec=7200
+StartLimitBurst=2
+
+[Service]
+Type=oneshot
+# Snapshot contains every user file and Nextcloud config.
+UMask=0077
+ExecStart=/usr/local/lib/commons/backup-nextcloud-data.sh
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=3600
+StandardOutput=journal
+StandardError=journal

@@ -1,5 +1,5 @@
 /**
- * @plinth/core runtime entry point.
+ * @commons/core runtime entry point.
  * @license AGPL-3.0-or-later
  */
 

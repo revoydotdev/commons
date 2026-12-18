@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Commons contributors
+# Authelia portal host (auth.${ORG_DOMAIN}), proxied to the loopback container.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name auth.${ORG_DOMAIN};
+    return 301 https://$host$request_uri;
+}
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name auth.${ORG_DOMAIN};
+    ssl_certificate     /etc/ssl/${ORG_DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/ssl/${ORG_DOMAIN}/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    location / {
+        proxy_pass http://127.0.0.1:9091;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+    }
+}

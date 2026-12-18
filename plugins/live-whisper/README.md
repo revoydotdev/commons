@@ -1,7 +1,7 @@
-# Plinth live-whisper sidecar
+# Commons live-whisper sidecar
 
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- Copyright SL Revoy / Plinth contributors -->
+<!-- Copyright SL Revoy / Commons contributors -->
 
 Optional live-caption sidecar for Nextcloud Talk. It provides a Vosk-protocol
 websocket router for the Nextcloud `live_transcription` ExApp and the systemd
@@ -13,7 +13,7 @@ wiring for that ExApp.
 Talk call -> HPB -> live_transcription ExApp (container, 127.0.0.1:23000)
                          | one websocket per speaker, Vosk protocol
                          v
-             plinth-live-whisper-router (127.0.0.1:2700)
+             commons-live-whisper-router (127.0.0.1:2700)
                 | first reachable upstream          | none reachable
                 v                                   v
    WHISPER_UPSTREAMS / compute pool          empty captions (default), or hosted
@@ -55,26 +55,26 @@ the pool using `plugins/compute/node-agent`, or list its address in `WHISPER_UPS
 | `test_upstreams.py` | `python3 -m unittest` in this directory; no GPU or network. |
 | `requirements.txt` | Router Python dependencies. |
 | `.env.example` | Router configuration template. |
-| `plinth-live-whisper-router.service` | Hardened systemd unit for the router. |
-| `plinth-live-transcription.service` | Docker unit for the Nextcloud `live_transcription` ExApp. |
+| `commons-live-whisper-router.service` | Hardened systemd unit for the router. |
+| `commons-live-transcription.service` | Docker unit for the Nextcloud `live_transcription` ExApp. |
 | `exapp/spreed_client.patch` | Patch for the ExApp signaling/media client (declines video streams; optional caption JSONL capture). |
 | `exapp/transcriber.patch` | Patch that flushes short gaps so sentence endings do not wait for DTX. |
 
 ## Install the router
 
 ```bash
-sudo install -d -m 0755 /opt/plinth-live-whisper
-sudo cp app.py upstreams.py requirements.txt /opt/plinth-live-whisper/
-sudo python3 -m venv /opt/plinth-live-whisper/.venv
-sudo /opt/plinth-live-whisper/.venv/bin/pip install -r /opt/plinth-live-whisper/requirements.txt
+sudo install -d -m 0755 /opt/commons-live-whisper
+sudo cp app.py upstreams.py requirements.txt /opt/commons-live-whisper/
+sudo python3 -m venv /opt/commons-live-whisper/.venv
+sudo /opt/commons-live-whisper/.venv/bin/pip install -r /opt/commons-live-whisper/requirements.txt
 
-sudo install -d -m 0750 -o root -g root /etc/plinth
-sudo install -m 0600 -o root -g root .env.example /etc/plinth/live-whisper.env
-# Edit /etc/plinth/live-whisper.env: set WHISPER_UPSTREAMS (or WHISPER_POOL_URL and LW_POOL_GROUP).
+sudo install -d -m 0750 -o root -g root /etc/commons
+sudo install -m 0600 -o root -g root .env.example /etc/commons/live-whisper.env
+# Edit /etc/commons/live-whisper.env: set WHISPER_UPSTREAMS (or WHISPER_POOL_URL and LW_POOL_GROUP).
 
-sudo install -m 0644 plinth-live-whisper-router.service /etc/systemd/system/
+sudo install -m 0644 commons-live-whisper-router.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now plinth-live-whisper-router.service
+sudo systemctl enable --now commons-live-whisper-router.service
 curl -s http://127.0.0.1:2700/healthz
 ```
 
@@ -90,7 +90,7 @@ Key variables:
   is reachable. Default off.
 - `OPENROUTER_API_KEY` — hosted fallback key, used only when hosted fallback is allowed.
 - `MINIMAX_API_KEY` — optional; when set it replaces OpenRouter as the hosted fallback.
-- `LW_CALLS_FILE` — optional Prometheus textfile gauge named `plinth_talk_active_calls`
+- `LW_CALLS_FILE` — optional Prometheus textfile gauge named `commons_talk_active_calls`
   used to warm the GPU while a Talk call is active.
 
 Runtime tuning such as `LW_PORT`, `LW_UPSTREAM_REPLY_SEC`, `LW_GPU_RETRY_SEC`,
@@ -106,24 +106,24 @@ tested with your Nextcloud release.
 
 1. Copy `/ex_app/lib/spreed_client.py` and `/ex_app/lib/transcriber.py` out of
    `ghcr.io/nextcloud-releases/live_transcription:2.1.3` into
-   `/opt/plinth-live-transcription/`, then apply the matching patches:
+   `/opt/commons-live-transcription/`, then apply the matching patches:
 
    ```bash
-   sudo install -d -m 0755 /opt/plinth-live-transcription
+   sudo install -d -m 0755 /opt/commons-live-transcription
    # Example: copy the two files from the image, then patch them.
-   patch /opt/plinth-live-transcription/spreed_client.py < exapp/spreed_client.patch
-   patch /opt/plinth-live-transcription/transcriber.py < exapp/transcriber.patch
+   patch /opt/commons-live-transcription/spreed_client.py < exapp/spreed_client.patch
+   patch /opt/commons-live-transcription/transcriber.py < exapp/transcriber.patch
    ```
 
    Re-check both patches against the upstream files whenever the image tag
    changes. The spreed patch also refuses non-audio WebRTC streams, preventing
    unbounded video frame queues.
 
-2. Create `/etc/plinth/live-transcription.env` (root-owned, mode `0600`) with:
+2. Create `/etc/commons/live-transcription.env` (root-owned, mode `0600`) with:
 
    ```dotenv
    APP_SECRET=CHANGE_ME
-   PLINTH_INTERNAL_SECRET=CHANGE_ME
+   COMMONS_INTERNAL_SECRET=CHANGE_ME
    LT_DISABLE_INTERNAL_VOSK=true
    LT_VOSK_SERVER_URL=ws://127.0.0.1:2700
    ```
@@ -134,9 +134,9 @@ tested with your Nextcloud release.
 3. Enable the unit:
 
    ```bash
-   sudo install -m 0644 plinth-live-transcription.service /etc/systemd/system/
+   sudo install -m 0644 commons-live-transcription.service /etc/systemd/system/
    sudo systemctl daemon-reload
-   sudo systemctl enable --now plinth-live-transcription.service
+   sudo systemctl enable --now commons-live-transcription.service
    ```
 
 4. Register the ExApp in Nextcloud's AppAPI manual-install daemon:
@@ -156,7 +156,7 @@ tested with your Nextcloud release.
    ```bash
    curl -s http://127.0.0.1:2700/healthz
    curl -s http://127.0.0.1:23000/heartbeat
-   docker logs --since 10m plinth-live-transcription 2>&1 | tail
+   docker logs --since 10m commons-live-transcription 2>&1 | tail
    ```
 
 Talk live captions are then enabled per call from the call's bottom bar

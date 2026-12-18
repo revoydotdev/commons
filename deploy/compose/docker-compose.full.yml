@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
-# Plinth full-stack single-organization reference bundle.
+# Commons full-stack single-organization reference bundle.
 # Copy .env values / lldap.env.example and replace every CHANGE_ME before
 # exposing the stack. All published ports bind to loopback by default; put a
 # TLS-terminating reverse proxy (or the host nginx profile) in front.
@@ -9,53 +9,53 @@
 # Usage:
 #   docker compose -f deploy/compose/docker-compose.full.yml --env-file deploy/compose/.env up -d
 #
-# The Plinth API and worker share one image built from this repository with
+# The Commons API and worker share one image built from this repository with
 # its locked production dependencies (`npm ci --omit=dev`; the GraphQL gateway
 # needs the `graphql` package). The web portal is built by an inline
 # multi-stage Dockerfile and served by nginx.
 #
-# Sign-in: set PLINTH_SESSION_SECRET (32+ random characters, e.g.
+# Sign-in: set COMMONS_SESSION_SECRET (32+ random characters, e.g.
 # `openssl rand -base64 48`) in the .env file; compose refuses to start without
 # it. Forward-auth headers from Authelia are ignored unless
-# PLINTH_TRUST_FORWARD_AUTH=true and the proxy's address is in
-# PLINTH_TRUSTED_PROXIES; see docs/GATEWAY.md, "Authentication".
+# COMMONS_TRUST_FORWARD_AUTH=true and the proxy's address is in
+# COMMONS_TRUSTED_PROXIES; see docs/GATEWAY.md, "Authentication".
 
-name: plinth
+name: commons
 
-x-plinth-env: &plinth-env
+x-commons-env: &commons-env
   NODE_ENV: production
-  ORG_NAME: ${ORG_NAME:-Plinth Organization}
-  ORG_SHORT_NAME: ${ORG_SHORT_NAME:-Plinth}
-  ORG_SLUG: ${ORG_SLUG:-plinth}
+  ORG_NAME: ${ORG_NAME:-Commons Organization}
+  ORG_SHORT_NAME: ${ORG_SHORT_NAME:-Commons}
+  ORG_SLUG: ${ORG_SLUG:-commons}
   ORG_DOMAIN: ${ORG_DOMAIN:-example.org}
   ORG_PORTAL_URL: https://portal.${ORG_DOMAIN:-example.org}
   ORG_CLOUD_URL: https://cloud.${ORG_DOMAIN:-example.org}
-  PLINTH_ENABLED_PLUGINS: ${PLINTH_ENABLED_PLUGINS:-nocodb,nextcloud,mail}
-  PLINTH_SESSION_SECRET: ${PLINTH_SESSION_SECRET:?set PLINTH_SESSION_SECRET (32+ random characters) in the .env file}
-  PLINTH_COOKIE_SLUG: ${ORG_SLUG:-plinth}
-  PLINTH_COOKIE_DOMAIN: ${ORG_DOMAIN:-example.org}
-  PLINTH_COOKIE_SECURE: "true"
-  PLINTH_TRUST_FORWARD_AUTH: ${PLINTH_TRUST_FORWARD_AUTH:-false}
-  PLINTH_TRUSTED_PROXIES: ${PLINTH_TRUSTED_PROXIES:-}
-  PLINTH_CONFIG: '{"org":{"name":"${ORG_NAME:-Plinth Organization}","shortName":"${ORG_SHORT_NAME:-Plinth}","slug":"${ORG_SLUG:-plinth}","domain":"${ORG_DOMAIN:-example.org}","portalUrl":"https://portal.${ORG_DOMAIN:-example.org}","cloudUrl":"https://cloud.${ORG_DOMAIN:-example.org}"},"policy":{"roleGroups":{"admins":"org-admins","members":"org-members"},"siloPrefix":"proj-","capabilityPrefix":"cap-","superAdmins":["admin@example.org"]},"plugins":{"nocodb":{"baseUrl":"http://nocodb:8080","apiToken":"CHANGE_ME"},"nextcloud":{"baseUrl":"http://nextcloud:80","adminPassword":"CHANGE_ME"},"mail":{"domain":"${ORG_DOMAIN:-example.org}"}}}'
+  COMMONS_ENABLED_PLUGINS: ${COMMONS_ENABLED_PLUGINS:-nocodb,nextcloud,mail}
+  COMMONS_SESSION_SECRET: ${COMMONS_SESSION_SECRET:?set COMMONS_SESSION_SECRET (32+ random characters) in the .env file}
+  COMMONS_COOKIE_SLUG: ${ORG_SLUG:-commons}
+  COMMONS_COOKIE_DOMAIN: ${ORG_DOMAIN:-example.org}
+  COMMONS_COOKIE_SECURE: "true"
+  COMMONS_TRUST_FORWARD_AUTH: ${COMMONS_TRUST_FORWARD_AUTH:-false}
+  COMMONS_TRUSTED_PROXIES: ${COMMONS_TRUSTED_PROXIES:-}
+  COMMONS_CONFIG: '{"org":{"name":"${ORG_NAME:-Commons Organization}","shortName":"${ORG_SHORT_NAME:-Commons}","slug":"${ORG_SLUG:-commons}","domain":"${ORG_DOMAIN:-example.org}","portalUrl":"https://portal.${ORG_DOMAIN:-example.org}","cloudUrl":"https://cloud.${ORG_DOMAIN:-example.org}"},"policy":{"roleGroups":{"admins":"org-admins","members":"org-members"},"siloPrefix":"proj-","capabilityPrefix":"cap-","superAdmins":["admin@example.org"]},"plugins":{"nocodb":{"baseUrl":"http://nocodb:8080","apiToken":"CHANGE_ME"},"nextcloud":{"baseUrl":"http://nextcloud:80","adminPassword":"CHANGE_ME"},"mail":{"domain":"${ORG_DOMAIN:-example.org}"}}}'
 
 services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-plinth}
-      POSTGRES_USER: ${POSTGRES_USER:-plinth}
+      POSTGRES_DB: ${POSTGRES_DB:-commons}
+      POSTGRES_USER: ${POSTGRES_USER:-commons}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME}
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-plinth} -d $${POSTGRES_DB:-plinth}"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-commons} -d $${POSTGRES_DB:-commons}"]
       interval: 10s
       timeout: 5s
       retries: 10
     networks:
-      - plinth
+      - commons
 
   postgres-init:
     image: postgres:16-alpine
@@ -64,13 +64,13 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-plinth}
+      POSTGRES_USER: ${POSTGRES_USER:-commons}
       PGPASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME}
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
         set -eu
-        admin_user="$${POSTGRES_USER:-plinth}"
+        admin_user="$${POSTGRES_USER:-commons}"
         for db in lldap nextcloud nocodb; do
           exists="$$(psql -h postgres -U "$$admin_user" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$$db'")"
           if [ "$$exists" != "1" ]; then
@@ -78,7 +78,7 @@ services:
           fi
         done
     networks:
-      - plinth
+      - commons
 
   lldap:
     image: lldap/lldap:stable
@@ -93,13 +93,13 @@ services:
       LLDAP_LDAP_USER_NAME: ${LLDAP_ADMIN_USER:-admin}
       LLDAP_LDAP_USER_PASS: ${LLDAP_ADMIN_PASSWORD:-CHANGE_ME}
       LLDAP_JWT_SECRET: ${LLDAP_JWT_SECRET:-CHANGE_ME}
-      LLDAP_DATABASE_URL: postgres://${POSTGRES_USER:-plinth}:${POSTGRES_PASSWORD:-CHANGE_ME}@postgres:5432/lldap
+      LLDAP_DATABASE_URL: postgres://${POSTGRES_USER:-commons}:${POSTGRES_PASSWORD:-CHANGE_ME}@postgres:5432/lldap
       LLDAP_HTTP_URL: http://lldap:17170
     ports:
       - "127.0.0.1:3890:3890"
       - "127.0.0.1:17170:17170"
     networks:
-      - plinth
+      - commons
 
   authelia-redis:
     image: redis:7-alpine
@@ -110,7 +110,7 @@ services:
     volumes:
       - authelia-redis-data:/data
     networks:
-      - plinth
+      - commons
 
   authelia:
     image: authelia/authelia:4.38
@@ -130,7 +130,7 @@ services:
     ports:
       - "127.0.0.1:9091:9091"
     networks:
-      - plinth
+      - commons
 
   nextcloud:
     image: nextcloud:34-apache
@@ -147,7 +147,7 @@ services:
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_DB: nextcloud
-      POSTGRES_USER: ${POSTGRES_USER:-plinth}
+      POSTGRES_USER: ${POSTGRES_USER:-commons}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME}
       NEXTCLOUD_ADMIN_USER: ${NEXTCLOUD_ADMIN_USER:-admin}
       NEXTCLOUD_ADMIN_PASSWORD: ${NEXTCLOUD_ADMIN_PASSWORD:-CHANGE_ME}
@@ -161,7 +161,7 @@ services:
     ports:
       - "127.0.0.1:8082:80"
     networks:
-      - plinth
+      - commons
 
   nocodb:
     image: nocodb/nocodb:2026.10.2
@@ -172,7 +172,7 @@ services:
       postgres-init:
         condition: service_completed_successfully
     environment:
-      NC_DB: pg://postgres:5432?u=${POSTGRES_USER:-plinth}&p=${POSTGRES_PASSWORD:-CHANGE_ME}&d=nocodb
+      NC_DB: pg://postgres:5432?u=${POSTGRES_USER:-commons}&p=${POSTGRES_PASSWORD:-CHANGE_ME}&d=nocodb
       NC_AUTH_JWT_SECRET: ${NOCODB_JWT_SECRET:-CHANGE_ME}
       NC_ADMIN_EMAIL: ${NOCODB_ADMIN_EMAIL:-admin@example.org}
       NC_ADMIN_PASSWORD: ${NOCODB_ADMIN_PASSWORD:-CHANGE_ME}
@@ -181,7 +181,7 @@ services:
     ports:
       - "127.0.0.1:8081:8080"
     networks:
-      - plinth
+      - commons
 
   stalwart:
     image: stalwartlabs/stalwart:0.15
@@ -201,10 +201,10 @@ services:
       - "127.0.0.1:993:993"
       - "127.0.0.1:8083:8080"
     networks:
-      - plinth
+      - commons
 
-  plinth-api:
-    image: plinth-api:local
+  commons-api:
+    image: commons-api:local
     build:
       context: ../..
       dockerfile_inline: |
@@ -217,7 +217,7 @@ services:
     working_dir: /app
     command: ["node", "apps/api/src/server.mjs"]
     environment:
-      <<: *plinth-env
+      <<: *commons-env
       HOST: 0.0.0.0
       PORT: "5000"
     ports:
@@ -228,25 +228,25 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - plinth
+      - commons
 
-  plinth-worker:
-    image: plinth-api:local
+  commons-worker:
+    image: commons-api:local
     restart: unless-stopped
     working_dir: /app
     command: ["node", "apps/api/src/worker.mjs"]
     environment:
-      <<: *plinth-env
-      PLINTH_WORKER_ID: ${PLINTH_WORKER_ID:-plinth-worker}
-      PLINTH_JOB_POLL_MS: ${PLINTH_JOB_POLL_MS:-500}
+      <<: *commons-env
+      COMMONS_WORKER_ID: ${COMMONS_WORKER_ID:-commons-worker}
+      COMMONS_JOB_POLL_MS: ${COMMONS_JOB_POLL_MS:-500}
     depends_on:
-      plinth-api:
+      commons-api:
         condition: service_started
     networks:
-      - plinth
+      - commons
 
-  plinth-web:
-    image: plinth-web:local
+  commons-web:
+    image: commons-web:local
     restart: unless-stopped
     build:
       context: ../..
@@ -268,22 +268,22 @@ services:
           '  location / { try_files $$uri /index.html; }' \
           '}' > /etc/nginx/conf.d/default.conf
     depends_on:
-      plinth-api:
+      commons-api:
         condition: service_started
     ports:
       - "127.0.0.1:8080:80"
     networks:
-      - plinth
+      - commons
 
   prometheus:
     image: prom/prometheus:v2.53.0
     restart: unless-stopped
     depends_on:
-      plinth-api:
+      commons-api:
         condition: service_started
     volumes:
       - ../monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ../monitoring/alerts.yml:/etc/prometheus/rules/plinth-alerts.yml:ro
+      - ../monitoring/alerts.yml:/etc/prometheus/rules/commons-alerts.yml:ro
       - prometheus-data:/prometheus
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -292,7 +292,7 @@ services:
     ports:
       - "127.0.0.1:9099:9090"
     networks:
-      - plinth
+      - commons
 
   grafana:
     image: grafana/grafana:11.2.0
@@ -312,10 +312,10 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     networks:
-      - plinth
+      - commons
 
 networks:
-  plinth:
+  commons:
     driver: bridge
 
 volumes:

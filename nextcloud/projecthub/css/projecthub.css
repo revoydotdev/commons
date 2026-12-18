@@ -1,5 +1,5 @@
 /**
- * Project Hub: Plinth palette on Nextcloud, plus the hub page.
+ * Project Hub: Commons palette on Nextcloud, plus the hub page.
  *
  * Depends on tokens.css (loaded globally first by LoadAssetsListener). No hex
  * literals live here; every colour, size, space and radius is a --ph-* token,

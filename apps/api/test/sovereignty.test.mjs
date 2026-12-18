@@ -1,13 +1,13 @@
 /**
  * Sovereignty route, metrics and ops summary over live HTTP.
  * @license AGPL-3.0-or-later
- * Copyright SL Revoy / Plinth contributors
+ * Copyright SL Revoy / Commons contributors
  */
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createPlinthApp } from '../src/app.mjs';
+import { createCommonsApp } from '../src/app.mjs';
 import { createUsageLedger } from '../../../packages/core/src/sovereignty.mjs';
 
 const NOW = Date.parse('2027-01-02T00:00:00.000Z');
@@ -30,7 +30,7 @@ const manifests = [{
 }];
 
 async function start(usageLedger) {
-  const app = createPlinthApp({
+  const app = createCommonsApp({
     config, enabledPlugins: [], plugins: [], usageLedger, manifests,
     sovereignty: { window: { hours: 24 }, clock: () => NOW },
   });
@@ -90,11 +90,11 @@ test('metrics expose inference share and external dependency counts', async () =
   const { app, base } = await start(ledgerWith([event()]));
   try {
     const text = await (await fetch(`${base}/api/metrics`)).text();
-    assert.match(text, /plinth_sovereignty_inference_share\{capability="ai-captions",owner="member"\} 1/);
-    assert.match(text, /plinth_sovereignty_inference_share\{capability="ai-captions",owner="unknown"\} 0/);
-    assert.match(text, /plinth_sovereignty_external_dependencies\{optional="true"\} 1/);
-    assert.match(text, /plinth_sovereignty_external_dependencies\{optional="false"\} 0/);
-    assert.match(text, /plinth_health_status/);
+    assert.match(text, /commons_sovereignty_inference_share\{capability="ai-captions",owner="member"\} 1/);
+    assert.match(text, /commons_sovereignty_inference_share\{capability="ai-captions",owner="unknown"\} 0/);
+    assert.match(text, /commons_sovereignty_external_dependencies\{optional="true"\} 1/);
+    assert.match(text, /commons_sovereignty_external_dependencies\{optional="false"\} 0/);
+    assert.match(text, /commons_health_status/);
   } finally {
     await app.close();
   }

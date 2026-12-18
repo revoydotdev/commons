@@ -5,9 +5,9 @@
 
 ## First look
 ```
-${PLINTH_HOST} "sudo journalctl -u plinth-synthetic-probe -n 60 --no-pager"
-${PLINTH_HOST} "curl -s http://127.0.0.1:5000/api/healthz | python3 -m json.tool"
-${PLINTH_HOST} "sudo tail -n 100 /var/www/${ORG_DOMAIN}/server/logs/error.log | grep -i member-cards"
+${COMMONS_HOST} "sudo journalctl -u commons-synthetic-probe -n 60 --no-pager"
+${COMMONS_HOST} "curl -s http://127.0.0.1:5000/api/healthz | python3 -m json.tool"
+${COMMONS_HOST} "sudo tail -n 100 /var/www/${ORG_DOMAIN}/server/logs/error.log | grep -i member-cards"
 ```
 
 ## Common causes

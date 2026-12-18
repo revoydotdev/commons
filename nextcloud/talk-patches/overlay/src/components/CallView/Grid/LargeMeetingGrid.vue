@@ -1,5 +1,5 @@
 <!--
-  - SPDX-FileCopyrightText: 2026 Plinth
+  - SPDX-FileCopyrightText: 2026 Commons
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
@@ -12,7 +12,7 @@
 		@dragover="onTileDragOver"
 		@drop="onTileDrop"
 		@dragend="onTileDragEnd">
-		<!-- Plinth 0068: the main tiles, a 2 x 2 (1 x 2 on a narrow call). Chosen by pickMainTiles. -->
+		<!-- Commons 0068: the main tiles, a 2 x 2 (1 x 2 on a narrow call). Chosen by pickMainTiles. -->
 		<div class="large-meeting__main" :style="mainStyle">
 			<div
 				v-for="model in mainModels"
@@ -85,7 +85,7 @@
 import LocalVideo from '../shared/LocalVideo.vue'
 import VideoVue from '../shared/VideoVue.vue'
 import { pickMainTiles, stripTileSize, stripVisibleRange, touchRecency } from '../../../utils/callTiling.js'
-// Plinth 0069: drag-to-swap order (per viewer)
+// Commons 0069: drag-to-swap order (per viewer)
 import { applyTileOrder, swapTiles } from '../../../utils/tileOrder.js'
 
 // Same gap as the grid (--grid-gap)
@@ -133,8 +133,8 @@ export default {
 			required: true,
 		},
 
-		// Plinth 0069: the viewer's saved tile order; empty means the default ordering
-		plinthTileOrder: {
+		// Commons 0069: the viewer's saved tile order; empty means the default ordering
+		commonsTileOrder: {
 			type: Array,
 			default: () => [],
 		},
@@ -146,8 +146,8 @@ export default {
 		return {
 			// Recent speakers, most recent first (touchRecency)
 			recency: [],
-			// Plinth 0069: the tile being dragged, while a drag is in progress
-			plinthDragPeerId: null,
+			// Commons 0069: the tile being dragged, while a drag is in progress
+			commonsDragPeerId: null,
 			// Peers the viewer promoted from the strip, most recent first
 			pinned: [],
 			mainIds: [],
@@ -181,10 +181,10 @@ export default {
 			return this.mainIds.map((id) => this.modelsById.get(id)).filter(Boolean)
 		},
 
-		// Plinth 0070: the strip follows the viewer's saved order, after the main tiles
+		// Commons 0070: the strip follows the viewer's saved order, after the main tiles
 		stripModels() {
 			const byId = new Map(this.callParticipantModels.map((model) => [model.attributes.peerId, model]))
-			return applyTileOrder([...byId.keys()], this.plinthTileOrder)
+			return applyTileOrder([...byId.keys()], this.commonsTileOrder)
 				.filter((id) => !this.mainIds.includes(id))
 				.map((id) => byId.get(id))
 		},
@@ -268,7 +268,7 @@ export default {
 			}
 		},
 
-		// Plinth 0069: drag one tile onto another to swap them. The two end up in the main area in
+		// Commons 0069: drag one tile onto another to swap them. The two end up in the main area in
 		// their new order, so the normal main/strip split keeps them there.
 		tileIdFrom(event) {
 			return event.target?.closest?.('[data-peer-id]')?.dataset.peerId ?? null
@@ -279,7 +279,7 @@ export default {
 			if (!id) {
 				return
 			}
-			this.plinthDragPeerId = id
+			this.commonsDragPeerId = id
 			event.dataTransfer?.setData('text/plain', id)
 			if (event.dataTransfer) {
 				event.dataTransfer.effectAllowed = 'move'
@@ -288,27 +288,27 @@ export default {
 
 		onTileDragOver(event) {
 			const id = this.tileIdFrom(event)
-			if (this.plinthDragPeerId && id && id !== this.plinthDragPeerId) {
+			if (this.commonsDragPeerId && id && id !== this.commonsDragPeerId) {
 				event.preventDefault()
 			}
 		},
 
 		onTileDrop(event) {
-			const from = this.plinthDragPeerId
+			const from = this.commonsDragPeerId
 			const to = this.tileIdFrom(event)
-			this.plinthDragPeerId = null
+			this.commonsDragPeerId = null
 			if (!from || !to || from === to) {
 				return
 			}
 			event.preventDefault()
-			const next = swapTiles(this.ids, this.plinthTileOrder, from, to)
+			const next = swapTiles(this.ids, this.commonsTileOrder, from, to)
 			this.pinned = next.slice(0, this.layout.main)
 			this.updateMain()
 			this.$emit('reorder', next)
 		},
 
 		onTileDragEnd() {
-			this.plinthDragPeerId = null
+			this.commonsDragPeerId = null
 		},
 
 		// Clicking a strip tile promotes it into the main area.

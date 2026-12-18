@@ -6,7 +6,7 @@ index a4b1402..d33db64 100644
  	;(event.target as HTMLInputElement).value = String(customInterval.value)
  }
  const recurrenceUntil = ref<Date | null>(null)
-+// Plinth: single-day by default; Multi-Day shows an end date (starts on the next day).
++// Commons: single-day by default; Multi-Day shows an end date (starts on the next day).
 +const multiDay = ref(false)
  const canScheduleMeeting = computed(() => {
  	return hasTalkFeature(props.token, 'schedule-meeting') && store.getters.isModerator && groupwareStore.writeableCalendars.length !== 0
@@ -23,7 +23,7 @@ index a4b1402..d33db64 100644
  watch(selectedDateTimeStart, () => debounceAdjustCurrentTimeRange('end'))
  watch(selectedDateTimeEnd, () => debounceAdjustCurrentTimeRange('start'))
  
-+// Plinth: single-day, the end is on the start's day; turning Multi-Day on proposes the next day.
++// Commons: single-day, the end is on the start's day; turning Multi-Day on proposes the next day.
 +watch(multiDay, (on) => {
 +	const next = new Date(selectedDateTimeEnd.value)
 +	const day = new Date(selectedDateTimeStart.value)
@@ -60,8 +60,8 @@ index a4b1402..d33db64 100644
  					v-model="newMeetingDescription"
  					resize="vertical"
  					labelOutside />
--				<!-- Plinth: separate date and time fields, and a Repeat option. -->
--				<!-- Plinth: 2x2 grid. Row 1 the dates, row 2 the times; From / To label the columns. -->
+-				<!-- Commons: separate date and time fields, and a Repeat option. -->
+-				<!-- Commons: 2x2 grid. Row 1 the dates, row 2 the times; From / To label the columns. -->
 -				<div class="calendar-meeting__grid">
 -					<h5 class="calendar-meeting__grid-head calendar-meeting__label">
 -						{{ t('spreed', 'From') }}
@@ -69,7 +69,7 @@ index a4b1402..d33db64 100644
 -					<h5 class="calendar-meeting__grid-head calendar-meeting__label">
 -						{{ t('spreed', 'To') }}
 -					</h5>
-+				<!-- Plinth: one Date line (a second date appears for Multi-Day) and one Time line (start to finish). -->
++				<!-- Commons: one Date line (a second date appears for Multi-Day) and one Time line (start to finish). -->
 +				<span id="calendar-meeting-date-label" class="calendar-meeting__label">{{ t('spreed', 'Date') }}</span>
 +				<div class="calendar-meeting__line" role="group" aria-labelledby="calendar-meeting-date-label">
  					<NcDateTimePickerNative

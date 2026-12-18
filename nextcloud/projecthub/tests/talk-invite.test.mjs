@@ -17,7 +17,7 @@ const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
 test('a Talk invitation gets Join, both times, repeat, and four add-to-calendar links', () => {
   const { html, plain } = out.talk;
   assert.match(html, />Join meeting<\/a>/);
-  // Plinth 1.26.0: through /join, so logged-out members are sent to the portal login and back
+  // Commons 1.26.0: through /join, so logged-out members are sent to the portal login and back
   assert.match(plain, /Join meeting: https:\/\/example\.org\/cloud\/apps\/projecthub\/join\/abc123xyz\n/);
   assert.match(plain, /Time: .*3:00 - 4:30 PM UTC \/ .*3:00 - 4:30 PM WET \(Europe\/Lisbon\)/);
   assert.match(html, /href="https:\/\/example\.org\/cloud\/settings\/user#vue-timezone-section">Set your default time zone<\/a>/);

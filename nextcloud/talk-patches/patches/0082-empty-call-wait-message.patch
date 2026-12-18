@@ -7,12 +7,12 @@ index da6dac4..25ad77f 100644
  				return t('spreed', 'Waiting for {user} to join the call', { user: this.conversation.displayName }, { escape: false })
  			}
 -			return t('spreed', 'Waiting for others to join the call …')
-+			// Plinth 0082: plainer wording, for members and guests alike
++			// Commons 0082: plainer wording, for members and guests alike
 +			return t('spreed', 'Please wait for others to join')
 +		},
 +
-+		// Plinth 0082: a guest is there to attend, so the empty call shows only the wait message, no invite prompt
-+		plinthIsGuest() {
++		// Commons 0082: a guest is there to attend, so the empty call shows only the wait message, no invite prompt
++		commonsIsGuest() {
 +			return this.conversation?.participantType === PARTICIPANT.TYPE.GUEST
  		},
  
@@ -22,7 +22,7 @@ index da6dac4..25ad77f 100644
  			}
  
 -			if (this.isPasswordRequestConversation || this.isFileConversation) {
-+			if (this.isPasswordRequestConversation || this.isFileConversation || this.plinthIsGuest) {
++			if (this.isPasswordRequestConversation || this.isFileConversation || this.commonsIsGuest) {
  				return ''
  			}
  
@@ -31,7 +31,7 @@ index da6dac4..25ad77f 100644
  
  		showLink() {
 -			return this.isPublicConversation && !this.isPasswordRequestConversation && !this.isFileConversation
-+			return this.isPublicConversation && !this.isPasswordRequestConversation && !this.isFileConversation && !this.plinthIsGuest
++			return this.isPublicConversation && !this.isPasswordRequestConversation && !this.isFileConversation && !this.commonsIsGuest
  		},
  	},
  

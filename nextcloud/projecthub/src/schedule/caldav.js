@@ -374,7 +374,7 @@ export function buildIcs(event) {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Plinth ProjectHub//EN',
+    'PRODID:-//Commons ProjectHub//EN',
     'BEGIN:VEVENT',
     `UID:${escapeText(event.uid)}`,
     `DTSTAMP:${fmtUtc(new Date())}`,

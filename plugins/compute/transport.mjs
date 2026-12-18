@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 /**
  * Default transport: an in-memory long-poll queue. Nodes call poll() over an
  * outbound HTTPS request and receive a job or hint; they post the answer with

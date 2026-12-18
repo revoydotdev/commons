@@ -4,11 +4,11 @@ index af0f925..4f0ae3d 100644
 +++ b/src/components/TopBar/PublicLinkButton.vue
 @@ -1,8 +1,8 @@
  <!--
-   - Plinth: "Public link" for a group's Talk room (global admins only).
--  - Plinth 0036: it puts a password on the group's own chat, so people without an account
+   - Commons: "Public link" for a group's Talk room (global admins only).
+-  - Commons 0036: it puts a password on the group's own chat, so people without an account
 -  - join this conversation and its calls with the link and the password.
 -  - Backed by ProjectHub: /apps/projecthub/api/public-room (status, create, password).
-+  - Plinth 0050: it shows the group's own chat link with a copy button, no password and no
++  - Commons 0050: it shows the group's own chat link with a copy button, no password and no
 +  - waiting room.
 +  - Backed by ProjectHub: /apps/projecthub/api/public-room (status).
  -->

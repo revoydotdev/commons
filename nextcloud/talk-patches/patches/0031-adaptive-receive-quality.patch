@@ -6,7 +6,7 @@ index 49c2f4d..114d183 100644
  import { useParticipantsPip } from '../../composables/useParticipantsPip.ts'
  import { SIMULCAST } from '../../constants.ts'
  
--// Plinth 0028: above this many other participants, thumbnails drop below the top layer to
+-// Commons 0028: above this many other participants, thumbnails drop below the top layer to
 -// spare viewers' downlink and decoders.
 -const FULL_RATE_MAX_REMOTE = 8
  import { fetchPeers } from '../../services/callsService.ts'
@@ -15,7 +15,7 @@ index 49c2f4d..114d183 100644
  import { useCallViewStore } from '../../stores/callView.ts'
  import { useSettingsStore } from '../../stores/settings.ts'
  import { callParticipantCollection, localCallParticipantModel, localMediaModel } from '../../utils/webrtc/index.js'
-+import { initialLevel as plinthInitialReceiveLevel, startGovernor as plinthStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
++import { initialLevel as commonsInitialReceiveLevel, startGovernor as commonsStartReceiveGovernor } from '../../utils/webrtc/ReceivedVideoQualityGovernor.js'
  import RemoteVideoBlocker from '../../utils/webrtc/RemoteVideoBlocker.js'
  import { placeholderImage, placeholderModel, placeholderName, placeholderSharedData } from './Grid/gridPlaceholders.ts'
  import { useWakeLock } from './useWakeLock.ts'
@@ -23,8 +23,8 @@ index 49c2f4d..114d183 100644
  
  	data() {
  		return {
-+			// Plinth 0031: this viewer's receive level (0 = every tile at the top layer), set by the governor.
-+			plinthReceiveLevel: 0,
++			// Commons 0031: this viewer's receive level (0 = every tile at the top layer), set by the governor.
++			commonsReceiveLevel: 0,
  			screens: [],
  			sharedDatas: {},
  			raisedHandUnwatchers: {},
@@ -32,8 +32,8 @@ index 49c2f4d..114d183 100644
  
  		callParticipantModels(models) {
  			this.updateDataFromCallParticipantModels(models)
--			// Plinth 0028: crossing the full-rate ceiling changes every tile's layer.
-+			// Plinth 0028/0031: re-apply the receive level to every tile when participants change.
+-			// Commons 0028: crossing the full-rate ceiling changes every tile's layer.
++			// Commons 0028/0031: re-apply the receive level to every tile when participants change.
  			this.adjustSimulcastQuality()
  		},
  
@@ -42,16 +42,16 @@ index 49c2f4d..114d183 100644
  
  		subscribe('switch-screen-to-id', this._switchScreenToId)
 +
-+		// Plinth 0031: adapt received layers to this viewer's connection and device.
-+		this.plinthReceiveLevel = plinthInitialReceiveLevel(this.callParticipantModels.length, navigator.connection)
-+		this.plinthReceiveGovernor = plinthStartReceiveGovernor({
-+			level: this.plinthReceiveLevel,
++		// Commons 0031: adapt received layers to this viewer's connection and device.
++		this.commonsReceiveLevel = commonsInitialReceiveLevel(this.callParticipantModels.length, navigator.connection)
++		this.commonsReceiveGovernor = commonsStartReceiveGovernor({
++			level: this.commonsReceiveLevel,
 +			getPeerConnections: () => this.callParticipantModels
 +				.map((model) => model.get('peer')?.pc)
 +				.filter(Boolean),
 +			onLevelChange: (level, reason, sample) => {
-+				console.info('[Plinth] received video level ' + this.plinthReceiveLevel + ' -> ' + level + ' (' + reason + ')', sample)
-+				this.plinthReceiveLevel = level
++				console.info('[Commons] received video level ' + this.commonsReceiveLevel + ' -> ' + level + ' (' + reason + ')', sample)
++				this.commonsReceiveLevel = level
 +				this.adjustSimulcastQuality()
 +			},
 +		})
@@ -59,7 +59,7 @@ index 49c2f4d..114d183 100644
  	},
  
  	beforeUnmount() {
-+		this.plinthReceiveGovernor?.stop()
++		this.commonsReceiveGovernor?.stop()
  		// Call ended or view replaced: the tiles must unmount so they release their visibility counts
  		this.pip.close()
  		this.debounceFetchPeers.clear?.()
@@ -67,7 +67,7 @@ index 49c2f4d..114d183 100644
  		},
  
  		adjustSimulcastQualityForParticipant(callParticipantModel) {
--			// Plinth 0028: with up to FULL_RATE_MAX_REMOTE other participants every tile receives the
+-			// Commons 0028: with up to FULL_RATE_MAX_REMOTE other participants every tile receives the
 -			// top layer, so promoting a tile to the main view never waits for a layer switch (the SFU
 -			// switches only on the next keyframe, which showed a stretched low layer for 5-10 s).
 -			if (this.callParticipantModels.length <= FULL_RATE_MAX_REMOTE) {
@@ -80,12 +80,12 @@ index 49c2f4d..114d183 100644
 -				callParticipantModel.setSimulcastVideoQuality(SIMULCAST.MEDIUM, SIMULCAST.HIGH)
 -			} else if (this.sharedDatas[callParticipantModel.attributes.peerId].promoted || this.selectedVideoPeerId === callParticipantModel.attributes.peerId) {
 -				callParticipantModel.setSimulcastVideoQuality(SIMULCAST.HIGH, SIMULCAST.HIGH)
-+			// Plinth 0031 (replaces 0028's fixed cap of 8): every tile receives the top layer, so
++			// Commons 0031 (replaces 0028's fixed cap of 8): every tile receives the top layer, so
 +			// promoting a tile never waits for the SFU to switch layers at the next keyframe (the
 +			// stretched low layer showed for 5-10 s). The receive governor steps this viewer down when
 +			// their own stats show trouble: 1 = other tiles medium, 2 = other tiles low, 3 = main medium too.
 +			// Always use the high temporal layer, as a low frame rate looks bad.
-+			const level = this.plinthReceiveLevel
++			const level = this.commonsReceiveLevel
 +			const peerId = callParticipantModel.attributes.peerId
 +			const isMain = !this.isGrid && (this.sharedDatas[peerId]?.promoted || this.selectedVideoPeerId === peerId)
 +			let spatial
@@ -94,7 +94,7 @@ index 49c2f4d..114d183 100644
 +			} else if (isMain) {
 +				spatial = level >= 3 ? SIMULCAST.MEDIUM : SIMULCAST.HIGH
  			} else {
--				// Plinth 0028: medium, not low, so a promotion starts from a usable picture.
+-				// Commons 0028: medium, not low, so a promotion starts from a usable picture.
 -				callParticipantModel.setSimulcastVideoQuality(SIMULCAST.MEDIUM, SIMULCAST.HIGH)
 +				spatial = level === 1 ? SIMULCAST.MEDIUM : SIMULCAST.LOW
  			}
@@ -109,7 +109,7 @@ index 0000000..a0fdc91
 +++ b/src/utils/webrtc/ReceivedVideoQualityGovernor.js
 @@ -0,0 +1,233 @@
 +/**
-+ * Plinth 0031: per-viewer adaptive receive quality.
++ * Commons 0031: per-viewer adaptive receive quality.
 + *
 + * Every remote camera is received at the top simulcast layer by default, so promoting a tile to the
 + * main view never waits for the SFU to switch layers at the next keyframe. That costs downlink and

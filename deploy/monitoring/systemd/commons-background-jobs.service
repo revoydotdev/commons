@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Commons contributors
+#
+# Install as /etc/systemd/system/commons-background-jobs.service.
+# Configuration comes from /etc/commons/commons.env (ORG_DOMAIN, COMMONS_ROOT,
+# TEXTFILE_DIR, and the optional COMMONS_DATABASE_URL / COMMONS_DB_* variables).
+[Unit]
+Description=Commons durable background-job probe (textfile metric)
+After=postgresql.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/commons/commons.env
+# Root: needs write access to the node_exporter textfile collector directory
+# and the configured database credentials.
+ExecStart=/bin/bash ${COMMONS_ROOT}/deploy/monitoring/probes/check-background-jobs.sh

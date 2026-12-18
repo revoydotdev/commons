@@ -1,6 +1,6 @@
 /**
- * Composition-only Plinth API application.
- * Wires @plinth/core, the four Plinth modules, and the allowlisted plugins.
+ * Composition-only Commons API application.
+ * Wires @commons/core, the four Commons modules, and the allowlisted plugins.
  * @license AGPL-3.0-or-later
  */
 
@@ -76,7 +76,7 @@ export function normalizeConfig(config = {}) {
   const input = config && typeof config === 'object' ? config : {};
   const source = input.org && typeof input.org === 'object' ? input.org : input;
 
-  const name = firstNonEmpty(source.name, source.orgName, 'Plinth Organization');
+  const name = firstNonEmpty(source.name, source.orgName, 'Commons Organization');
   const slug = firstNonEmpty(source.slug, source.orgSlug, 'example');
   const domain = firstNonEmpty(source.domain, source.orgDomain, 'example.org');
   const shortName = firstNonEmpty(source.shortName, source.orgShortName, name);
@@ -303,7 +303,7 @@ function methodNotAllowed(res, allowed) {
 }
 
 /**
- * Create a Plinth API application.
+ * Create a Commons API application.
  * @param {{
  *   config: object,
  *   enabledPlugins?: string[],
@@ -313,7 +313,7 @@ function methodNotAllowed(res, allowed) {
  *   commands?: object,
  * }} options
  */
-export function createPlinthApp({
+export function createCommonsApp({
   config,
   enabledPlugins = ['nocodb', 'nextcloud', 'mail'],
   identity,
@@ -484,7 +484,7 @@ export function createPlinthApp({
   /**
    * Access rules for the extended routes. /api/auth/* is open (login has no session yet; refresh
    * and logout carry their own cookies). Forum status needs any signed-in member. Webmail and
-   * listserv are admin-only: a group-admin session or PLINTH_ADMIN_TOKEN as a bearer token.
+   * listserv are admin-only: a group-admin session or COMMONS_ADMIN_TOKEN as a bearer token.
    * Returns null to allow, else a response to send.
    */
   async function extendedDenial(req, pathname) {
@@ -610,9 +610,9 @@ export function createPlinthApp({
     }
     if (typeof text !== 'string' || text.trim().length === 0) {
       text = [
-        '# HELP plinth_up API process is running.',
-        '# TYPE plinth_up gauge',
-        'plinth_up 1',
+        '# HELP commons_up API process is running.',
+        '# TYPE commons_up gauge',
+        'commons_up 1',
         '',
       ].join('\n');
     }
@@ -830,4 +830,4 @@ export function createPlinthApp({
   return { handler, start, close, ctx };
 }
 
-export default createPlinthApp;
+export default createCommonsApp;

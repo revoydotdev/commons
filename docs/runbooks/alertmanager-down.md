@@ -5,9 +5,9 @@ Prometheus can't scrape Alertmanager (`up{job="alertmanager"}` absent/0) for ≥
 
 ## First look
 ```
-${PLINTH_HOST} "sudo systemctl status alertmanager --no-pager | head -20"
-${PLINTH_HOST} "sudo journalctl -u alertmanager -n 60 --no-pager"
-${PLINTH_HOST} "sudo amtool check-config /etc/alertmanager/alertmanager.yml"
+${COMMONS_HOST} "sudo systemctl status alertmanager --no-pager | head -20"
+${COMMONS_HOST} "sudo journalctl -u alertmanager -n 60 --no-pager"
+${COMMONS_HOST} "sudo amtool check-config /etc/alertmanager/alertmanager.yml"
 ```
 
 ## Common causes

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 /**
  * Node registry. Nodes dial in (nothing here connects to a node), hold a lease
  * renewed by heartbeats, and become unavailable when heartbeats stop. They are

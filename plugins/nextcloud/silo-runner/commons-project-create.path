@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright SL Revoy / Commons contributors
+#
+# Install as /etc/systemd/system/commons-project-create.path and enable it.
+# Watches the request spool; a new request starts the runner service.
+
+[Unit]
+Description=Watch the Commons Nextcloud project-creation request spool
+
+[Path]
+DirectoryNotEmpty=/var/spool/commons-project-create/requests
+Unit=commons-project-create-runner.service
+
+[Install]
+WantedBy=multi-user.target

@@ -1,5 +1,5 @@
 /**
- * Plinth mail integration plugin.
+ * Commons mail integration plugin.
  *
  * Provides reply-relay address helpers, mailbox provisioning effects, and
  * mail-admin reconciliation across the preview, SMTP, and Mailgun transports.

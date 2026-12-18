@@ -1,5 +1,5 @@
 /**
- * Plinth 0069: the viewer's own tile order in a call. Per viewer only: nothing is signalled to anyone.
+ * Commons 0069: the viewer's own tile order in a call. Per viewer only: nothing is signalled to anyone.
  *
  * The order is a list of peer ids in the order the viewer put the tiles. Peers that are not in the list
  * (new participants) append in their natural order; peers that left drop out. Stored in localStorage per
@@ -8,7 +8,7 @@
  * Pure functions, unit-tested in tests/tile-order.test.mjs.
  */
 
-export const TILE_ORDER_STORAGE_KEY = 'plinth.callTileOrder'
+export const TILE_ORDER_STORAGE_KEY = 'commons.callTileOrder'
 export const TILE_ORDER_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
 
 /**
@@ -161,7 +161,7 @@ export function saveTileOrder(storage, token, order, now) {
 }
 
 /**
- * Plinth 0078: the viewer's own tile takes part in the order under this id, so a tile can be swapped with
+ * Commons 0078: the viewer's own tile takes part in the order under this id, so a tile can be swapped with
  * it (in a two-person call it is the only other tile). It is drawn separately from the peers' tiles, so its
  * place comes from the CSS `order` that pageTileCssOrder gives every tile on the page.
  */

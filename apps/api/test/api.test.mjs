@@ -1,12 +1,12 @@
 /**
- * Live HTTP integration tests for the Plinth API composition.
+ * Live HTTP integration tests for the Commons API composition.
  * @license AGPL-3.0-or-later
  */
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createPlinthApp } from '../src/app.mjs';
+import { createCommonsApp } from '../src/app.mjs';
 
 function makeConfig() {
   return {
@@ -46,7 +46,7 @@ const ADMIN_ACTOR = Object.freeze({
 });
 
 async function startApp(options) {
-  const app = createPlinthApp(options);
+  const app = createCommonsApp(options);
   const server = await app.start(0, '127.0.0.1');
   const address = server.address();
   const baseUrl = `http://127.0.0.1:${address.port}`;
@@ -205,7 +205,7 @@ test('CMS draft -> publish over live HTTP and revisions retained', async () => {
   try {
     const draftRes = await requestJson(baseUrl, '/api/cms/blocks/home/draft', {
       method: 'PUT',
-      body: { html: '<h1>Welcome to Plinth</h1>', actor: ADMIN_ACTOR },
+      body: { html: '<h1>Welcome to Commons</h1>', actor: ADMIN_ACTOR },
     });
     assert.equal(draftRes.status, 200, `draft status: ${draftRes.text}`);
 
@@ -220,7 +220,7 @@ test('CMS draft -> publish over live HTTP and revisions retained', async () => {
     const blocks = asArray(blocksRes.data);
     assert.ok(blocks.length >= 1, `expected blocks, got ${blocksRes.text}`);
     assert.ok(blocksRes.text.includes('home'), `expected home block: ${blocksRes.text}`);
-    assert.ok(blocksRes.text.includes('Welcome to Plinth'), `expected published html: ${blocksRes.text}`);
+    assert.ok(blocksRes.text.includes('Welcome to Commons'), `expected published html: ${blocksRes.text}`);
 
     const revisions = await Promise.resolve(app.ctx.cms.revisions('home'));
     assert.ok(Array.isArray(revisions) ? revisions.length >= 1 : Object.keys(revisions ?? {}).length >= 1);

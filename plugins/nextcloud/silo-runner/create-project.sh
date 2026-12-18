@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
-# create-project.sh - provision the Nextcloud side of a Plinth project silo.
+# create-project.sh - provision the Nextcloud side of a Commons project silo.
 #
 # Creates or reconciles, idempotently, a project group set, a Circle, a
 # Collectives collective, a Groupfolder mounted at the collective name, and a
@@ -21,37 +21,37 @@
 #   1   provisioning or verification failed
 #
 # All names/prefixes/paths are configurable through environment variables (see
-# /etc/plinth/silo-runner.env or README.md). Set PLINTH_DRY_RUN=1 to print the
+# /etc/commons/silo-runner.env or README.md). Set COMMONS_DRY_RUN=1 to print the
 # planned occ commands without changing anything.
 
 set -euo pipefail
 export LC_ALL=C
 umask 022
 
-DRY_RUN="${PLINTH_DRY_RUN:-0}"
-NEXTCLOUD_ROOT="${PLINTH_NEXTCLOUD_ROOT:-/var/www/nextcloud}"
-PHP_BIN="${PLINTH_PHP_BIN:-php}"
-OCC_COMMAND="${PLINTH_OCC_COMMAND:-$PHP_BIN $NEXTCLOUD_ROOT/occ}"
+DRY_RUN="${COMMONS_DRY_RUN:-0}"
+NEXTCLOUD_ROOT="${COMMONS_NEXTCLOUD_ROOT:-/var/www/nextcloud}"
+PHP_BIN="${COMMONS_PHP_BIN:-php}"
+OCC_COMMAND="${COMMONS_OCC_COMMAND:-$PHP_BIN $NEXTCLOUD_ROOT/occ}"
 read -r -a OCC_PREFIX <<< "$OCC_COMMAND"
 OCC_CMD="${OCC_PREFIX[0]}"
 
-PROJECT_GROUP_PREFIX="${PLINTH_PROJECT_GROUP_PREFIX:-proj-}"
-CAPABILITY_GROUP_PREFIX="${PLINTH_CAPABILITY_GROUP_PREFIX:-cap-}"
-ACTIVE_TIER_GROUP_PREFIX="${PLINTH_ACTIVE_TIER_GROUP_PREFIX:-tier-active-}"
-ADMIN_GROUP="${PLINTH_ADMIN_GROUP:-org-admins}"
-MEMBER_GROUP="${PLINTH_MEMBERS_GROUP:-org-members}"
-PROJECT_ADMIN_GROUP="${PLINTH_PROJECT_ADMIN_GROUP:-${PROJECT_GROUP_PREFIX}admin}"
+PROJECT_GROUP_PREFIX="${COMMONS_PROJECT_GROUP_PREFIX:-proj-}"
+CAPABILITY_GROUP_PREFIX="${COMMONS_CAPABILITY_GROUP_PREFIX:-cap-}"
+ACTIVE_TIER_GROUP_PREFIX="${COMMONS_ACTIVE_TIER_GROUP_PREFIX:-tier-active-}"
+ADMIN_GROUP="${COMMONS_ADMIN_GROUP:-org-admins}"
+MEMBER_GROUP="${COMMONS_MEMBERS_GROUP:-org-members}"
+PROJECT_ADMIN_GROUP="${COMMONS_PROJECT_ADMIN_GROUP:-${PROJECT_GROUP_PREFIX}admin}"
 
-COLLECTIVE_PREFIX="${PLINTH_COLLECTIVE_PREFIX:-}"
-GROUPFOLDER_PREFIX="${PLINTH_GROUPFOLDER_PREFIX:-}"
-TALK_ROOM_SUFFIX="${PLINTH_TALK_ROOM_SUFFIX:- – Chat}"
+COLLECTIVE_PREFIX="${COMMONS_COLLECTIVE_PREFIX:-}"
+GROUPFOLDER_PREFIX="${COMMONS_GROUPFOLDER_PREFIX:-}"
+TALK_ROOM_SUFFIX="${COMMONS_TALK_ROOM_SUFFIX:- – Chat}"
 
-GROUPFOLDER_ADMIN_PERMS="${PLINTH_GROUPFOLDER_ADMIN_PERMS:-read,write,share,delete,manage}"
-GROUPFOLDER_EDIT_PERMS="${PLINTH_GROUPFOLDER_EDIT_PERMS:-read,write,share,delete}"
-GROUPFOLDER_READ_PERMS="${PLINTH_GROUPFOLDER_READ_PERMS:-read}"
+GROUPFOLDER_ADMIN_PERMS="${COMMONS_GROUPFOLDER_ADMIN_PERMS:-read,write,share,delete,manage}"
+GROUPFOLDER_EDIT_PERMS="${COMMONS_GROUPFOLDER_EDIT_PERMS:-read,write,share,delete}"
+GROUPFOLDER_READ_PERMS="${COMMONS_GROUPFOLDER_READ_PERMS:-read}"
 
-REQUIRE_NEXTCLOUD_USER="${PLINTH_REQUIRE_NEXTCLOUD_USER:-0}"
-NEXTCLOUD_USER="${PLINTH_NEXTCLOUD_USER:-nextcloud}"
+REQUIRE_NEXTCLOUD_USER="${COMMONS_REQUIRE_NEXTCLOUD_USER:-0}"
+NEXTCLOUD_USER="${COMMONS_NEXTCLOUD_USER:-nextcloud}"
 
 log() {
     echo "create-project: $*"
@@ -72,7 +72,7 @@ usage() {
 Usage: create-project.sh NAME SLUG GROUP_LIST
        create-project.sh --name NAME --slug SLUG --groups GROUP_LIST
 
-Provision a Plinth project silo in Nextcloud (groups, Circle, Collective,
+Provision a Commons project silo in Nextcloud (groups, Circle, Collective,
 Groupfolder, Talk room) and verify the result.
 
   NAME        Display name, 1-80 chars of letters, digits, space, . _ & ' -
@@ -80,11 +80,11 @@ Groupfolder, Talk room) and verify the result.
   GROUP_LIST  Comma-separated groups (1-6). Must include proj-<slug>.
 
 Configure prefixes, paths, and Talk room naming via environment variables:
-PLINTH_NEXTCLOUD_ROOT, PLINTH_PHP_BIN, PLINTH_OCC_COMMAND,
-PLINTH_PROJECT_GROUP_PREFIX, PLINTH_CAPABILITY_GROUP_PREFIX,
-PLINTH_ACTIVE_TIER_GROUP_PREFIX, PLINTH_ADMIN_GROUP, PLINTH_MEMBERS_GROUP,
-PLINTH_PROJECT_ADMIN_GROUP, PLINTH_COLLECTIVE_PREFIX, PLINTH_GROUPFOLDER_PREFIX,
-PLINTH_TALK_ROOM_SUFFIX, PLINTH_DRY_RUN, PLINTH_REQUIRE_NEXTCLOUD_USER.
+COMMONS_NEXTCLOUD_ROOT, COMMONS_PHP_BIN, COMMONS_OCC_COMMAND,
+COMMONS_PROJECT_GROUP_PREFIX, COMMONS_CAPABILITY_GROUP_PREFIX,
+COMMONS_ACTIVE_TIER_GROUP_PREFIX, COMMONS_ADMIN_GROUP, COMMONS_MEMBERS_GROUP,
+COMMONS_PROJECT_ADMIN_GROUP, COMMONS_COLLECTIVE_PREFIX, COMMONS_GROUPFOLDER_PREFIX,
+COMMONS_TALK_ROOM_SUFFIX, COMMONS_DRY_RUN, COMMONS_REQUIRE_NEXTCLOUD_USER.
 EOF
 }
 

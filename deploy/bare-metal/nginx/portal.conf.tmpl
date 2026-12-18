@@ -1,10 +1,10 @@
-# Snapshot of the live nginx site config on ${PLINTH_HOST}:
+# Snapshot of the live nginx site config on ${COMMONS_HOST}:
 #   /etc/nginx/sites-enabled/${ORG_DOMAIN}.conf
 # Committed for repo<->prod parity. Re-captured 2026-08-05; every directive is
 # verified identical to live — the ONLY delta is this explanatory header, which
 # the live file does not carry (compare with:
 #   diff <(grep -vE '^\s*#|^\s*$' live.conf) <(grep -vE '^\s*#|^\s*$' this.conf)
-# ). SSL keys are referenced by path (not embedded). Edit live via ${PLINTH_HOST} +
+# ). SSL keys are referenced by path (not embedded). Edit live via ${COMMONS_HOST} +
 # 'nginx -t' + reload, then re-sync this copy.
 #
 # NOTE: /etc/nginx/sites-enabled/<name>.conf is a REAL FILE, not a symlink into
@@ -260,7 +260,7 @@ server {
     access_log /var/log/nginx/access.log main_uri;
     # Privacy-minimized timing stream: no URI, client IP, referrer, or user agent.
     # Correlate with Node's route-template completion log via $request_id.
-    access_log /var/log/nginx/plinth-timing.json plinth_timed_json;
+    access_log /var/log/nginx/commons-timing.json commons_timed_json;
     error_log /var/log/nginx/error.log;
 
     # Global Security Headers
@@ -274,8 +274,8 @@ server {
     add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()" always;
 
     # Learning (plugins/learning): Moodle in an isolated, loopback-bound container.
-    # PLINTH_LEARN_PORT in plugins/learning/infra/.env must match the port below, and
-    # PLINTH_LEARN_URL must be https://${ORG_DOMAIN}/learn (Moodle's canonical wwwroot).
+    # COMMONS_LEARN_PORT in plugins/learning/infra/.env must match the port below, and
+    # COMMONS_LEARN_URL must be https://${ORG_DOMAIN}/learn (Moodle's canonical wwwroot).
     # Not behind forward-auth on purpose: guest preview must work without a session, and
     # members sign in to Moodle itself (LDAP, same directory). Remove this block if the
     # learning plugin is not deployed. Uploads above 32m need client_max_body_size raised
@@ -395,7 +395,7 @@ server {
     # percent-encoding primitive — no njs, no lua, no set-misc (verified
     # 2026-09-03 against `nginx -V`). That is why `rd=$target_url` nests raw
     # today: for a forum deep link the value is
-    # `https://forum.…/plinth-sso?next=/c/general`, whose inner `?` Authelia
+    # `https://forum.…/commons-sso?next=/c/general`, whose inner `?` Authelia
     # reads as the end of rd, dropping the `next=`. It is also why the
     # /api/nocodb-sso 401 below throws its URL away and passes a bare tool
     # identifier instead. A cookie value has no such nesting problem, and it
@@ -410,7 +410,7 @@ server {
         set $sso_return $arg_rd;
         if ($sso_return = "") { set $sso_return "$scheme://$http_host$request_uri"; }
 
-        add_header Set-Cookie "plinth_sso_return=$sso_return; Domain=.${ORG_DOMAIN}; Path=/; Max-Age=600; Secure; SameSite=Lax" always;
+        add_header Set-Cookie "commons_sso_return=$sso_return; Domain=.${ORG_DOMAIN}; Path=/; Max-Age=600; Secure; SameSite=Lax" always;
         return 302 https://$http_host/login?resume=sso;
     }
 
@@ -422,7 +422,7 @@ server {
     # may still be percent-encoded — the SPA decodes defensively and falls
     # back to the tool root if it does not validate.
     location @sso_capture_nocodb {
-        add_header Set-Cookie "plinth_sso_return=$arg_next; Domain=.${ORG_DOMAIN}; Path=/; Max-Age=600; Secure; SameSite=Lax" always;
+        add_header Set-Cookie "commons_sso_return=$arg_next; Domain=.${ORG_DOMAIN}; Path=/; Max-Age=600; Secure; SameSite=Lax" always;
         return 302 https://$http_host/sso-expired?tool=nocodb;
     }
 
@@ -526,7 +526,7 @@ server {
     # window (30m) open for as long as a portal tab is alive.
     #
     # The portal SPA refreshes its OWN JWT every 5 minutes against
-    # plinth-auth-api. That request never traverses Authelia, so Authelia saw no
+    # commons-auth-api. That request never traverses Authelia, so Authelia saw no
     # activity and reaped the session at 30m while the portal session (7d
     # refresh TTL) stayed valid. The user then clicked a Nextcloud or NocoDB
     # tile and was bounced with no explanation. Confirmed on prod 2026-08-18.
@@ -593,7 +593,7 @@ server {
         # 2026-09-03: the tool identifier stays — it is still what picks the
         # right resume builder — but "resumes the original destination" was
         # only ever true of the tool root. The user's actual `next=` (a
-        # specific base or table) died here. It now rides the plinth_sso_return
+        # specific base or table) died here. It now rides the commons_sso_return
         # cookie instead, which has no nesting problem, and /sso-expired
         # prefers it over the hardcoded builder when it validates.
         error_page 401 = @sso_capture_nocodb;
@@ -617,7 +617,7 @@ server {
     # NocoDB on any direct /nocodb/... bookmark, and A's cookie outlived A's
     # portal logout for up to 24h. The bridge's GET /verify now asks Authelia
     # who is signed in and compares an HMAC tag set at mint time (cookie
-    # plinth_nc_sub). No session cookie => 204 (guest, nothing to bind).
+    # commons_nc_sub). No session cookie => 204 (guest, nothing to bind).
     # Mismatch, or no Authelia session => 401 => @nocodb_rebridge.
     location = /_nocodb_bind {
         internal;
@@ -872,7 +872,7 @@ server {
     # NocoDB's current Vue router canonicalizes the Default Workspace to a
     # root-level path (/${NOCODB_WORKSPACE_ID}[/...]) even though the application booted at
     # /nocodb/. Client-side navigation works, but a hard reload previously fell
-    # through to the Plinth SPA and produced its generic baseline error.
+    # through to the Commons SPA and produced its generic baseline error.
     # Scope this to the configured workspace id only; never capture arbitrary
     # root-level slugs that belong to the portal.
     location ~ ^/${NOCODB_WORKSPACE_ID}(?:/|$) {
@@ -985,7 +985,7 @@ server {
         # boots there and the injected script remains alive across Vue's
         # root-level client-side route changes. The root workspace proxy does
         # not serve SPA HTML on its own.
-        sub_filter '</head>' "<script>(function(){var a='plinth-nocodb-sso-handoff-at',c='plinth-nocodb-sso-recover-count',w=300000,m=2,t=null,r=false,q=true;function token(){try{var s=JSON.parse(localStorage.getItem('nocodb-gui-v2')||'{}');return !!(s&&s.token);}catch(e){return false;}}function stop(){q=false;if(t!==null)window.clearInterval(t);}function clear(){try{sessionStorage.removeItem(a);sessionStorage.removeItem(c);}catch(e){}}function fail(){if(document.getElementById('plinth-nocodb-sso-recovery'))return;var d=document.createElement('div');d.id='plinth-nocodb-sso-recovery';d.setAttribute('role','alert');d.style.cssText='position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:#0b0b0e;color:#eee;font:16px/1.5 sans-serif;text-align:center';d.textContent='We could not finish signing you in. The most common cause is the date and time on this device being set wrong -- check your clock settings, then click Database in the portal to try again.';(document.body||document.documentElement).appendChild(d);stop();}function check(){if(r)return;var now=Date.now(),at=Number(sessionStorage.getItem(a));if(location.pathname.indexOf('/${NOCODB_WORKSPACE_ID}')===0&&token()){clear();stop();return;}if(!Number.isFinite(at)||now-at<0||now-at>=w){clear();stop();return;}if(location.pathname!='/signin')return;var n=Number(sessionStorage.getItem(c)||'0');if(!Number.isFinite(n)||n<0)n=0;if(n>=m){fail();return;}r=true;sessionStorage.setItem(c,String(n+1));window.location.replace('/api/nocodb-sso?next=/nocodb/&recover=1');}try{check();if(q)t=window.setInterval(check,250);}catch(e){clear();stop();}})();</script></head>";
+        sub_filter '</head>' "<script>(function(){var a='commons-nocodb-sso-handoff-at',c='commons-nocodb-sso-recover-count',w=300000,m=2,t=null,r=false,q=true;function token(){try{var s=JSON.parse(localStorage.getItem('nocodb-gui-v2')||'{}');return !!(s&&s.token);}catch(e){return false;}}function stop(){q=false;if(t!==null)window.clearInterval(t);}function clear(){try{sessionStorage.removeItem(a);sessionStorage.removeItem(c);}catch(e){}}function fail(){if(document.getElementById('commons-nocodb-sso-recovery'))return;var d=document.createElement('div');d.id='commons-nocodb-sso-recovery';d.setAttribute('role','alert');d.style.cssText='position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:#0b0b0e;color:#eee;font:16px/1.5 sans-serif;text-align:center';d.textContent='We could not finish signing you in. The most common cause is the date and time on this device being set wrong -- check your clock settings, then click Database in the portal to try again.';(document.body||document.documentElement).appendChild(d);stop();}function check(){if(r)return;var now=Date.now(),at=Number(sessionStorage.getItem(a));if(location.pathname.indexOf('/${NOCODB_WORKSPACE_ID}')===0&&token()){clear();stop();return;}if(!Number.isFinite(at)||now-at<0||now-at>=w){clear();stop();return;}if(location.pathname!='/signin')return;var n=Number(sessionStorage.getItem(c)||'0');if(!Number.isFinite(n)||n<0)n=0;if(n>=m){fail();return;}r=true;sessionStorage.setItem(c,String(n+1));window.location.replace('/api/nocodb-sso?next=/nocodb/&recover=1');}try{check();if(q)t=window.setInterval(check,250);}catch(e){clear();stop();}})();</script></head>";
         sub_filter 'cdnURL:"."' 'cdnURL:"/nocodb/dashboard"';
         sub_filter 'href="_nuxt/' 'href="/nocodb/dashboard/_nuxt/';
         sub_filter 'src="_nuxt/' 'src="/nocodb/dashboard/_nuxt/';
@@ -1034,8 +1034,8 @@ server {
         error_log /var/log/nginx/talk-signaling-error.log info;
         proxy_pass https://${TALK_SIGNALING_HOST}:38444/spreed;
         proxy_ssl_verify on;
-        proxy_ssl_trusted_certificate /etc/nginx/plinth-talk-signaling.crt;
-        proxy_ssl_name plinth-talk-signaling;
+        proxy_ssl_trusted_certificate /etc/nginx/commons-talk-signaling.crt;
+        proxy_ssl_name commons-talk-signaling;
         proxy_ssl_server_name on;
         proxy_http_version 1.1;
         proxy_set_header Upgrade           $http_upgrade;
@@ -1050,8 +1050,8 @@ server {
     location ^~ /standalone-signaling-wb/ {
         proxy_pass https://${TALK_SIGNALING_HOST}:38444/;
         proxy_ssl_verify on;
-        proxy_ssl_trusted_certificate /etc/nginx/plinth-talk-signaling.crt;
-        proxy_ssl_name plinth-talk-signaling;
+        proxy_ssl_trusted_certificate /etc/nginx/commons-talk-signaling.crt;
+        proxy_ssl_name commons-talk-signaling;
         proxy_ssl_server_name on;
         proxy_http_version 1.1;
         proxy_set_header Host              $host;
@@ -1067,8 +1067,8 @@ server {
     location ^~ /talk-recording-wb/ {
         proxy_pass https://${TALK_SIGNALING_HOST}:38446/;
         proxy_ssl_verify on;
-        proxy_ssl_trusted_certificate /etc/nginx/plinth-talk-recording-signaling.crt;
-        proxy_ssl_name plinth-talk-recording-wb;
+        proxy_ssl_trusted_certificate /etc/nginx/commons-talk-recording-signaling.crt;
+        proxy_ssl_name commons-talk-recording-wb;
         proxy_ssl_server_name on;
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;
@@ -1088,8 +1088,8 @@ server {
 
         proxy_pass https://${TALK_SIGNALING_HOST}:38450/;
         proxy_ssl_verify on;
-        proxy_ssl_trusted_certificate /etc/nginx/plinth-screening-signaling.crt;
-        proxy_ssl_name plinth-screening-wb;
+        proxy_ssl_trusted_certificate /etc/nginx/commons-screening-signaling.crt;
+        proxy_ssl_name commons-screening-wb;
         proxy_ssl_server_name on;
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;

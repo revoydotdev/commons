@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 
 /**
  * POST /graphql over real HTTP: schema composed from the enabled interfaces, discovery of
@@ -11,7 +11,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { createPlinthApp } from '../src/app.mjs';
+import { createCommonsApp } from '../src/app.mjs';
 import { createInMemoryIdentityAdapter } from '../../../packages/core/src/identity.mjs';
 import { createMemoryQuery } from '../../../plugins/tables/store.mjs';
 
@@ -23,7 +23,7 @@ const baseConfig = {
   policy: { roleGroups: { admins: 'org-admins', members: 'org-members' }, siloPrefix: 'proj-', capabilityPrefix: 'cap-', superAdmins: [] },
 };
 // A plugins directory with nothing in it: discovery finds no modules, so a test supplies its own.
-const emptyPlugins = () => mkdtempSync(path.join(tmpdir(), 'plinth-gw-'));
+const emptyPlugins = () => mkdtempSync(path.join(tmpdir(), 'commons-gw-'));
 const TOKENS = { reader: 'reader-token-0123456789abcdef', editor: 'editor-token-0123456789abcdef', plain: 'plain-token-0123456789abcdef' };
 const secrets = { viewerTokens: TOKENS, adminToken: 'admin-token-0123456789abcdef' };
 
@@ -39,7 +39,7 @@ async function start({ enabled = ['tables-native', 'compute'], providers, gatewa
   const capabilityProviders = providers ?? Object.fromEntries(
     [['tables/v1', 'tables-native'], ['ai-inference/v1', 'compute']].filter(([, p]) => enabled.includes(p)),
   );
-  const app = createPlinthApp({
+  const app = createCommonsApp({
     config: { ...baseConfig, capabilityProviders, gateway },
     enabledPlugins: enabled,
     query: createMemoryQuery(),
@@ -244,7 +244,7 @@ test('a schema module that misses an access rule stops startup', async () => {
     access: {},
     resolvers: () => ({ Query: { open: () => 'x' } }),
   };
-  const app = createPlinthApp({
+  const app = createCommonsApp({
     config: { ...baseConfig, capabilityProviders: { 'tables/v1': 'tables-native' } },
     enabledPlugins: ['tables-native'], query: createMemoryQuery(), gateway: { pluginsDir: emptyPlugins(), schemaModules: [bad] },
   });

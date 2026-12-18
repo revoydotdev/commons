@@ -1,4 +1,4 @@
-# Plinth installer ISO package list. Derived from releng; see ../README.md.
+# Commons installer ISO package list. Derived from releng; see ../README.md.
 # Base system and boot
 base
 linux

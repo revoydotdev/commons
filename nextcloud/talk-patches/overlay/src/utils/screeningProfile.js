@@ -1,7 +1,7 @@
 /**
- * Plinth 0046: screening performance profile.
+ * Commons 0046: screening performance profile.
  *
- * In a room listed in the spreed app config `plinth_screening_rooms` (the server sets `plinthScreening` on
+ * In a room listed in the spreed app config `commons_screening_rooms` (the server sets `commonsScreening` on
  * the room payload), a screen share is treated as a film screening:
  *
  *  - sender (the person sharing): the capture asks for 1080p at 30 fps with the tab or system audio,
@@ -40,7 +40,7 @@ const listeners = new Set()
  * @return {boolean}
  */
 export function isScreeningConversation(conversation) {
-	return conversation?.plinthScreening === true
+	return conversation?.commonsScreening === true
 }
 
 /**
@@ -214,7 +214,7 @@ export async function applyScreenSenderParameters(pc, videoMaxBitrate) {
 			await sender.setParameters(next)
 			done.push(kind)
 		} catch (e) {
-			console.warn('[Plinth] screening: could not set ' + kind + ' sender parameters', e)
+			console.warn('[Commons] screening: could not set ' + kind + ' sender parameters', e)
 			continue
 		}
 		if (kind === 'video') {

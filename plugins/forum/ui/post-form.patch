@@ -6,7 +6,7 @@ index fbc84d6..aaa2329 100644
    iconVersion?: boolean;
    disabled?: boolean;
    showLanguageWarning?: boolean;
-+  // Plinth: render as a Bootstrap grid row so the select lines up in the right-hand column of a post form.
++  // Commons: render as a Bootstrap grid row so the select lines up in the right-hand column of a post form.
 +  formRow?: boolean;
  }
  
@@ -87,7 +87,7 @@ index 6f709ee..306b582 100644
          },
        };
      } else if (selectedCommunityChoice) {
-+      // Plinth: the post always goes to the forum the form was opened from.
++      // Commons: the post always goes to the forum the form was opened from.
        this.state = {
          ...this.state,
          form: {
@@ -112,7 +112,7 @@ index 6f709ee..306b582 100644
          nextProps.selectedCommunityChoice?.value &&
        nextProps.selectedCommunityChoice
      ) {
-+      // Plinth: the community arrives asynchronously in create-post, so
++      // Commons: the community arrives asynchronously in create-post, so
 +      // keep community_id in step with the forum prop when it changes.
        this.setState(
          s => (
@@ -153,7 +153,7 @@ index 6f709ee..306b582 100644
            </div>
          )}
 -        {!this.props.post_view && (
-+        {/* Plinth: the forum is fixed to the one the form was opened from; no picker. */}
++        {/* Commons: the forum is fixed to the one the form was opened from; no picker. */}
 +        {!this.props.post_view && this.props.selectedCommunityChoice && (
            <div className="mb-3 row">
 -            <label className="col-sm-2 col-form-label" htmlFor="post-community">
@@ -196,7 +196,7 @@ index 6f709ee..306b582 100644
 -            </label>
 -          </div>
 -        )}
-+        {/* Plinth: no NSFW checkbox — the forum has no NSFW content. */}
++        {/* Commons: no NSFW checkbox — the forum has no NSFW content. */}
          <input
            tabIndex={-1}
            autoComplete="false"

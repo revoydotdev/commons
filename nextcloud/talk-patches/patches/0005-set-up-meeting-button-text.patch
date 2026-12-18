@@ -12,7 +12,7 @@
  const store = useStore()
  const groupwareStore = useGroupwareStore()
  const isMobile = useIsMobile()
-+// Plinth: in project rooms the trigger carries a visible "Set Up a Meeting" label
++// Commons: in project rooms the trigger carries a visible "Set Up a Meeting" label
 +const projectRoom = useProjectRoom()
 +const showScheduleLabel = computed(() => projectRoom.value && !isMobile.value && !upcomingEvents.value[0])
 +const triggerLabel = computed(() => showScheduleLabel.value ? t('spreed', 'Set Up a Meeting') : t('spreed', 'Upcoming meetings'))

@@ -1,12 +1,12 @@
 # Security Policy
 
-Plinth handles member identity, group membership, and SSO hand-offs for a
+Commons handles member identity, group membership, and SSO hand-offs for a
 self-hosted community. We take vulnerability reports seriously and ask that
 you report them privately so we can fix them before disclosure.
 
 ## Supported versions
 
-Plinth is pre-1.0 and under active development. Security fixes land on the
+Commons is pre-1.0 and under active development. Security fixes land on the
 default branch and are included in the next tagged pre-release.
 
 | Version | Supported |
@@ -26,7 +26,7 @@ vulnerability.**
 Preferred channel: submit a private **security advisory** through the
 canonical repository host (for example, the repository's "Report a
 vulnerability" form). If private advisories are unavailable, email
-**security@example.org** with the subject `Plinth security report`.
+**security@example.org** with the subject `Commons security report`.
 
 Please include:
 
@@ -72,19 +72,19 @@ In scope:
 
 - source code and tests in `packages/`, `plugins/*/sso-bridge/`,
   `nextcloud/projecthub/`, and `tools/scrub-gate/`;
-- authentication, session, group-mapping, and authorization logic in Plinth
+- authentication, session, group-mapping, and authorization logic in Commons
   components and SSO bridges;
 - secret handling and configuration loading in project code;
 - repository scripts, CI configuration, and documentation that could cause a
   deployment to become insecure;
 - supply-chain issues in project-owned build or release tooling.
 
-Out of scope, unless Plinth's own bridge or configuration turns the issue into
-a Plinth vulnerability:
+Out of scope, unless Commons's own bridge or configuration turns the issue into
+a Commons vulnerability:
 
 - vulnerabilities solely in upstream projects such as Authelia, lldap,
   NocoDB, Nextcloud, Stalwart, or Lemmy — report those to the upstream
-  maintainers, and notify us only if the Plinth integration is affected;
+  maintainers, and notify us only if the Commons integration is affected;
 - misconfiguration of a particular deployment (exposed admin interfaces,
   missing TLS, weak operator secrets, unpatched upstream services);
 - denial of service from unbounded resource use, missing security headers
@@ -113,7 +113,7 @@ applicable law or bind third-party service providers.
 ## Operator hardening baseline
 
 Self-hosters should use HTTPS everywhere, keep Authelia, lldap, Nextcloud, and
-plugin apps patched, scope bridge credentials and `PLINTH_*` secrets to the
+plugin apps patched, scope bridge credentials and `COMMONS_*` secrets to the
 minimum required, keep `.env` and secret stores out of version control, and
 run `npm run scrub:check` before publishing a fork or deployment artifact.
 Rotate credentials immediately if a secret is ever committed.

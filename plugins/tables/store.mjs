@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 
 /**
  * Storage for the native tables provider.
@@ -15,7 +15,7 @@
  * the SQL is checked separately against a real Postgres (see the test notes).
  */
 
-const S = 'plinth_tables';
+const S = 'commons_tables';
 
 export const SQL = Object.freeze({
   ping: 'SELECT 1 AS ok',

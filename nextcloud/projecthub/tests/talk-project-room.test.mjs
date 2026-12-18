@@ -19,7 +19,7 @@ test('the Talk patch adds a Chat tab ahead of Participants and a project-room st
   assert.match(patch, /top-bar__call/);
 });
 
-test('bar.css keeps the Plinth header logo on project pages, Talk included', () => {
+test('bar.css keeps the Commons header logo on project pages, Talk included', () => {
   assert.doesNotMatch(barCss, /#header \.header-start\s*\{[^}]*display:\s*none/);
   assert.doesNotMatch(barCss, /#header \.header-start > a:first-child/);
   assert.doesNotMatch(barCss, /#nextcloud[^{]*\{[^}]*display:\s*none/);

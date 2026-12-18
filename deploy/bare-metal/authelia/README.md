@@ -4,7 +4,7 @@ Authelia is the single sign-on gate behind nginx forward-auth and the OIDC
 identity provider for the cloud stack. It binds only loopback (`127.0.0.1:9091`)
 and authenticates users against lldap.
 
-License: AGPL-3.0-or-later, copyright SL Revoy / Plinth contributors.
+License: AGPL-3.0-or-later, copyright SL Revoy / Commons contributors.
 
 ## Files
 

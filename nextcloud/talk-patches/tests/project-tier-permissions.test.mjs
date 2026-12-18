@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
-const required = Boolean(process.env.CI || process.env.PLINTH_REQUIRE_PHP);
+const required = Boolean(process.env.CI || process.env.COMMONS_REQUIRE_PHP);
 
 function runHarness() {
   const args = ['tests/php/project-tier-policy.php'];
@@ -25,7 +25,7 @@ function runHarness() {
 
 const run = runHarness();
 if (run.missing && required) {
-  test('PHP is available (CI / PLINTH_REQUIRE_PHP set)', () => {
+  test('PHP is available (CI / COMMONS_REQUIRE_PHP set)', () => {
     assert.fail(`neither php nor docker could run the policy harness: ${run.missing}`);
   });
 }
@@ -152,12 +152,12 @@ const patch = read('patches/0016-project-tier-permissions.patch');
 
 test('0016 delegates Participant permissions to the resolver and nothing else', () => {
   assert.match(patch, /ProjectTierResolver::decisionFor/);
-  assert.equal((patch.match(/\(\$d = \$this->plinthDecision\(\)\) !== null/g) || []).length, 2);
+  assert.equal((patch.match(/\(\$d = \$this->commonsDecision\(\)\) !== null/g) || []).length, 2);
   assert.match(patch, /return \$d\['moderator'\]/);
   assert.match(patch, /return \$d\['permissions'\]/);
-  assert.match(patch, /'plinthProjectRoom' => false/);
+  assert.match(patch, /'commonsProjectRoom' => false/);
   assert.match(patch, /ProjectTierResolver::isEnforcedProjectRoom/);
-  assert.match(patch, /'plinthTier' => ProjectTierResolver::sidebarTier/);
+  assert.match(patch, /'commonsTier' => ProjectTierResolver::sidebarTier/);
   for (const ev of ['AttendeesAddedEvent', 'AttendeesRemovedEvent', 'AttendeeRemovedEvent', 'RoomDeletedEvent']) {
     assert.match(patch, new RegExp(`registerEventListener\\(${ev}::class, ProjectRoomMapListener::class\\)`));
   }
@@ -173,9 +173,9 @@ test('the superseded tier patch is gone and no patch loads attendees per room', 
 });
 
 test('the resolver reads the switch first and stays free of per-attendee lookups', () => {
-  const resolver = read('overlay/lib/Plinth/ProjectTierResolver.php');
+  const resolver = read('overlay/lib/Commons/ProjectTierResolver.php');
   assert.match(resolver, /decisionFor[\s\S]{0,200}if \(!self::enforced\(\)\) \{\s*return null;/);
   assert.match(resolver, /'tier_enforcement'/);
-  assert.match(resolver, /createDistributed\('plinth_tier'\)/);
+  assert.match(resolver, /createDistributed\('commons_tier'\)/);
   assert.doesNotMatch(resolver, /getParticipantsForRoom|isInGroup\(/);
 });

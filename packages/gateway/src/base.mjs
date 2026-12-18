@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright SL Revoy / Plinth contributors
+// Copyright SL Revoy / Commons contributors
 
 /** SDL the gateway itself owns. Modules extend Query and Mutation; they never redefine them. */
 export const BASE_TYPE_DEFS = /* GraphQL */ `

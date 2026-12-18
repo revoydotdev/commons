@@ -1,5 +1,5 @@
 /**
- * Plinth NocoDB SSO bridge — zero-prompt SSO bridge for NocoDB OSS.
+ * Commons NocoDB SSO bridge — zero-prompt SSO bridge for NocoDB OSS.
  *
  * Sits behind nginx forward-auth (Authelia). On a request, reads the
  * Remote-User / Remote-Email / Remote-Groups headers from nginx, then:
@@ -475,8 +475,8 @@ briefly, let it sync, then reconnect. Still stuck? Contact your administrator an
   // browser's Date.now() measures the device's absolute clock error — the
   // handoff itself is sub-second, so anything large is real skew, not transit.
   var SERVER_NOW = ${JSON.stringify(Date.now())};
-  var HANDOFF_AT_KEY = 'plinth-nocodb-sso-handoff-at';
-  var RECOVER_COUNT_KEY = 'plinth-nocodb-sso-recover-count';
+  var HANDOFF_AT_KEY = 'commons-nocodb-sso-handoff-at';
+  var RECOVER_COUNT_KEY = 'commons-nocodb-sso-recover-count';
   // A cold NocoDB bundle took ~118s merely to begin SPA initialization at
   // 350kbps + 500ms latency. Five minutes covers that supported slow path;
   // success clears the marker immediately, so it does not widen logout scope.
@@ -641,12 +641,12 @@ function escapeHtml(value) {
 // portal logout the cookie stayed usable because nothing re-checked Authelia.
 //
 // The fix is to bind the session to the forward-auth identity on EVERY request:
-// at mint time we also set `plinth_nc_sub` = HMAC(secret, canonical email), and
+// at mint time we also set `commons_nc_sub` = HMAC(secret, canonical email), and
 // nginx sends each NocoDB request through GET /verify, which asks Authelia who
 // the browser is now and demands the tag match. Mismatch or dead Authelia
 // session => 401 => nginx sends navigations back through the bridge, which
 // re-mints for the CURRENT user (and purges the old SPA state).
-const BIND_COOKIE = 'plinth_nc_sub';
+const BIND_COOKIE = 'commons_nc_sub';
 const SESSION_COOKIE = 'nc_xc_auth';
 
 function bindTag(email) {
@@ -871,7 +871,7 @@ export function createServer() {
       // on this shared origin, and never the Authelia session cookie.
       const STALE_COOKIE_PATHS = {
         nc_xc_auth: ['/', '/api', '/nocodb', '/dashboard'],
-        plinth_nc_sub: ['/'],
+        commons_nc_sub: ['/'],
         nc_token: ['/', '/api'],
         refresh_token: ['/', '/api'],
       };
@@ -927,7 +927,7 @@ export async function main() {
   }
   const server = createServer();
   server.listen(cfg.port, cfg.host, () => {
-    console.log(`plinth-nocodb-sso listening on ${cfg.host}:${cfg.port}`);
+    console.log(`commons-nocodb-sso listening on ${cfg.host}:${cfg.port}`);
   });
   process.on('SIGTERM', () => server.close(() => process.exit(0)));
   process.on('SIGINT', () => server.close(() => process.exit(0)));

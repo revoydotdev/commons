@@ -8,7 +8,7 @@ index 3435422..5beaf4c 100644
  			|| ($settings['record'] ?? false) !== true
 -			|| $status !== Room::RECORDING_AUDIO
 -			|| $this->room->getRecordingConsent() !== RecordingService::CONSENT_REQUIRED_YES) {
-+			// Plinth 0025: notice-based (Zoom-style); every participant is told when recording starts or
++			// Commons 0025: notice-based (Zoom-style); every participant is told when recording starts or
 +			// stops (patch 0019 notice), so per-room pre-join consent is no longer required.
 +			|| $status !== Room::RECORDING_AUDIO) {
  			return new DataResponse(['error' => 'admin_only_or_recording_disabled'], Http::STATUS_FORBIDDEN);
@@ -24,7 +24,7 @@ index ed7d359..27fc43c 100644
  		if (!is_array($settings)
 -			|| ($settings['record'] ?? false) !== true
 -			|| $room->getRecordingConsent() !== RecordingService::CONSENT_REQUIRED_YES) {
-+			// Plinth 0025: notice-based recording, no pre-join consent requirement
++			// Commons 0025: notice-based recording, no pre-join consent requirement
 +			|| ($settings['record'] ?? false) !== true) {
  			return;
  		}
@@ -45,7 +45,7 @@ index 7382e36..7cefcab 100644
  				:hideVirtualBackgroundShortcut="hidingList.virtualBackground"
  				:localCallParticipantModel="localCallParticipantModel" />
  
-+			<!-- Plinth 0025: recording on/off, in line with the other call buttons (admins only; see the component) -->
++			<!-- Commons 0025: recording on/off, in line with the other call buttons (admins only; see the component) -->
 +			<CallRecordingToggle v-if="!isSidebar" :token="token" />
 +
  			<!-- Reactions menu -->
@@ -62,7 +62,7 @@ index 112e0d4..4ab37be 100644
 - * Recording is possible in this room: a recording backend exists, the group's record setting is on and
 - * consent is required for the room, so everyone is asked before joining (the server checks all three).
 + * Recording is possible in this room: a recording backend exists and the group's record setting is on
-+ * (the server checks both). Plinth 0025: notice-based, so no pre-join consent is required; every
++ * (the server checks both). Commons 0025: notice-based, so no pre-join consent is required; every
 + * participant gets the "Recording is on/off" notice instead.
   */
  const recordingEnabled = computed(() => !!getTalkConfig(props.token, 'call', 'recording')
@@ -105,9 +105,9 @@ index b77ccc5..9a90324 100644
 @@ -133,7 +133,6 @@
  			<CallButton v-if="!isInCall" class="top-bar__call" shrinkOnMobile />
  
- 			<!-- Plinth: in-call recording on/off (admins only, only where recording is possible) -->
+ 			<!-- Commons: in-call recording on/off (admins only, only where recording is possible) -->
 -			<CallRecordingToggle v-if="isInCall" :token="token" />
- 			<!-- Plinth: centred notice for everyone in the call when recording starts, stops or fails -->
+ 			<!-- Commons: centred notice for everyone in the call when recording starts, stops or fails -->
  			<CallRecordingNotice v-if="isInCall" :token="token" />
  
 @@ -200,7 +199,6 @@
@@ -134,7 +134,7 @@ index fc6108f..bf8f325 100644
  		try {
  			await startCallRecording(token, callRecording)
  		} catch (e) {
-+			// Plinth 0025: two moderators pressing Start together. The second is refused with
++			// Commons 0025: two moderators pressing Start together. The second is refused with
 +			// error "recording" because the first one's recording is already starting, so show the
 +			// room's real state instead of rolling this client back to "off" with a failure toast.
 +			if (e?.response?.data?.ocs?.data?.error === 'recording') {

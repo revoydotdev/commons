@@ -1,17 +1,17 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright SL Revoy / Plinth contributors
+# Copyright SL Revoy / Commons contributors
 #
-# Writes Moodle's config.php from PLINTH_LEARN_* environment on every start, so the file
+# Writes Moodle's config.php from COMMONS_LEARN_* environment on every start, so the file
 # never drifts from .env. The database password is read from the environment by config.php
 # at run time and is not written into the file.
 set -eu
 
-: "${PLINTH_LEARN_DB_HOST:?PLINTH_LEARN_DB_HOST is required}"
-: "${PLINTH_LEARN_DB_NAME:?PLINTH_LEARN_DB_NAME is required}"
-: "${PLINTH_LEARN_DB_USER:?PLINTH_LEARN_DB_USER is required}"
-: "${PLINTH_LEARN_DB_PASSWORD:?PLINTH_LEARN_DB_PASSWORD is required}"
-: "${PLINTH_LEARN_URL:?PLINTH_LEARN_URL is required (public URL including any path prefix)}"
+: "${COMMONS_LEARN_DB_HOST:?COMMONS_LEARN_DB_HOST is required}"
+: "${COMMONS_LEARN_DB_NAME:?COMMONS_LEARN_DB_NAME is required}"
+: "${COMMONS_LEARN_DB_USER:?COMMONS_LEARN_DB_USER is required}"
+: "${COMMONS_LEARN_DB_PASSWORD:?COMMONS_LEARN_DB_PASSWORD is required}"
+: "${COMMONS_LEARN_URL:?COMMONS_LEARN_URL is required (public URL including any path prefix)}"
 
 cat > /var/www/moodle-config/config.php <<'PHP'
 <?php
@@ -20,13 +20,13 @@ unset($CFG);
 $CFG = new stdClass();
 $CFG->dbtype = 'pgsql';
 $CFG->dblibrary = 'native';
-$CFG->dbhost = getenv('PLINTH_LEARN_DB_HOST');
-$CFG->dbname = getenv('PLINTH_LEARN_DB_NAME');
-$CFG->dbuser = getenv('PLINTH_LEARN_DB_USER');
-$CFG->dbpass = getenv('PLINTH_LEARN_DB_PASSWORD');
+$CFG->dbhost = getenv('COMMONS_LEARN_DB_HOST');
+$CFG->dbname = getenv('COMMONS_LEARN_DB_NAME');
+$CFG->dbuser = getenv('COMMONS_LEARN_DB_USER');
+$CFG->dbpass = getenv('COMMONS_LEARN_DB_PASSWORD');
 $CFG->prefix = 'mdl_';
 $CFG->dboptions = ['dbport' => '5432', 'dbsocket' => false];
-$CFG->wwwroot = rtrim(getenv('PLINTH_LEARN_URL'), '/');
+$CFG->wwwroot = rtrim(getenv('COMMONS_LEARN_URL'), '/');
 $CFG->dataroot = '/var/www/moodledata';
 $CFG->admin = 'admin';
 $CFG->directorypermissions = 02770;
