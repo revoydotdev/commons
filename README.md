@@ -168,8 +168,8 @@ Member browser or script
 - **ProjectHub (`nextcloud/projecthub/`)**: a Nextcloud app for project work,
   built from this repository, independent of the portal runtime.
 - **Talk patches (`nextcloud/talk-patches/`)**: a series of patches on
-  Nextcloud Talk (for example screening rooms, adaptive receive quality, a waiting room, project event rooms). The plan
-  is to upstream what upstream will take; see the roadmap.
+  Nextcloud Talk (for example screening rooms, adaptive receive quality, a waiting room, project event rooms). Patches
+  that are not specific to one network are offered upstream as ongoing work.
 - **Scrub-gate (`tools/scrub-gate/`)**: scans the tree, and with
   `scrub:history` every commit, for private identifiers, member data,
   credentials, internal hosts and unprovenanced assets.
@@ -202,7 +202,7 @@ tools/scrub-gate/            repository leak scanner and tests
 ```
 
 See [`ASSETS.md`](ASSETS.md) for font, SVG, and binary provenance, and
-[`ROADMAP.md`](ROADMAP.md) for what lands in each phase.
+[`ROADMAP.md`](ROADMAP.md) for what lands in each quarter.
 
 ## Install
 
